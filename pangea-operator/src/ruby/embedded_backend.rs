@@ -141,7 +141,15 @@ impl CompilerBackend for EmbeddedCompilerBackend {
         {
             let prepared = self.prepared.lock().await;
             if let Some(existing) = prepared.get(&source.name) {
-                if existing.git_ref == source.git_ref {
+                // Only skip re-preparation for immutable (SHA) refs.
+                // Mutable refs (branches / tags) fall through to
+                // cache.ensure(), which re-fetches the on-disk clone to
+                // the remote tip — otherwise a `main` source stays frozen
+                // for the operator's whole process lifetime (the
+                // staleness bug: new commits never reconcile).
+                if existing.git_ref == source.git_ref
+                    && super::gem_cache::is_sha(&source.git_ref)
+                {
                     return Ok(());
                 }
             }

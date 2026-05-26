@@ -104,13 +104,25 @@ impl GemCache {
         if dir.is_dir() {
             // Cache hit. Check it has a .git so we know it's a real
             // clone (not a stray dir); rebuild if not.
-            if dir.join(".git").exists() || dir.join("lib").exists() {
-                info!(
-                    name,
-                    git_ref,
-                    path = %dir.display(),
-                    "gem cache hit"
-                );
+            let has_git = dir.join(".git").exists();
+            if has_git || dir.join("lib").exists() {
+                // Mutable refs (branches / tags) must be refreshed to the
+                // remote tip on every hit — otherwise a `main` clone is
+                // frozen for the operator's whole process lifetime and new
+                // commits never reconcile (the staleness bug). Immutable
+                // SHA refs are final; serve them straight from cache.
+                if has_git && !is_sha(git_ref) {
+                    let effective_url = inject_github_token(git_url);
+                    refresh_to_remote_tip(&dir, &effective_url, git_ref).await?;
+                    info!(
+                        name,
+                        git_ref,
+                        path = %dir.display(),
+                        "gem cache hit (refreshed mutable ref to remote tip)"
+                    );
+                } else {
+                    info!(name, git_ref, path = %dir.display(), "gem cache hit");
+                }
                 return Ok(GemEntry {
                     gem_path: dir,
                     lib_path,
@@ -244,6 +256,67 @@ fn inject_github_token(url: &str) -> String {
     }
 }
 
+/// A git ref is immutable iff it's a commit SHA (full or abbreviated
+/// hex, 7–40 chars). Branch + tag names are treated as mutable: the
+/// cache re-fetches them to the remote tip on every hit so the operator
+/// never serves a frozen branch clone. This is the load-bearing
+/// discriminator behind the staleness fix — a `main` ref that never
+/// picks up new commits is the bug; keying immutability to "looks like a
+/// SHA" keeps SHA-pinned refs cheap while branches stay current.
+pub(crate) fn is_sha(git_ref: &str) -> bool {
+    let n = git_ref.len();
+    (7..=40).contains(&n) && git_ref.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Shallow-fetch `git_ref` from `url` into an existing clone at `dir` and
+/// hard-reset the working tree to it. Used on cache hits for mutable
+/// refs so a long-lived clone tracks the branch tip.
+async fn refresh_to_remote_tip(
+    dir: &Path,
+    url: &str,
+    git_ref: &str,
+) -> Result<(), GemCacheError> {
+    let fetch = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .arg("fetch")
+        .arg("--depth")
+        .arg("1")
+        .arg(url)
+        .arg(git_ref)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| GemCacheError::Clone(format!("spawn git fetch: {e}")))?;
+    if !fetch.status.success() {
+        return Err(GemCacheError::Clone(format!(
+            "fetch {git_ref} failed: {}",
+            String::from_utf8_lossy(&fetch.stderr)
+        )));
+    }
+    let reset = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .arg("reset")
+        .arg("--hard")
+        .arg("FETCH_HEAD")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| GemCacheError::Clone(format!("spawn git reset: {e}")))?;
+    if !reset.status.success() {
+        return Err(GemCacheError::Clone(format!(
+            "reset to FETCH_HEAD failed: {}",
+            String::from_utf8_lossy(&reset.stderr)
+        )));
+    }
+    Ok(())
+}
+
 /// Validate a name component is safe to use as a filesystem path
 /// segment. Rejects path traversal, NUL, leading dots, slashes.
 fn validate_name_component(s: &str) -> Result<(), GemCacheError> {
@@ -309,5 +382,89 @@ mod tests {
         let other = "https://gitlab.com/foo/bar";
         assert_eq!(inject_github_token(other), other, "non-github should pass through");
         std::env::remove_var("PANGEA_GEM_AUTH_TOKEN");
+    }
+
+    #[test]
+    fn is_sha_distinguishes_mutable_from_immutable_refs() {
+        // Immutable (SHA) — cache is final, no refresh.
+        assert!(is_sha("7fb2fcc"));
+        assert!(is_sha("d32fdb2f9c8f035e29620809ed7b74d0e471af5f")); // 40-hex
+        assert!(is_sha("abc1234"));
+        // Mutable (branch / tag names) — must refresh on every hit.
+        assert!(!is_sha("main"));
+        assert!(!is_sha("develop"));
+        assert!(!is_sha("v0.1.0")); // contains '.' and 'v'
+        assert!(!is_sha("feature/x"));
+        assert!(!is_sha("release-2026"));
+        // Edge: too short to be a usable abbreviated SHA.
+        assert!(!is_sha("12345"));
+        assert!(!is_sha(""));
+        // Edge: 'deed'/'face' are hex but < 7 chars → treated as branch.
+        assert!(!is_sha("dead"));
+    }
+
+    /// Proves the staleness fix: a cached clone on a mutable branch ref
+    /// is refreshed to the remote tip on the next `ensure()`. Uses a
+    /// local bare repo as the "remote" — no network.
+    #[tokio::test]
+    async fn cache_hit_refreshes_mutable_branch_to_remote_tip() {
+        use std::process::Command as SyncCmd;
+        let base =
+            std::env::temp_dir().join(format!("gemcache-refresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let remote = base.join("remote.git");
+        let seed = base.join("seed");
+        std::fs::create_dir_all(&remote).unwrap();
+        std::fs::create_dir_all(&seed).unwrap();
+
+        let git = |args: &[&str], cwd: &Path| {
+            let out = SyncCmd::new("git")
+                .args(args)
+                .current_dir(cwd)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {args:?} failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+
+        git(&["init", "--bare", "--initial-branch=main", "."], &remote);
+        git(&["init", "--initial-branch=main", "."], &seed);
+        std::fs::write(seed.join("VERSION"), "v1").unwrap();
+        git(&["add", "."], &seed);
+        git(&["commit", "-m", "v1"], &seed);
+        let remote_url = remote.to_str().unwrap();
+        git(&["remote", "add", "origin", remote_url], &seed);
+        git(&["push", "origin", "main"], &seed);
+
+        let cache = GemCache::new(base.join("cache"));
+
+        // First ensure → clones v1.
+        let e1 = cache.ensure("proj", remote_url, "main").await.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(e1.gem_path.join("VERSION")).unwrap(),
+            "v1"
+        );
+
+        // Advance the remote branch tip to v2.
+        std::fs::write(seed.join("VERSION"), "v2").unwrap();
+        git(&["commit", "-am", "v2"], &seed);
+        git(&["push", "origin", "main"], &seed);
+
+        // Second ensure → cache HIT on (proj, main); must refresh to v2.
+        let e2 = cache.ensure("proj", remote_url, "main").await.unwrap();
+        assert_eq!(
+            std::fs::read_to_string(e2.gem_path.join("VERSION")).unwrap(),
+            "v2",
+            "mutable branch ref must refresh to the remote tip on cache hit"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
