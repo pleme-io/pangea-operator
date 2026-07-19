@@ -1,14 +1,18 @@
 //! Controller for PangeaNamespace resources.
 
-use crate::crd::{BackendType, PangeaNamespace, PangeaNamespaceStatus};
+use crate::backend::{BackendManager, Credentials};
+use crate::crd::{BackendType, PangeaNamespace, PangeaNamespaceStatus, PostgresSecretRef};
 use crate::error::{Error, Result};
 
 use futures::StreamExt;
+use k8s_openapi::api::core::v1::Secret;
+use k8s_openapi::ByteString;
 use kube::{
     api::{Api, Patch, PatchParams},
     runtime::controller::Action,
     ResourceExt,
 };
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use tracing::{debug, error, info, instrument};
 
@@ -94,9 +98,21 @@ async fn reconcile_namespace(
     // Validate backend configuration
     validate_backend(&namespace)?;
 
-    // Verify backend connectivity
-    let backend_ready = match namespace.spec.backend.r#type {
-        BackendType::Pg => verify_postgres_backend(&namespace, &state).await,
+    // Verify backend connectivity. For Postgres this resolves the
+    // credentials Secret and opens a real connection (which
+    // `PostgresBackend::connect` liveness-probes with `SELECT 1`) —
+    // the connected `BackendManager` is handed back and reused below
+    // for schema provisioning, so one reconcile tick pays for one
+    // connection pool, not two.
+    let mut pg_manager: Option<BackendManager> = None;
+    let backend_ready: Result<bool> = match namespace.spec.backend.r#type {
+        BackendType::Pg => match verify_postgres_backend(&namespace, &state).await {
+            Ok(manager) => {
+                pg_manager = Some(manager);
+                Ok(true)
+            }
+            Err(e) => Err(e),
+        },
         BackendType::S3 => verify_s3_backend(&namespace).await,
         BackendType::Local => Ok(true),
     };
@@ -111,9 +127,13 @@ async fn reconcile_namespace(
     update_status(&namespace, ready, error_msg, &state).await?;
 
     if ready {
-        // Ensure PostgreSQL schema exists
-        if namespace.uses_postgres() {
-            ensure_schema(&namespace, &state).await?;
+        // Ensure PostgreSQL schema exists — reuses the connection
+        // established by `verify_postgres_backend` above. `pg_manager`
+        // is `Some` exactly when the backend is Postgres AND the
+        // connectivity check succeeded, so this is unrepresentable
+        // without a live, verified connection.
+        if let Some(manager) = pg_manager.as_ref() {
+            ensure_schema(&namespace, manager).await?;
         }
         Ok(Action::requeue(DEFAULT_REQUEUE_INTERVAL))
     } else {

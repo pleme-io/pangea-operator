@@ -95,10 +95,13 @@ use crate::executor::tofu::TofuResult;
 // writes the whole row back — and `StateBackend::save_state` is a
 // plain last-write-wins upsert (no compare-and-swap, no advisory
 // lock). Worse, `ControllerState::magma_executor_with_provider_configs`
-// constructs a FRESH `MagmaExecutor` on every call (see
-// `try_tofu_import`'s `state.executor_for(template)`), so a lock field
-// on `&self` can't serialize anything — two concurrent `import()`
-// calls for the SAME template never share an instance.
+// constructs a FRESH `MagmaExecutor` per call site (`try_tofu_import`'s
+// concurrent dispatch shares ONE credential-aware instance across its
+// own `buffer_unordered` fan-out via `Arc::clone`, but `conflict.rs`'s
+// `resolve_conflicts_post_apply` builds its own separate instance), so
+// a lock field on `&self` still can't serialize the general case —
+// concurrent `import()` calls for the SAME template from DIFFERENT call
+// sites (or different reconcile ticks) never share an instance.
 //
 // This keyed, process-wide registry closes that gap: every
 // `MagmaExecutor::import()` call acquires the lock for its
