@@ -50,6 +50,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("splunk", "splunk/splunk"),
     ("porkbun", "marcfrederick/porkbun"),
     ("purelymail", "continugit/purelymail"),
+    ("tailscale", "tailscale/tailscale"),
 ];
 
 /// The provider local name a resource type belongs to — everything before the
@@ -140,6 +141,7 @@ mod tests {
         assert_eq!(source_for("datadog"), "DataDog/datadog");
         assert_eq!(source_for("akeyless"), "akeyless-community/akeyless");
         assert_eq!(source_for("porkbun"), "marcfrederick/porkbun");
+        assert_eq!(source_for("tailscale"), "tailscale/tailscale");
         // The fallback IS the contract, not a guess: hashicorp/<name> is
         // OpenTofu's implicit default, so an unlisted provider resolves
         // exactly as it did when nothing was declared.

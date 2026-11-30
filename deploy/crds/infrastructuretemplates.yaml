@@ -849,6 +849,33 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  tailscale:
+                    description: 'Tailscale credentials. Operator-side authority:
+                      the referenced Secret holds an OAuth client under `oauth_client_id`
+                      + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`)
+                      and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved
+                      into the `tailscale` provider''s configure object. A rendered
+                      `provider.tailscale` block''s own attributes override per key.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret holding the Tailscale OAuth client id
+                          and secret, and optionally the tailnet.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same
+                              namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                 type: object
               reactivePolicy:
                 description: "Reactive policy \u2014 declarative responses to \"things\

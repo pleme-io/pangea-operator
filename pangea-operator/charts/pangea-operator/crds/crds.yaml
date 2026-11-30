@@ -615,6 +615,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  tailscale:
+                    description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                 type: object
               reactivePolicy:
                 description: 'Reactive policy — declarative responses to "things didn''t go to a good state". Innermost level of the cascade (gem → workspace → template). When unset at every cascade level, the operator applies sensible defaults: 5 consecutive failures → Alert, phase timeouts of 5m / 10m / 30m for Compiling / Planning / Applying → Alert, Verified=False for 10m → Alert. See the `ReactivePolicy` type in the shared `architecture_gem` module.'
@@ -2919,6 +2939,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  tailscale:
+                    description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                 type: object
               retainAmi:
                 default: false
@@ -3474,6 +3514,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  tailscale:
+                    description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                 type: object
               suites:
                 description: Test suites forming a DAG. Each suite can declare dependencies.
@@ -3928,6 +3988,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Purelymail account API token.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      tailscale:
+                        description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -4454,6 +4534,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Purelymail account API token.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      tailscale:
+                        description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -5225,6 +5325,26 @@ spec:
                     properties:
                       secretRef:
                         description: Secret containing the Purelymail account API token.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
+                  tailscale:
+                    description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet.
                         properties:
                           name:
                             description: Name of the Secret.

@@ -872,6 +872,12 @@ pub struct ProviderCredentials {
     /// configure object.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purelymail: Option<PurelymailCredentials>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider's configure object. A rendered `provider.tailscale` block's own attributes override per key."
+    )]
+    pub tailscale: Option<TailscaleCredentials>,
 }
 
 /// Typed identifier for each provider known to the operator.
@@ -898,6 +904,7 @@ pub enum ProviderKind {
     Discord,
     Google,
     Purelymail,
+    Tailscale,
 }
 
 impl ProviderKind {
@@ -916,6 +923,7 @@ impl ProviderKind {
             ProviderKind::Discord => "discord",
             ProviderKind::Google => "google",
             ProviderKind::Purelymail => "purelymail",
+            ProviderKind::Tailscale => "tailscale",
         }
     }
 
@@ -993,6 +1001,7 @@ impl ProviderKind {
             ProviderKind::Discord => false,
             ProviderKind::Google => true,
             ProviderKind::Purelymail => true,
+            ProviderKind::Tailscale => true,
         }
     }
 }
@@ -1024,6 +1033,7 @@ impl ProviderCredentials {
             discord,
             google,
             purelymail,
+            tailscale,
         } = self;
 
         let mut out = Vec::new();
@@ -1056,6 +1066,9 @@ impl ProviderCredentials {
         }
         if let Some(c) = purelymail {
             out.push((ProviderKind::Purelymail, &c.secret_ref));
+        }
+        if let Some(c) = tailscale {
+            out.push((ProviderKind::Tailscale, &c.secret_ref));
         }
         out
     }
@@ -1302,6 +1315,15 @@ pub struct GoogleCredentials {
 #[serde(rename_all = "camelCase")]
 pub struct PurelymailCredentials {
     /// Secret containing the Purelymail account API token.
+    pub secret_ref: SecretRef,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TailscaleCredentials {
+    #[schemars(
+        description = "Secret holding the Tailscale OAuth client id and secret, and optionally the tailnet."
+    )]
     pub secret_ref: SecretRef,
 }
 
@@ -2873,6 +2895,7 @@ mod tests {
             discord: None,
             google: None,
             purelymail: None,
+            tailscale: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -2894,6 +2917,7 @@ mod tests {
             discord: None,
             google: None,
             purelymail: None,
+            tailscale: None,
         };
         let refs = creds.iter_secret_refs();
         assert_eq!(refs.len(), 2);
@@ -3079,6 +3103,7 @@ rolesAnywhere:
             discord: None,
             google: None,
             purelymail: None,
+            tailscale: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3163,9 +3188,18 @@ rolesAnywhere:
             purelymail: Some(PurelymailCredentials {
                 secret_ref: empty_secret_ref("pm"),
             }),
+            tailscale: Some(TailscaleCredentials {
+                secret_ref: empty_secret_ref("ts"),
+            }),
         };
         let refs = creds.iter_secret_refs();
-        assert_eq!(refs.len(), 10);
+        assert_eq!(refs.len(), 11);
+        assert_eq!(
+            refs.iter()
+                .find(|(k, _)| *k == ProviderKind::Tailscale)
+                .map(|(_, sref)| sref.name.as_str()),
+            Some("ts")
+        );
         assert_eq!(
             refs.iter()
                 .find(|(k, _)| *k == ProviderKind::Google)

@@ -276,6 +276,7 @@ fn first_present(data: &BTreeMap<String, ByteString>, candidates: &[&str]) -> Op
 ///                  by the baked `cullenmcdermott/porkbun` provider schema)
 ///   * google     → `{"credentials": …, "project"?, "region"?, "zone"?}`
 ///   * purelymail → `{"api_token": …}`
+///   * tailscale  → `{"oauth_client_id": …, "oauth_client_secret": …, "tailnet"?}`
 ///
 /// Returns `None` when no usable credential attr is present (e.g. a
 /// cloudflare secret with no recognizable token key) — the caller then
@@ -408,6 +409,26 @@ fn provider_config_object(
                 "api_token".to_string(),
                 serde_json::Value::String(api_token),
             );
+            Some(serde_json::Value::Object(obj))
+        }
+        ProviderKind::Tailscale => {
+            let client_id = first_present(data, &["oauth_client_id", "TAILSCALE_OAUTH_CLIENT_ID"])?;
+            let client_secret = first_present(
+                data,
+                &["oauth_client_secret", "TAILSCALE_OAUTH_CLIENT_SECRET"],
+            )?;
+            let mut obj = serde_json::Map::new();
+            obj.insert(
+                "oauth_client_id".to_string(),
+                serde_json::Value::String(client_id),
+            );
+            obj.insert(
+                "oauth_client_secret".to_string(),
+                serde_json::Value::String(client_secret),
+            );
+            if let Some(tailnet) = first_present(data, &["tailnet", "TAILSCALE_TAILNET"]) {
+                obj.insert("tailnet".to_string(), serde_json::Value::String(tailnet));
+            }
             Some(serde_json::Value::Object(obj))
         }
         ProviderKind::Google => {
@@ -1027,6 +1048,51 @@ mod tests {
             let obj = provider_config_object(ProviderKind::Purelymail, &d, None).unwrap();
             assert_eq!(obj, serde_json::json!({ "api_token": "pm1" }));
         }
+    }
+
+    #[test]
+    fn tailscale_resolves_the_oauth_client_under_either_key_shape() {
+        let d = data(&[("oauth_client_id", "kid"), ("oauth_client_secret", "ks")]);
+        assert_eq!(
+            provider_config_object(ProviderKind::Tailscale, &d, None).unwrap(),
+            serde_json::json!({ "oauth_client_id": "kid", "oauth_client_secret": "ks" })
+        );
+        let d = data(&[
+            ("TAILSCALE_OAUTH_CLIENT_ID", "kid"),
+            ("TAILSCALE_OAUTH_CLIENT_SECRET", "ks"),
+            ("TAILSCALE_TAILNET", "pleme.io"),
+        ]);
+        assert_eq!(
+            provider_config_object(ProviderKind::Tailscale, &d, None).unwrap(),
+            serde_json::json!({
+                "oauth_client_id": "kid",
+                "oauth_client_secret": "ks",
+                "tailnet": "pleme.io"
+            })
+        );
+    }
+
+    #[test]
+    fn tailscale_with_half_an_oauth_client_yields_none() {
+        let d = data(&[("oauth_client_id", "kid")]);
+        assert!(provider_config_object(ProviderKind::Tailscale, &d, None).is_none());
+        let d = data(&[("oauth_client_secret", "ks")]);
+        assert!(provider_config_object(ProviderKind::Tailscale, &d, None).is_none());
+    }
+
+    #[test]
+    fn tailscale_credentials_merge_under_a_rendered_block_that_names_only_the_tailnet() {
+        let d = data(&[("oauth_client_id", "kid"), ("oauth_client_secret", "ks")]);
+        let base = provider_config_object(ProviderKind::Tailscale, &d, None).unwrap();
+        let rendered = serde_json::json!({ "tailnet": "-" });
+        assert_eq!(
+            merge_provider_config(&base, Some(&rendered)),
+            serde_json::json!({
+                "oauth_client_id": "kid",
+                "oauth_client_secret": "ks",
+                "tailnet": "-"
+            })
+        );
     }
 
     #[test]

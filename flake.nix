@@ -335,6 +335,7 @@
                   cullenmcdermott_porkbun
                   cyrilgdn_rabbitmq
                   datadog_datadog
+                  tailscale_tailscale
                 ]
                 ++ [
                   openwrt-uci.packages.${imageSystem}.terraform-provider-openwrt
