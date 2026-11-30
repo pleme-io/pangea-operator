@@ -2217,11 +2217,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793194255,
-        "narHash": "sha256-nqJLSQTizXk3blP6R30zuUS5ygYIlXXG322piKK88BU=",
+        "lastModified": 1796065805,
+        "narHash": "sha256-0PoLCkwEF74Kxxoj1i8/+8E0Ju/vAfQv0Q7lv2jn+ss=",
         "owner": "pleme-io",
         "repo": "openwrt-uci",
-        "rev": "fa4501aaaabe0b2a35ad960ae77ed58cc72a7a7c",
+        "rev": "e44480eb3bb113bfceafa7289a38ec72431cd410",
         "type": "github"
       },
       "original": {
