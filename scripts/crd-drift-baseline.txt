@@ -30,7 +30,5 @@
 # 2026-11-30: infrastructuretemplates spec.secretVariables description states JSON-dialect
 # support (a doc edit; no field, type or enum changed). Covered by the entry below.
 # 2026-11-30: infrastructuretemplates gains spec.providerCredentials.tailscale (secretRef). Additive.
-infrastructuretemplates.pangea.pleme.io
 # 2026-11-09: architecturegems spec.source.kind description reworded by f0aaa95 (a doc-comment
 # edit; no field, type or enum changed). Baselined until helmworks regenerates the chart CRD.
-architecturegems.pangea.pleme.io
