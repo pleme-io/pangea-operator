@@ -467,6 +467,7 @@ pub struct MagmaExecutorConfig<S: StateBackend + ?Sized> {
     pub structural_apply: bool,
     pub provider_guard: crate::executor::provider_guard::ProviderGuardConfig,
     pub provider_factory: Option<Arc<dyn magma_apply::engine::ProviderFactory>>,
+    pub input_variables: crate::executor::input_variables::InputVariables,
 }
 
 impl<S: StateBackend + ?Sized> Default for MagmaExecutorConfig<S>
@@ -490,6 +491,7 @@ where
             structural_apply: false,
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
+            input_variables: Default::default(),
         }
     }
 }
@@ -512,6 +514,7 @@ impl<S: StateBackend + ?Sized> Clone for MagmaExecutorConfig<S> {
             structural_apply: self.structural_apply,
             provider_guard: self.provider_guard,
             provider_factory: self.provider_factory.clone(),
+            input_variables: self.input_variables.clone(),
         }
     }
 }
@@ -982,10 +985,46 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
                             self.cfg.schema_name, self.cfg.template_name
                         ))
                     })?;
-                Self::load_config_from_value(value)
+                self.bind_input_variables(Self::load_config_from_value(value)?)
             }
-            None => Self::load_config(work_dir).await,
+            None => self.bind_input_variables(Self::load_config(work_dir).await?),
         }
+    }
+
+    fn bind_input_variables(&self, cfg: magma_config::Config) -> Result<magma_config::Config> {
+        if cfg.variables.is_empty() {
+            return Ok(cfg);
+        }
+        cfg.bind_variables(self.cfg.input_variables.values.clone())
+            .map_err(|e| Error::MagmaExecution(format!("magma_config: {e}")))
+    }
+
+    fn redactor_for(
+        &self,
+        cfg: Option<&magma_config::Config>,
+    ) -> crate::executor::input_variables::Redactor {
+        let inputs = &self.cfg.input_variables;
+        let declared = cfg
+            .map(magma_config::Config::sensitive_variables)
+            .unwrap_or_default();
+        let effective = cfg
+            .and_then(|c| c.variable_values().ok())
+            .unwrap_or_default();
+        crate::executor::input_variables::Redactor::new(
+            inputs
+                .values
+                .iter()
+                .chain(effective.iter())
+                .filter(|(n, _)| inputs.sensitive.contains(*n) || declared.contains(*n))
+                .map(|(_, v)| v),
+        )
+    }
+
+    fn variable_values_of(
+        cfg: &magma_config::Config,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+        cfg.variable_values()
+            .map_err(|e| Error::MagmaExecution(format!("magma_config: {e}")))
     }
 
     /// Encode a magma `State` into the durable on-disk byte form that
@@ -1205,7 +1244,8 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             .enabled
             .then(|| Arc::new(rpc_guard_from(&self.cfg.provider_guard)));
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
-            .with_provider_factory(self.provider_factory_for(guard.as_deref()));
+            .with_provider_factory(self.provider_factory_for(guard.as_deref()))
+            .with_variables(cfg.variable_values().unwrap_or_default());
         for (name, value) in self.build_provider_configs(cfg) {
             ctx = ctx.with_provider_config(name, value);
         }
@@ -1393,7 +1433,10 @@ pub(crate) fn apply_config_moves(
     Ok(done.len())
 }
 
-fn to_universal_plan(plan: &magma_types::Plan) -> magma_converge::Plan {
+fn to_universal_plan(
+    plan: &magma_types::Plan,
+    redactor: &crate::executor::input_variables::Redactor,
+) -> magma_converge::Plan {
     let changes: Vec<magma_converge::Change> = plan
         .resource_changes
         .iter()
@@ -1410,7 +1453,12 @@ fn to_universal_plan(plan: &magma_types::Plan) -> magma_converge::Plan {
                 magma_types::Action::CreateThenDelete => magma_converge::Action::Replace,
                 magma_types::Action::DeleteThenCreate => magma_converge::Action::Replace,
             };
-            magma_converge::change(address, action, rc.before.clone(), rc.after.clone())
+            magma_converge::change(
+                address,
+                action,
+                redactor.redacted(rc.before.as_ref()),
+                redactor.redacted(rc.after.as_ref()),
+            )
         })
         .collect();
     magma_converge::Plan::new("terraform", changes)
@@ -1792,7 +1840,8 @@ where
                     .collect::<Vec<_>>()
                     .join("; ");
                 return Err(Error::MagmaExecution(format!(
-                    "substrate preflight violations: {summary}"
+                    "substrate preflight violations: {}",
+                    self.redactor_for(Some(&cfg)).text(&summary)
                 )));
             }
         }
@@ -1912,7 +1961,8 @@ where
         // change is routed into AutoCorrect / AutoCorrectWithAlert /
         // RequireApproval / Refuse so the reconcile loop can act
         // (auto-apply, surface alert, halt for approval, refuse).
-        let universal_plan = to_universal_plan(&plan);
+        let redactor = self.redactor_for(Some(&cfg));
+        let universal_plan = to_universal_plan(&plan, &redactor);
         let drift_report = magma_drift::classify(&universal_plan, &self.cfg.drift_policy);
 
         // Lifecycle FSM: every reconcile threads through typed
@@ -1980,7 +2030,7 @@ where
             }
         }
 
-        let stdout = serde_json::to_string_pretty(&serde_json::json!({
+        let mut stdout_value = serde_json::json!({
             "plan_id":          hex::encode(plan.id.0),
             "created_at":       plan.created_at,
             "resource_changes": plan.resource_changes.len(),
@@ -1999,8 +2049,9 @@ where
                 "bundle_id": bundle.bundle_id,
                 "phase":     format!("{:?}", lifecycle.current),
             },
-        }))
-        .unwrap_or_default();
+        });
+        redactor.value(&mut stdout_value);
+        let stdout = serde_json::to_string_pretty(&stdout_value).unwrap_or_default();
 
         let has_changes = plan
             .resource_changes
@@ -2079,9 +2130,15 @@ where
             .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
         // Idempotent: plan() already persisted these moves; a state written
         // before that (or a plan regenerated elsewhere) still gets them.
-        if let Ok(cfg) = self.load_config_routed(work_dir).await {
-            apply_config_moves(&cfg, &mut state)?;
-        }
+        let loaded_cfg = self.load_config_routed(work_dir).await.ok();
+        let variables = match &loaded_cfg {
+            Some(cfg) => {
+                apply_config_moves(cfg, &mut state)?;
+                Self::variable_values_of(cfg)?
+            }
+            None => std::collections::BTreeMap::new(),
+        };
+        let redactor = self.redactor_for(loaded_cfg.as_ref());
 
         // REAL apply: drive the providers over gRPC (spawn -> configure ->
         // plan -> apply), folding each resource's provider-returned new_state
@@ -2101,7 +2158,8 @@ where
         // apply can't burst past a provider's secondary rate limit.
         // Per the MAGMA-NATIVE EXECUTION directive.
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
-            .with_provider_factory(self.provider_factory_for(None));
+            .with_provider_factory(self.provider_factory_for(None))
+            .with_variables(variables);
         // Forward each provider's ConfigureProvider value. Two sources,
         // merged per `build_provider_configs`:
         //   * rendered `provider "<name>" { .. }` blocks (the Ruby DSL's
@@ -2205,7 +2263,7 @@ where
         // + lifecycle. Drift is classified again on the typed
         // universal plan (deterministic — same plan + policy =
         // same report).
-        let universal_plan = to_universal_plan(&plan);
+        let universal_plan = to_universal_plan(&plan, &redactor);
         let drift = magma_drift::classify(&universal_plan, &self.cfg.drift_policy);
         let universal_outcome = magma_converge::Outcome {
             plan_id: plan_phase_id.clone(),
@@ -2236,7 +2294,7 @@ where
                         magma_types::Action::Replace => magma_converge::Action::Replace,
                         _ => magma_converge::Action::NoOp,
                     },
-                    error: f.reason.clone(),
+                    error: redactor.text(&f.reason),
                 })
                 .collect(),
             started_at: outcome.started_at,
@@ -2337,7 +2395,7 @@ where
                 .map(|f| crate::executor::tofu::FailedChangeRecord {
                     address: f.address.to_string(),
                     action: f.action.to_string(),
-                    reason: f.reason.clone(),
+                    reason: redactor.text(&f.reason),
                 })
                 .collect();
             err_tofu_result_with_failures(stdout, started, failed_changes)
@@ -2438,12 +2496,16 @@ where
         })
     }
 
-    async fn show_plan(&self, _work_dir: &Path, plan_file: &Path) -> Result<TofuResult> {
+    async fn show_plan(&self, work_dir: &Path, plan_file: &Path) -> Result<TofuResult> {
         let started = Instant::now();
         let bytes = tokio::fs::read(plan_file).await.map_err(Error::Io)?;
         let plan: magma_types::Plan = serde_json::from_slice(&bytes)
             .map_err(|e| Error::MagmaExecution(format!("decode plan: {e}")))?;
-        let stdout = serde_json::to_string_pretty(&plan)
+        let mut value = serde_json::to_value(&plan)
+            .map_err(|e| Error::MagmaExecution(format!("encode plan: {e}")))?;
+        let cfg = self.load_config_routed(work_dir).await.ok();
+        self.redactor_for(cfg.as_ref()).value(&mut value);
+        let stdout = serde_json::to_string_pretty(&value)
             .map_err(|e| Error::MagmaExecution(format!("encode plan: {e}")))?;
         Ok(ok_tofu_result(stdout, started))
     }
@@ -3197,6 +3259,7 @@ mod tests {
             provider_configs: std::collections::BTreeMap::new(),
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
+            input_variables: Default::default(),
         }
     }
 
@@ -4244,6 +4307,7 @@ mod tests {
                 provider_configs: std::collections::BTreeMap::new(),
                 provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
                 provider_factory: None,
+                input_variables: Default::default(),
             })
         };
 
@@ -4316,6 +4380,7 @@ mod tests {
                 provider_configs: std::collections::BTreeMap::new(),
                 provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
                 provider_factory: None,
+                input_variables: Default::default(),
             })
         };
 
@@ -4432,6 +4497,7 @@ mod tests {
             provider_configs: std::collections::BTreeMap::new(),
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
+            input_variables: Default::default(),
         };
         let exec = MagmaExecutor::new(cfg.clone());
         let tmp = tempfile::tempdir().unwrap();
@@ -4493,6 +4559,7 @@ mod tests {
             provider_configs: std::collections::BTreeMap::new(),
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
+            input_variables: Default::default(),
         };
         let exec = MagmaExecutor::new(cfg);
         let tmp = tempfile::tempdir().unwrap();
@@ -5194,6 +5261,7 @@ mod provider_guard_tests {
             provider_configs: BTreeMap::new(),
             provider_guard,
             provider_factory: Some(factory),
+            input_variables: Default::default(),
         });
         seed_state(&exec, names).await;
         let dir = tempfile::tempdir().unwrap();
@@ -5475,5 +5543,287 @@ mod import_region_tests {
         let cfg = cfg_with(serde_json::json!({"region": "us-east-1"}));
         assert_eq!(resource_region(&cfg, "aws_vpc.absent"), None);
         assert_eq!(resource_region(&cfg, "not-an-address"), None);
+    }
+}
+
+#[cfg(test)]
+mod input_variable_tests {
+    use super::*;
+    use crate::backend::state_backend::InMemoryStateBackend;
+    use crate::executor::input_variables::{InputVariables, REDACTED};
+    use magma_apply::engine::RoutingProviderFactory;
+    use magma_cty::{CtyType, DynamicValue};
+    use magma_plugin::provider::{
+        PlannedChange as ProviderChange, Provider, ProviderError, ProviderSchema,
+    };
+    use serde_json::{json, Value};
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Mutex;
+
+    const PSK: &str = "psk-Zq8\"w$x-not-in-any-output";
+
+    fn section_type() -> CtyType {
+        CtyType::Object(BTreeMap::from([
+            ("id".to_string(), CtyType::String),
+            (
+                "values".to_string(),
+                CtyType::Map(Box::new(CtyType::String)),
+            ),
+        ]))
+    }
+
+    struct Recording(Arc<Mutex<Vec<Value>>>);
+
+    #[async_trait::async_trait]
+    impl Provider for Recording {
+        async fn get_schema(&mut self) -> std::result::Result<ProviderSchema, ProviderError> {
+            Ok(ProviderSchema {
+                provider_config: CtyType::Object(BTreeMap::new()),
+                resources: BTreeMap::from([("openwrt_uci_section".to_string(), section_type())]),
+                data_sources: BTreeMap::new(),
+                resource_versions: BTreeMap::new(),
+            })
+        }
+        async fn configure(
+            &mut self,
+            _: &DynamicValue,
+            _: &str,
+        ) -> std::result::Result<(), ProviderError> {
+            Ok(())
+        }
+        async fn plan_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            proposed: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<ProviderChange, ProviderError> {
+            Ok(ProviderChange {
+                state: proposed.clone(),
+                requires_replace: vec![],
+            })
+        }
+        async fn apply_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            planned: &DynamicValue,
+            config: &DynamicValue,
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(config.to_json(&section_type()).unwrap());
+            let mut out = planned.to_json(&section_type()).unwrap();
+            out["id"] = json!("wlan0");
+            Ok(DynamicValue::from_json(&out, &section_type()).unwrap())
+        }
+        async fn read_resource(
+            &mut self,
+            _: &str,
+            current: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(Some(current.clone()))
+        }
+        async fn read_data_source(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(None)
+        }
+        async fn import_resource_state(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(None)
+        }
+        async fn upgrade_resource_state(
+            &mut self,
+            _: &str,
+            _: i64,
+            _: &[u8],
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            Err(ProviderError::NoNewState)
+        }
+    }
+
+    fn router_body() -> Value {
+        json!({
+            "terraform": { "required_providers": { "openwrt": { "source": "pleme-io/openwrt" } } },
+            "variable": { "wifi_psk_0": { "type": "string", "sensitive": true } },
+            "resource": { "openwrt_uci_section": { "wlan0": {
+                "values": { "key": "${var.wifi_psk_0}", "ssid": "home" }
+            } } }
+        })
+    }
+
+    fn secret_inputs() -> InputVariables {
+        InputVariables {
+            values: BTreeMap::from([("wifi_psk_0".to_string(), json!(PSK))]),
+            sensitive: BTreeSet::from(["wifi_psk_0".to_string()]),
+        }
+    }
+
+    async fn executor(
+        inputs: InputVariables,
+        body: Value,
+    ) -> (
+        MagmaExecutor<InMemoryStateBackend>,
+        tempfile::TempDir,
+        Arc<Mutex<Vec<Value>>>,
+    ) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let recorder = Arc::clone(&seen);
+        let factory = RoutingProviderFactory::new().with_native("openwrt", move || {
+            Box::new(Recording(Arc::clone(&recorder))) as Box<dyn Provider>
+        });
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            structural_apply: false,
+            state_backend: Arc::new(InMemoryStateBackend::new()),
+            schema_name: "vars_schema".into(),
+            template_name: "vars_template".into(),
+            state_name: "default".into(),
+            backend_shape: BackendShape::Magma,
+            plan_checkpoint: true,
+            apply_quantum_secs: None,
+            preflight_laws: true,
+            drift_policy: magma_drift::DriftPolicy::conservative_default(),
+            audit_log_path: None,
+            artifact_store: None,
+            provider_configs: BTreeMap::new(),
+            provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
+            provider_factory: Some(Arc::new(factory)),
+            input_variables: inputs,
+        });
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(dir.path().join("main.tf.json"), body.to_string())
+            .await
+            .unwrap();
+        (exec, dir, seen)
+    }
+
+    #[derive(Clone, Default)]
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Captured {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
+        type Writer = Captured;
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_secret_variable_reaches_the_provider_attribute_on_the_magma_path() {
+        let (exec, dir, seen) = executor(secret_inputs(), router_body()).await;
+        let planned = exec.plan(dir.path(), None, &[]).await.unwrap();
+        assert_eq!(planned.exit_code, 2, "{}", planned.stdout);
+        let applied = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(applied.success, "{} {}", applied.stdout, applied.stderr);
+
+        let received = seen.lock().unwrap().clone();
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0]["values"]["key"], json!(PSK));
+        assert_eq!(received[0]["values"]["ssid"], json!("home"));
+
+        let replanned = exec.plan(dir.path(), None, &[]).await.unwrap();
+        assert_eq!(replanned.exit_code, 0, "{}", replanned.stdout);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_secret_value_appears_in_no_plan_apply_show_bundle_or_log_output() {
+        let logs = Captured::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(logs.clone())
+            .with_ansi(false)
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let (exec, dir, _) = executor(secret_inputs(), router_body()).await;
+        let mut outputs = Vec::new();
+        let first = exec.plan(dir.path(), None, &[]).await.unwrap();
+        outputs.push(first.stdout.clone());
+        outputs.push(first.stderr.clone());
+        let applied = exec.apply(dir.path(), None, true).await.unwrap();
+        outputs.push(applied.stdout.clone());
+        outputs.push(applied.stderr.clone());
+        let second = exec.plan(dir.path(), None, &[]).await.unwrap();
+        outputs.push(second.stdout.clone());
+        let shown = exec
+            .show_plan(
+                dir.path(),
+                &MagmaExecutor::<InMemoryStateBackend>::plan_checkpoint_path(dir.path()),
+            )
+            .await
+            .unwrap();
+        outputs.push(shown.stdout.clone());
+        outputs.push(
+            tokio::fs::read_to_string(
+                MagmaExecutor::<InMemoryStateBackend>::bundle_checkpoint_path(dir.path()),
+            )
+            .await
+            .unwrap(),
+        );
+        outputs.push(String::from_utf8(logs.0.lock().unwrap().clone()).unwrap());
+
+        for (i, out) in outputs.iter().enumerate() {
+            assert!(!out.contains(PSK), "output #{i} carries the secret value");
+            assert!(
+                !out.contains("psk-Zq8"),
+                "output #{i} carries part of the secret value"
+            );
+        }
+        let second: Value = serde_json::from_str(&second.stdout).unwrap();
+        assert_eq!(
+            second["changes"][0]["before"]["values"]["key"],
+            json!(REDACTED)
+        );
+        assert_eq!(
+            second["changes"][0]["after"]["values"]["key"],
+            json!("${var.wifi_psk_0}")
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_declared_variable_with_no_supplied_value_refuses_naming_it() {
+        let (exec, dir, seen) = executor(InputVariables::default(), router_body()).await;
+        let err = exec
+            .plan(dir.path(), None, &[])
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("wifi_psk_0"), "{err}");
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_supplied_value_the_body_does_not_declare_refuses_naming_it() {
+        let mut inputs = secret_inputs();
+        inputs
+            .values
+            .insert("wifi_psk_O".into(), json!("typo-secret-value"));
+        let (exec, dir, _) = executor(inputs, router_body()).await;
+        let err = exec
+            .plan(dir.path(), None, &[])
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("wifi_psk_O"), "{err}");
+        assert!(
+            !err.contains("typo-secret-value") && !err.contains(PSK),
+            "{err}"
+        );
     }
 }

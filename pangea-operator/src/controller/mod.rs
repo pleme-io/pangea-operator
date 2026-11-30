@@ -651,7 +651,11 @@ impl ControllerState {
         // (cycle-receipt labeling, plan-gate, runner build for plan)
         // use this. The mutating apply/destroy path resolves creds via
         // `magma_executor_for_with_creds` and threads them in.
-        self.magma_executor_with_provider_configs(template, std::collections::BTreeMap::new())
+        self.magma_executor_with_provider_configs(
+            template,
+            std::collections::BTreeMap::new(),
+            Default::default(),
+        )
     }
 
     /// Build a magma-backed `IacExecutor` for this CR with
@@ -667,6 +671,7 @@ impl ControllerState {
         &self,
         template: &crate::crd::InfrastructureTemplate,
         provider_configs: std::collections::BTreeMap<String, serde_json::Value>,
+        input_variables: crate::executor::input_variables::InputVariables,
     ) -> Arc<dyn IacExecutor> {
         use crate::executor::{MagmaExecutor, MagmaExecutorConfig};
         use kube::ResourceExt;
@@ -738,6 +743,7 @@ impl ControllerState {
             provider_configs,
             provider_guard: crate::executor::provider_guard::settings(),
             provider_factory: None,
+            input_variables,
         };
 
         Arc::new(MagmaExecutor::new(cfg)) as Arc<dyn IacExecutor>
@@ -770,6 +776,7 @@ impl ControllerState {
         &self,
         template: &crate::crd::InfrastructureTemplate,
         _provider_configs: std::collections::BTreeMap<String, serde_json::Value>,
+        _input_variables: crate::executor::input_variables::InputVariables,
     ) -> Arc<dyn IacExecutor> {
         self.magma_executor_for(template)
     }
@@ -831,7 +838,16 @@ impl ControllerState {
                     }
                     None => std::collections::BTreeMap::new(),
                 };
-                self.magma_executor_with_provider_configs(template, provider_configs)
+                let input_variables =
+                    crate::controller::template::secret_variables::resolve_input_variables(
+                        template, self,
+                    )
+                    .await?;
+                self.magma_executor_with_provider_configs(
+                    template,
+                    provider_configs,
+                    input_variables,
+                )
             }
             ExecutorBackend::Tofu => Arc::clone(&self.executor),
         })

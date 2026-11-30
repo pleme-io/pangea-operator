@@ -5,6 +5,7 @@
 
 pub mod backend_select;
 pub mod iac_executor;
+pub mod input_variables;
 // Typed, executor-agnostic, disk-free import-discovery border. Not
 // feature-gated — the `IacExecutor::planned_changes` method + the tofu
 // path reference it regardless of `executor_magma`. See module docs.

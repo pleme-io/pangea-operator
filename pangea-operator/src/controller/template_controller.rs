@@ -1513,8 +1513,19 @@ async fn handle_compiling(
     // require_relative for canonical Pangea workspace patterns), and
     // anything else is sent as a `source` string.
     let terraform_json = match compile_front_end(template, &content) {
-        // Already Terraform JSON — no compilation step.
-        ResolvedDialect::Json => content,
+        ResolvedDialect::Json => {
+            let inputs = crate::controller::template::secret_variables::resolve_input_variables(
+                template, state,
+            )
+            .await?;
+            if let Err(e) = crate::controller::template::secret_variables::check_json_variables(
+                &content, &inputs,
+            ) {
+                handle_compile_failure(template, state, &e.to_string()).await?;
+                return Err(e);
+            }
+            content
+        }
         // ★ Ruby and Lava SHARE this arm because they share a destination:
         // both are handed to whichever `CompilerBackend` is configured. They
         // are distinct VARIANTS rather than one, because they are distinct
