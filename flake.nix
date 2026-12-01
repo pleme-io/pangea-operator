@@ -147,6 +147,11 @@
       url = "github:pleme-io/tsunagu/242a5b56f3f83fd59b4a2312716c578be720ef12";
       flake = false;
     };
+
+    bidama-shiryou = {
+      url = "github:pleme-io/bidama-shiryou";
+      flake = false;
+    };
   };
 
   outputs =
@@ -832,6 +837,21 @@
                 tree = magmaProviderMirrorFor system;
                 expectBinaries = 9;
               };
+            "happa-fresh" =
+              let
+                embedded = {
+                  "pangea-operator/blue/shiryou/happa/happa.b" = "bidamas/shiryou/happa/happa.b";
+                  "pangea-operator/blue/shiryou/Bluefile" = "bidamas/shiryou/Bluefile";
+                };
+                stale = lib.filterAttrs (
+                  here: there:
+                  builtins.readFile (./. + "/${here}") != builtins.readFile "${inputs.bidama-shiryou}/${there}"
+                ) embedded;
+              in
+              if stale == { } then
+                nixpkgs.legacyPackages.${system}.writeText "happa-fresh" (builtins.toJSON embedded)
+              else
+                throw "happa-fresh: ${lib.concatStringsSep ", " (builtins.attrNames stale)} differ from bidama-shiryou ${inputs.bidama-shiryou.rev}; copy each from that rev's ${lib.concatStringsSep ", " (builtins.attrValues stale)}";
           } // (
             lib.mapAttrs' (
               variantName: _v:

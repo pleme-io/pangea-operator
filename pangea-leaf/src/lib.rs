@@ -14,6 +14,7 @@ pub mod plan;
 pub mod queue;
 pub mod ratchet;
 pub mod rollup;
+pub mod rows;
 pub mod schedule;
 pub mod series;
 pub mod slice;

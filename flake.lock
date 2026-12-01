@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "bidama-shiryou": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796117286,
+        "narHash": "sha256-ZMAaDwFOm02+oGxjLlKhPlnmb0fNQt+es29dT6hKLwY=",
+        "owner": "pleme-io",
+        "repo": "bidama-shiryou",
+        "rev": "e10c64b202969588642c1f2bacb154ccb8a428c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pleme-io",
+        "repo": "bidama-shiryou",
+        "type": "github"
+      }
+    },
     "cachix": {
       "inputs": {
         "devenv": [
@@ -2618,6 +2634,7 @@
     },
     "root": {
       "inputs": {
+        "bidama-shiryou": "bidama-shiryou",
         "lava-architectures": "lava-architectures",
         "nixpkgs": [
           "substrate",

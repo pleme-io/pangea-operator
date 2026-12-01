@@ -1,25 +1,18 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use pangea_leaf::address::{leaf_key, LeafKey};
 use pangea_leaf::admission::{decide_with, skip_declaration, Admission, AdmissionMode, Fix};
-use pangea_leaf::admit::{admit, Candidate, Caps, InFlight, PriorityMode, WorkClass};
+use pangea_leaf::admit::admit;
 use pangea_leaf::classify::classify;
 use pangea_leaf::dag::{DagError, TemplateDag};
-use pangea_leaf::drift::{drift_due, DriftLeaf};
+use pangea_leaf::drift::drift_due;
 use pangea_leaf::names::leaf_names;
 use pangea_leaf::partition::Partition;
 use pangea_leaf::ratchet::{next_status, CycleWindow, LeafStatus};
-use pangea_leaf::rollup::{judge, LeafState, LeafView};
+use pangea_leaf::rollup::judge;
+use pangea_leaf::rows::{admit_row, drift_row, judge_row, text as s, texts as strs};
 use pangea_leaf::schedule::{blocked_by, inputs_digest, stale_leaves, Upstream};
 use serde_json::{json, Value};
-
-fn s(v: &Value) -> String {
-    v.as_str().expect("text").to_string()
-}
-
-fn strs(v: &Value) -> Vec<String> {
-    v.as_array().expect("list").iter().map(s).collect()
-}
 
 fn opt_u64(v: &Value) -> Option<u64> {
     v.as_u64()
@@ -45,46 +38,6 @@ fn admission_json(a: &Admission) -> Value {
         Admission::AdmitGrandfathered => json!({"verdict": "admitGrandfathered"}),
         Admission::AdmitSkipped(r) => json!({"verdict": "admitSkipped", "reason": r.as_str()}),
         Admission::Refuse(m) => json!({"verdict": "refuse", "message": m}),
-    }
-}
-
-fn class_of(v: &Value) -> WorkClass {
-    match v.as_str().expect("class") {
-        "apply" => WorkClass::Apply,
-        "change" => WorkClass::Change,
-        "unblocked" => WorkClass::Unblocked,
-        "retry" => WorkClass::Retry,
-        _ => WorkClass::Drift,
-    }
-}
-
-fn counts(v: &Value) -> BTreeMap<String, usize> {
-    v.as_object()
-        .map(|m| {
-            m.iter()
-                .map(|(k, n)| (k.clone(), n.as_u64().expect("count") as usize))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-fn state_of(v: &Value) -> LeafState {
-    let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
-    match v["kind"].as_str().expect("state kind") {
-        "ready" => LeafState::Ready,
-        "planning" => LeafState::Planning,
-        "applying" => LeafState::Applying,
-        "failed" => LeafState::Failed {
-            reason: text("reason").unwrap_or_default(),
-            since: text("since"),
-        },
-        "stalled" => LeafState::Stalled {
-            state: text("state").unwrap_or_default(),
-            since: text("since"),
-        },
-        _ => LeafState::RateLimited {
-            until: text("until").unwrap_or_default(),
-        },
     }
 }
 
@@ -305,36 +258,7 @@ fn answer(input: &Value) -> Value {
         .expect("admit")
         .iter()
         .map(|c| {
-            let cands: Vec<Candidate> = c["candidates"]
-                .as_array()
-                .expect("candidates")
-                .iter()
-                .map(|x| Candidate {
-                    name: s(&x["name"]),
-                    scope: s(&x["scope"]),
-                    credential: x["credential"].as_str().map(str::to_string),
-                    class: class_of(&x["class"]),
-                    depth: x["depth"].as_u64().unwrap_or(0) as u32,
-                    since: x["since"].as_u64().unwrap_or(0),
-                })
-                .collect();
-            let k = &c["caps"];
-            let caps = Caps {
-                global: k["global"].as_u64().expect("global") as usize,
-                per_scope: k["per_scope"].as_u64().expect("per_scope") as usize,
-                scope_caps: counts(&k["scope_caps"]),
-                per_credential: k["per_credential"].as_u64().unwrap_or(0) as usize,
-                drift_share_permille: k["drift_share_permille"].as_u64().unwrap_or(500) as u16,
-                priority: PriorityMode::parse(k["priority"].as_str().unwrap_or("on"))
-                    .expect("priority"),
-            };
-            let f = &c["in_flight"];
-            let in_flight = InFlight {
-                total: f["total"].as_u64().unwrap_or(0) as usize,
-                by_scope: counts(&f["by_scope"]),
-                drift_by_scope: counts(&f["drift_by_scope"]),
-                by_credential: counts(&f["by_credential"]),
-            };
+            let (cands, caps, in_flight) = admit_row(c);
             json!(admit(&cands, &caps, &in_flight))
         })
         .collect();
@@ -344,18 +268,8 @@ fn answer(input: &Value) -> Value {
         .expect("judge")
         .iter()
         .map(|c| {
-            let views: Vec<LeafView> = c["leaves"]
-                .as_array()
-                .expect("leaves")
-                .iter()
-                .map(|l| LeafView {
-                    name: s(&l["name"]),
-                    state: state_of(&l["state"]),
-                    upstreams: strs(&l["upstreams"]),
-                })
-                .collect();
-            serde_json::to_value(judge(&views, c["cap"].as_u64().unwrap_or(50) as usize))
-                .expect("rollup")
+            let (views, cap) = judge_row(c);
+            serde_json::to_value(judge(&views, cap)).expect("rollup")
         })
         .collect();
 
@@ -364,20 +278,8 @@ fn answer(input: &Value) -> Value {
         .expect("drift")
         .iter()
         .map(|c| {
-            let leaves: Vec<DriftLeaf> = c["leaves"]
-                .as_array()
-                .expect("leaves")
-                .iter()
-                .map(|l| DriftLeaf {
-                    name: s(&l["name"]),
-                    last_check: l["last_check"].as_u64(),
-                })
-                .collect();
-            json!(drift_due(
-                &leaves,
-                c["now"].as_u64().expect("now"),
-                c["interval"].as_u64().expect("interval")
-            ))
+            let (leaves, now, interval) = drift_row(c);
+            json!(drift_due(&leaves, now, interval))
         })
         .collect();
 
