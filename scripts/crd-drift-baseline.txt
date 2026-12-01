@@ -35,4 +35,5 @@
 # 2026-12-01: infrastructuretemplates gains spec.planPosture (apply|proof) and status.proof
 # (the proof receipt). Additive. Until helmworks regenerates the chart CRD the apiserver
 # prunes both, so every template stays at planPosture apply.
-infrastructuretemplates.pangea.pleme.io
+# 2026-12-01: helmworks a0a7a58 (chart 0.11.3) regenerated infrastructuretemplates from
+# a082e0b --generate-crds; 15/15 match. EMPTY again.
