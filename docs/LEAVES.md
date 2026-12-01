@@ -538,10 +538,10 @@ mode is one field away, never a rebuild.
 
 1. `pleme-io-github-repos` (ryn). Keyed lava derivation. The dry run is done.
 2. Every new template: declared as a leaf set in `workspaces/<ws>/leaves.b`. Admission refuses a fat one.
-3. `roteador-buzios`, `repetidor-buzios` (raw JSON, one router each). A router
-   commits UCI as one transaction, so each is a `skip-leaf: shared-lifecycle`
-   candidate; the classification and the cycle p95 decide, and the annotation
-   records the answer.
+3. `roteador-*`, `repetidor-*` (raw JSON, one router each). UCI commits per
+   package, so a router is one leaf per package, cut where the chart's
+   approval partition already groups sections by package. Not a `skip-leaf`
+   case (corrected 2026-12-01).
 4. The templates on plo (`nodes/plo/pangea-org-catalogue.nix`). Not measured:
    plo did not answer on 2026-10-27.
 
@@ -550,7 +550,7 @@ mode is one field away, never a rebuild.
 | Item | Next step |
 |---|---|
 | `pleme-io-github-repos`: fat, grandfathered, 2,053 resources | cutover by [§15](#15-state-migration-in-the-engines-terms), item O10 |
-| `roteador-buzios`, `repetidor-buzios`: no `status.leaf`, no `skip-leaf` | classify, then leaves or a typed `skip-leaf` |
+| `roteador-*`, `repetidor-*`: no `status.leaf`, no `skip-leaf` | one leaf per UCI package; a router with state moves it by the leaf migration executor (O10) |
 | `pangea-architectures/workspaces/pleme-io-opensource`: one Ruby state plus 4 hash shards | the Ruby keyed form (item R1); hash shards retire into leaf keys |
 | `helmworks` `github-org-repos.yaml`: static 15m/45m phase timeouts sized for a fat template | per-leaf budgets from `status.leaf.cycleP95Ms`; the static values stay as the monolithic mode's |
 | `pangea-operator/CLAUDE.md` "prefer sharding the workspace" | read "leaves", point here |
