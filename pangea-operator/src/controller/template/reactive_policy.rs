@@ -431,7 +431,7 @@ async fn apply_reactive_policy(
 /// only mandate is the Planning-specific hold. Gating inside the
 /// function (not just at the one current call site) keeps this
 /// invariant enforced regardless of any future caller.
-fn is_awaiting_plan_approval(
+pub(crate) fn is_awaiting_plan_approval(
     template: &InfrastructureTemplate,
     current_phase: crate::crd::Phase,
 ) -> bool {

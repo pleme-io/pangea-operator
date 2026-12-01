@@ -27,6 +27,7 @@ pub struct TemplateRow {
     pub phase: String,
     pub phase_age_seconds: i64,
     pub generations_behind: i64,
+    pub awaiting_approval: bool,
     pub pending_since: Option<DateTime<Utc>>,
     pub conditions: Vec<ConditionRow>,
     pub pass_kind: Option<String>,
@@ -155,6 +156,8 @@ pub fn template_row(t: &InfrastructureTemplate, now: DateTime<Utc>) -> Option<Te
     let observed = status.observed_generation;
     let generations_behind = (generation - observed).max(0);
     let phase = status.phase.unwrap_or_default();
+    let awaiting_approval =
+        crate::controller::template::reactive_policy::is_awaiting_plan_approval(t, phase);
     let entered = status
         .progress
         .as_ref()
@@ -212,6 +215,7 @@ pub fn template_row(t: &InfrastructureTemplate, now: DateTime<Utc>) -> Option<Te
         phase: phase.to_string(),
         phase_age_seconds: entered.map(|e| age(now, e)).unwrap_or(0),
         generations_behind,
+        awaiting_approval,
         pending_since,
         conditions,
         pass_kind: pass.map(|p| p.kind.to_string()),
@@ -439,6 +443,7 @@ pub struct ProjectionMetrics {
     pub template_phase: IntGaugeVec,
     pub phase_age_seconds: IntGaugeVec,
     pub generations_behind: IntGaugeVec,
+    pub awaiting_approval: IntGaugeVec,
     pub condition: IntGaugeVec,
     pub condition_generations_behind: IntGaugeVec,
     pub pass: IntGaugeVec,
@@ -481,6 +486,7 @@ impl ProjectionMetrics {
             template_phase: gauge(registry, "pangea_template_phase", "1 for the phase status.phase names", &["template", "namespace", "workspace", "phase"]),
             phase_age_seconds: gauge(registry, "pangea_template_phase_age_seconds", "Seconds the template has been in its current phase", T),
             generations_behind: gauge(registry, "pangea_template_generations_behind", "metadata.generation minus status.observedGeneration", T),
+            awaiting_approval: gauge(registry, "pangea_template_awaiting_approval", "1 while the template is parked at Planning on a status.pendingPlanHash neither approval source matches (policy requireApproval, or spec.planPosture proof)", T),
             condition: gauge(registry, "pangea_template_condition", "1 for each projected condition's current status", &["template", "namespace", "workspace", "type", "status"]),
             condition_generations_behind: gauge(registry, "pangea_template_condition_generations_behind", "metadata.generation minus the generation the condition was computed for", &["template", "namespace", "workspace", "type"]),
             pass: gauge(registry, "pangea_template_pass", "1 for the kind status.pass names", &["template", "namespace", "workspace", "kind"]),
@@ -527,6 +533,7 @@ impl ProjectionMetrics {
             &self.template_phase,
             &self.phase_age_seconds,
             &self.generations_behind,
+            &self.awaiting_approval,
             &self.condition,
             &self.condition_generations_behind,
             &self.pass,
@@ -588,6 +595,9 @@ impl ProjectionMetrics {
             self.generations_behind
                 .with_label_values(&t)
                 .set(r.generations_behind);
+            self.awaiting_approval
+                .with_label_values(&t)
+                .set(i64::from(r.awaiting_approval));
             for c in &r.conditions {
                 self.condition
                     .with_label_values(&[t[0], t[1], t[2], c.kind.as_str(), c.status.as_str()])
@@ -843,6 +853,29 @@ mod tests {
     }
 
     #[test]
+    fn a_template_parked_on_an_unapproved_plan_reads_as_awaiting_approval() {
+        let parked = |phase: Phase, approved: Option<&str>| InfrastructureTemplateStatus {
+            phase: Some(phase),
+            observed_generation: 0,
+            pending_plan_hash: Some("h1".into()),
+            approved_plan_hash: approved.map(Into::into),
+            ..Default::default()
+        };
+        let row = |s| template_row(&template(1, s), at(100)).unwrap();
+        let waiting = row(parked(Phase::Planning, None));
+        assert!(waiting.awaiting_approval);
+        assert_eq!(waiting.generations_behind, 1);
+        assert!(!row(parked(Phase::Planning, Some("h1"))).awaiting_approval);
+        assert!(row(parked(Phase::Planning, Some("h0"))).awaiting_approval);
+        assert!(!row(parked(Phase::Compiling, None)).awaiting_approval);
+        let unplanned = InfrastructureTemplateStatus {
+            phase: Some(Phase::Planning),
+            ..Default::default()
+        };
+        assert!(!row(unplanned).awaiting_approval);
+    }
+
+    #[test]
     fn a_stale_inputs_condition_is_projected_and_its_absence_adds_no_row() {
         let status = InfrastructureTemplateStatus {
             phase: Some(Phase::Ready),
@@ -1053,6 +1086,7 @@ mod tests {
             phase: "Applying".into(),
             phase_age_seconds: 0,
             generations_behind: 1,
+            awaiting_approval: false,
             pending_since: Some(at(0)),
             conditions: vec![],
             pass_kind: Some(kind.into()),
@@ -1154,6 +1188,7 @@ mod tests {
             phase: "Planning".into(),
             phase_age_seconds: 60,
             generations_behind: 1,
+            awaiting_approval: true,
             pending_since: None,
             conditions: vec![ConditionRow {
                 kind: "Ready".into(),
@@ -1185,6 +1220,7 @@ mod tests {
         for needle in [
             "pangea_template_generations_behind{namespace=\"ns\",template=\"t\",workspace=\"org\"} 1",
             "pangea_template_condition_generations_behind{namespace=\"ns\",template=\"t\",type=\"Ready\",workspace=\"org\"} 1",
+            "pangea_template_awaiting_approval{namespace=\"ns\",template=\"t\",workspace=\"org\"} 1",
             "pangea_template_stall{namespace=\"ns\",state=\"heartbeatLost\",template=\"t\",workspace=\"org\"} 1",
             "pangea_template_in_flight_rpc_age_seconds{namespace=\"ns\",rpc=\"ApplyResourceChange\",template=\"t\",workspace=\"org\"} 120",
             "pangea_stack_container_restarts{app=\"pangea-postgres\",container=\"postgres\",namespace=\"pangea-system\",pod=\"p\"} 34",
