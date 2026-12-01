@@ -308,6 +308,12 @@ spec:
               pangeaNamespace:
                 description: Pangea namespace for state isolation. This determines the PostgreSQL schema used for state storage.
                 type: string
+              planPosture:
+                description: '`apply` (default) plans and applies as the policy decides. `proof` is magma-only: each Planning cycle imports the importHints/auto-import targets the Applying prepass would adopt into a scratch copy of state, refreshes it against the live world, plans, and records `status.proof` (imported, notImported, add, change, destroy, planHash, provedAt) without applying and without writing that state. The leaf parks at Planning. Arm it by setting `approvedPlanHash` (spec or status) to `status.proof.planHash`, or by setting this back to `apply`.'
+                enum:
+                - apply
+                - proof
+                type: string
               policies:
                 description: |-
                   Per-resource policy rules controlling what the operator may do without human approval. Evaluated top-to-bottom against each resource change in a plan; the FIRST matching rule's `decision` applies. Changes that match no rule fall back to `defaultDecision` (or to `autoApprove` if `defaultDecision` is unset).
@@ -1892,6 +1898,48 @@ spec:
                 - lastProgressAt
                 - phase
                 - phaseStartedAt
+                type: object
+              proof:
+                description: 'The last proof plan (spec.planPosture: proof): counts from the post-import, post-refresh magma plan, its approval hash and when it was computed.'
+                nullable: true
+                properties:
+                  add:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  change:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  destroy:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  imported:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  notImported:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  notImportedAddresses:
+                    items:
+                      type: string
+                    type: array
+                  planHash:
+                    type: string
+                  provedAt:
+                    format: date-time
+                    type: string
+                required:
+                - add
+                - change
+                - destroy
+                - imported
+                - notImported
+                - planHash
+                - provedAt
                 type: object
               rateLimitedUntil:
                 format: date-time

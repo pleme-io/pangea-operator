@@ -728,6 +728,19 @@ mod crd_emit {
         }
     }
 
+    #[test]
+    fn the_committed_crd_bundle_is_what_generate_crds_writes() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("charts/pangea-operator/crds/crds.yaml");
+        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            committed == super::generate_crds(),
+            "{} is stale: PANGEA_CRD_OUT={} cargo test -p pangea-operator --no-default-features --lib emit_generated_crds",
+            path.display(),
+            path.display()
+        );
+    }
+
     // ── structural-schema conformance ────────────────────────────────
     //
     // These two walks exist because on 2026-08-13 the generated bundle
