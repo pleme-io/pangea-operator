@@ -107,38 +107,31 @@ fn holding(state: &LeafState) -> bool {
     )
 }
 
-fn holders_of(
-    name: &str,
-    by_name: &BTreeMap<&str, &LeafView>,
-    memo: &mut BTreeMap<String, BTreeSet<String>>,
-    path: &mut BTreeSet<String>,
-) -> BTreeSet<String> {
-    if let Some(h) = memo.get(name) {
-        return h.clone();
-    }
+fn holders_of(name: &str, by_name: &BTreeMap<&str, &LeafView>) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    if !path.insert(name.to_string()) {
-        return out;
-    }
-    if let Some(leaf) = by_name.get(name) {
+    let mut seen = BTreeSet::from([name]);
+    let mut next = vec![name];
+    while let Some(at) = next.pop() {
+        let Some(leaf) = by_name.get(at) else {
+            continue;
+        };
         for up in &leaf.upstreams {
-            if let Some(u) = by_name.get(up.as_str()) {
+            if let Some((key, u)) = by_name.get_key_value(up.as_str()) {
                 if holding(&u.state) {
                     out.insert(up.clone());
                 }
-                out.extend(holders_of(up, by_name, memo, path));
+                if seen.insert(key) {
+                    next.push(key);
+                }
             }
         }
     }
-    path.remove(name);
-    memo.insert(name.to_string(), out.clone());
     out
 }
 
 #[must_use]
 pub fn judge(leaves: &[LeafView], cap: usize) -> LeavesRollup {
     let by_name: BTreeMap<&str, &LeafView> = leaves.iter().map(|l| (l.name.as_str(), l)).collect();
-    let mut memo = BTreeMap::new();
     let mut r = LeavesRollup {
         total: u32::try_from(leaves.len()).unwrap_or(u32::MAX),
         ..LeavesRollup::default()
@@ -150,7 +143,7 @@ pub fn judge(leaves: &[LeafView], cap: usize) -> LeavesRollup {
         let held_by = if holding(&leaf.state) {
             BTreeSet::new()
         } else {
-            holders_of(&leaf.name, &by_name, &mut memo, &mut BTreeSet::new())
+            holders_of(&leaf.name, &by_name)
         };
         if !held_by.is_empty() {
             r.counts.blocked += 1;
@@ -312,6 +305,31 @@ mod tests {
             state: "heartbeatLost".into(),
             since: None,
         }
+    }
+
+    #[test]
+    fn every_leaf_on_a_cycle_below_a_holder_is_blocked_by_it() {
+        let r = judge(
+            &[
+                leaf("a", LeafState::Planning, &["h", "c"]),
+                leaf("b", LeafState::Planning, &["a"]),
+                leaf("c", LeafState::Planning, &["b"]),
+                leaf("h", failed(), &[]),
+            ],
+            NAME_CAP,
+        );
+        let blocked: Vec<(String, Vec<String>)> =
+            r.blocked.into_iter().map(|b| (b.leaf, b.by)).collect();
+        let by_h = || vec!["h".to_string()];
+        assert_eq!(
+            blocked,
+            vec![
+                ("a".to_string(), by_h()),
+                ("b".to_string(), by_h()),
+                ("c".to_string(), by_h()),
+            ]
+        );
+        assert_eq!(r.counts.planning, 0);
     }
 
     #[test]
