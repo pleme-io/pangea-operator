@@ -923,23 +923,51 @@ pub async fn update_drift_check_timestamp(
 }
 
 /// Update the pending plan hash for approval workflow.
-/// Always nulls the approved hash so the operator can't accidentally
-/// race a stale approval against a new plan.
+/// Reads the live approval and clears it only when it names a different
+/// plan than `plan_hash`, under the live resourceVersion, so an approval
+/// written concurrently for this plan survives the park.
 pub async fn update_pending_plan_hash(
     template: &InfrastructureTemplate,
     plan_hash: &str,
     state: &ControllerState,
 ) -> Result<()> {
-    let patch = serde_json::json!({
-        "status": {
-            "pendingPlanHash": plan_hash,
-            "approvedPlanHash": null
-        }
-    });
+    use kube::ResourceExt;
+    let api: kube::Api<InfrastructureTemplate> = kube::Api::namespaced(
+        state.client.clone(),
+        &template.namespace().unwrap_or_default(),
+    );
+    let live = api.get_status(&template.name_any()).await?;
+    let patch = pending_plan_hash_patch(
+        plan_hash,
+        live.status.as_ref().and_then(|s| s.approved_plan_hash.as_deref()),
+        live.metadata.resource_version.as_deref(),
+    );
 
     crate::controller::status_patch::patch_status(template, &state.client, patch).await?;
 
     Ok(())
+}
+
+pub(crate) fn pending_plan_hash_patch(
+    plan_hash: &str,
+    live_approved: Option<&str>,
+    live_resource_version: Option<&str>,
+) -> serde_json::Value {
+    match live_approved {
+        Some(approved) if approved != plan_hash => {
+            let mut patch = serde_json::json!({
+                "status": {
+                    "pendingPlanHash": plan_hash,
+                    "approvedPlanHash": null
+                }
+            });
+            if let Some(rv) = live_resource_version {
+                patch["metadata"] = serde_json::json!({ "resourceVersion": rv });
+            }
+            patch
+        }
+        _ => serde_json::json!({ "status": { "pendingPlanHash": plan_hash } }),
+    }
 }
 
 pub async fn update_proof_receipt(
@@ -1023,6 +1051,29 @@ pub fn workspace_drift_reaction_to_policy_decision(
 mod tests {
     use super::*;
     use crate::crd::architecture_gem::DriftReaction;
+
+    #[test]
+    fn a_concurrent_approval_of_the_pending_plan_survives_a_park() {
+        let patch = pending_plan_hash_patch("H1", Some("H1"), Some("42"));
+        assert_eq!(
+            patch,
+            serde_json::json!({ "status": { "pendingPlanHash": "H1" } })
+        );
+        assert!(patch["status"].get("approvedPlanHash").is_none());
+
+        let none = pending_plan_hash_patch("H1", None, Some("42"));
+        assert!(none["status"].get("approvedPlanHash").is_none());
+        assert!(none.get("metadata").is_none());
+
+        let stale = pending_plan_hash_patch("H2", Some("H1"), Some("42"));
+        assert_eq!(
+            stale,
+            serde_json::json!({
+                "metadata": { "resourceVersion": "42" },
+                "status": { "pendingPlanHash": "H2", "approvedPlanHash": null }
+            })
+        );
+    }
 
     #[test]
     fn workspace_drift_reaction_alert_collapses_to_auto_apply() {

@@ -602,7 +602,7 @@ async fn handle_applying(
             // pending_plan_hash happens to be. The target InfrastructureTemplate
             // re-plans on its own schedule (drift-detection cycles, a
             // concurrent spec edit, ...) independently of this pipeline's
-            // lifecycle, and `update_pending_plan_hash` always nulls
+            // lifecycle, and `update_pending_plan_hash` nulls a stale
             // `approvedPlanHash` when it does (template/status.rs). If this
             // pipeline sat in `AwaitingApproval` (or is mid-`Applying`) while
             // that happened, the hash a human reviewed via `plan_summary` /
