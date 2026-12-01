@@ -76,7 +76,7 @@ use magma_operator_backend::{AsyncStateStore, BackendShape, OperatorBackend, Sto
 
 use crate::backend::state_backend::StateBackend;
 use crate::error::{Error, Result};
-use crate::executor::iac_executor::IacExecutor;
+use crate::executor::iac_executor::{IacExecutor, ProofPlan};
 use crate::executor::plan_change::PlannedChange;
 use crate::executor::tofu::TofuResult;
 
@@ -1314,6 +1314,101 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         }
         Ok((plan, report))
     }
+
+    fn preflight(&self, cfg: &magma_config::Config) -> Result<()> {
+        if !self.cfg.preflight_laws {
+            return Ok(());
+        }
+        let violations = magma_test_laws::preflight::check_workspace_full(cfg);
+        if violations.is_empty() {
+            return Ok(());
+        }
+        let summary = violations
+            .iter()
+            .map(|v| format!("{}: {}", v.law, v.message))
+            .collect::<Vec<_>>()
+            .join("; ");
+        Err(Error::MagmaExecution(format!(
+            "substrate preflight violations: {}",
+            self.redactor_for(Some(cfg)).text(&summary)
+        )))
+    }
+
+    fn import_context_for(
+        &self,
+        work_dir: &Path,
+        cfg: Option<&magma_config::Config>,
+        address: &str,
+    ) -> magma_apply::engine::ApplyContext {
+        let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
+            .with_provider_factory(self.provider_factory_for(None));
+        let Some(cfg) = cfg else {
+            return ctx;
+        };
+        let mut providers = self.build_provider_configs(cfg);
+        // The ImportResourceState RPC carries NO resource config —
+        // only type + id — so a resource whose region comes from a
+        // per-resource attribute (muralha's per-region analyzers) is
+        // looked up in the provider-level region during import and
+        // reported absent, while the apply's create honors the
+        // attribute and conflicts. Import runs ONE address per call,
+        // so dialing that address's own region for the import session
+        // closes the whole per-resource-region class (kensa-pentest
+        // baseline, 2026-11-16).
+        if let Some(region) = resource_region(cfg, address) {
+            for value in providers.values_mut() {
+                if let Some(fields) = value.as_object_mut() {
+                    fields.insert(
+                        "region".to_string(),
+                        serde_json::Value::String(region.clone()),
+                    );
+                }
+            }
+        }
+        for (name, value) in providers {
+            ctx = ctx.with_provider_config(name, value);
+        }
+        // ONE pacer per credential, shared across every ApplyContext this
+        // process builds. Without it each context paced independently and
+        // the credential's real ceiling was multiplied by the context count
+        // — four sites here, times five shards on pleme-io-opensource.
+        if let Some(p) = Self::shared_pacer_for(&self.build_provider_configs(cfg)) {
+            ctx = ctx.with_shared_pacer(p);
+        }
+        ctx
+    }
+
+    async fn import_into(
+        &self,
+        work_dir: &Path,
+        cfg: Option<&magma_config::Config>,
+        state: &mut magma_types::State,
+        address: &str,
+        id: &str,
+    ) -> Result<magma_apply::ImportPrepassOutcome> {
+        let directives = magma_types::ImportDirectives::default().with_explicit(address, id);
+        let outcome = if self.cfg.structural_apply {
+            magma_apply::run_explicit_prepass(&StructuralImportEnvironment, &directives, state)
+                .await
+        } else {
+            let ctx = self.import_context_for(work_dir, cfg, address);
+            let env = magma_apply::ConfiguredImportEnvironment::new(&ctx);
+            magma_apply::run_explicit_prepass(&env, &directives, state).await
+        };
+        outcome.map_err(|e| Error::MagmaExecution(format!("import prepass: {e}")))
+    }
+}
+
+fn adopted_with_attributes(state: &magma_types::State, address: &str) -> bool {
+    state
+        .resources
+        .iter()
+        .find(|r| format!("{}.{}", r.address.type_id.0, r.address.name) == address)
+        .is_some_and(|r| {
+            r.instances
+                .iter()
+                .any(|i| i.attributes.as_object().is_some_and(|o| !o.is_empty()))
+        })
 }
 
 fn ok_tofu_result(stdout: String, started: Instant) -> TofuResult {
@@ -1831,20 +1926,7 @@ where
         // (dangling refs, missing providers, duplicate addresses,
         // null outputs) at the controller layer — they never reach
         // the live backend.
-        if self.cfg.preflight_laws {
-            let violations = magma_test_laws::preflight::check_workspace_full(&cfg);
-            if !violations.is_empty() {
-                let summary = violations
-                    .iter()
-                    .map(|v| format!("{}: {}", v.law, v.message))
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                return Err(Error::MagmaExecution(format!(
-                    "substrate preflight violations: {}",
-                    self.redactor_for(Some(&cfg)).text(&summary)
-                )));
-            }
-        }
+        self.preflight(&cfg)?;
 
         let backend = self.make_backend();
         self.ensure_state_table().await?;
@@ -2582,61 +2664,22 @@ where
             .await
             .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
 
-        let directives = magma_types::ImportDirectives::default().with_explicit(address, id);
-
-        let outcome = if self.cfg.structural_apply {
-            let env = StructuralImportEnvironment;
-            magma_apply::run_explicit_prepass(&env, &directives, &mut state)
-                .await
-                .map_err(|e| Error::MagmaExecution(format!("import prepass: {e}")))?
+        // Same ApplyContext shape as apply()/destroy() — provider
+        // creds from the rendered config's `provider "<name>" {}`
+        // blocks merged with `spec.providerCredentials`
+        // (`build_provider_configs`). Best-effort config load: an
+        // unreadable/unrendered config still lets the import run
+        // with an empty provider config (the provider falls back to
+        // its own env credentials), matching `apply()`'s existing
+        // `if let Ok(cfg) = ...` tolerance.
+        let cfg = if self.cfg.structural_apply {
+            None
         } else {
-            // Same ApplyContext shape as apply()/destroy() — provider
-            // creds from the rendered config's `provider "<name>" {}`
-            // blocks merged with `spec.providerCredentials`
-            // (`build_provider_configs`). Best-effort config load: an
-            // unreadable/unrendered config still lets the import run
-            // with an empty provider config (the provider falls back to
-            // its own env credentials), matching `apply()`'s existing
-            // `if let Ok(cfg) = ...` tolerance.
-            let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
-                .with_provider_factory(native_provider_router());
-            if let Ok(cfg) = self.load_config_routed(work_dir).await {
-                let mut providers = self.build_provider_configs(&cfg);
-                // The ImportResourceState RPC carries NO resource config —
-                // only type + id — so a resource whose region comes from a
-                // per-resource attribute (muralha's per-region analyzers) is
-                // looked up in the provider-level region during import and
-                // reported absent, while the apply's create honors the
-                // attribute and conflicts. Import runs ONE address per call,
-                // so dialing that address's own region for the import session
-                // closes the whole per-resource-region class (kensa-pentest
-                // baseline, 2026-11-16).
-                if let Some(region) = resource_region(&cfg, address) {
-                    for (_, value) in providers.iter_mut() {
-                        if let Some(fields) = value.as_object_mut() {
-                            fields.insert(
-                                "region".to_string(),
-                                serde_json::Value::String(region.clone()),
-                            );
-                        }
-                    }
-                }
-                for (name, value) in providers {
-                    ctx = ctx.with_provider_config(name, value);
-                }
-                // ONE pacer per credential, shared across every ApplyContext this
-                // process builds. Without it each context paced independently and
-                // the credential's real ceiling was multiplied by the context count
-                // — four sites here, times five shards on pleme-io-opensource.
-                if let Some(p) = Self::shared_pacer_for(&self.build_provider_configs(&cfg)) {
-                    ctx = ctx.with_shared_pacer(p);
-                }
-            }
-            let env = magma_apply::ConfiguredImportEnvironment::new(&ctx);
-            magma_apply::run_explicit_prepass(&env, &directives, &mut state)
-                .await
-                .map_err(|e| Error::MagmaExecution(format!("import prepass: {e}")))?
+            self.load_config_routed(work_dir).await.ok()
         };
+        let outcome = self
+            .import_into(work_dir, cfg.as_ref(), &mut state, address, id)
+            .await?;
 
         if let Some(failed) = outcome.failed.first() {
             return Ok(err_tofu_result(
@@ -2674,17 +2717,7 @@ where
         // So the postcondition is: the address is present AND at least one
         // instance carries a non-empty attribute map. An adoption that learned
         // nothing about the resource did not adopt it.
-        let adopted = state
-            .resources
-            .iter()
-            .find(|r| format!("{}.{}", r.address.type_id.0, r.address.name) == address);
-        let in_state = adopted.is_some_and(|r| {
-            r.instances
-                .iter()
-                .any(|i| i.attributes.as_object().is_some_and(|o| !o.is_empty()))
-        });
-
-        if !in_state {
+        if !adopted_with_attributes(&state, address) {
             return Ok(provider_reported_absent(
                 address,
                 id,
@@ -2780,6 +2813,54 @@ where
             // path; degrading discovery here is non-fatal.
             DbPlanRead::Missing | DbPlanRead::NotDbBacked => Ok(None),
         }
+    }
+
+    async fn proof_plan(
+        &self,
+        work_dir: &Path,
+        imports: &[(String, String)],
+    ) -> Result<Option<ProofPlan>> {
+        let cfg = self.load_config_routed(work_dir).await?;
+        self.preflight(&cfg)?;
+        self.ensure_state_table().await?;
+        let mut state = magma_backend::Backend::read_state(&self.make_backend())
+            .await
+            .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
+        apply_config_moves(&cfg, &mut state)?;
+
+        let mut imported = Vec::new();
+        let mut not_imported = Vec::new();
+        for (address, id) in imports {
+            let before = state.clone();
+            let adopted = match self
+                .import_into(work_dir, Some(&cfg), &mut state, address, id)
+                .await
+            {
+                Ok(outcome) => {
+                    outcome.failed.is_empty() && adopted_with_attributes(&state, address)
+                }
+                Err(e) => {
+                    tracing::warn!(address = %address, error = %e, "proof: import did not adopt");
+                    false
+                }
+            };
+            if adopted {
+                imported.push(address.clone());
+            } else {
+                state = before;
+                not_imported.push(address.clone());
+            }
+        }
+
+        let refresh_ctx = self.refresh_ctx_for(work_dir, &cfg);
+        let (plan, _) = self
+            .supervised_refresh_then_plan(&cfg, &mut state, refresh_ctx.as_ref())
+            .await?;
+        Ok(Some(ProofPlan {
+            artifact: crate::executor::cycle_artifact::CycleArtifact::from_magma_plan(&plan),
+            imported,
+            not_imported,
+        }))
     }
 }
 
@@ -5825,5 +5906,256 @@ mod input_variable_tests {
             !err.contains("typo-secret-value") && !err.contains(PSK),
             "{err}"
         );
+    }
+}
+
+#[cfg(test)]
+mod proof_tests {
+    use super::*;
+    use crate::backend::state_backend::InMemoryStateBackend;
+    use crate::executor::cycle_artifact::PlanAction;
+    use magma_apply::engine::RoutingProviderFactory;
+    use magma_cty::{CtyType, DynamicValue};
+    use magma_plugin::provider::{
+        PlannedChange as ProviderChange, Provider, ProviderError, ProviderSchema,
+    };
+    use serde_json::{json, Value};
+    use std::collections::BTreeMap;
+
+    const LAN: &str = "router_section.lan";
+
+    fn section_type() -> CtyType {
+        CtyType::Object(BTreeMap::from([
+            ("id".to_string(), CtyType::String),
+            ("name".to_string(), CtyType::String),
+            ("proto".to_string(), CtyType::String),
+            ("members".to_string(), CtyType::list(CtyType::String)),
+        ]))
+    }
+
+    struct LiveRouter(Arc<BTreeMap<String, Value>>);
+
+    impl LiveRouter {
+        fn live(&self, id: &str) -> Option<DynamicValue> {
+            self.0
+                .get(id)
+                .map(|v| DynamicValue::from_json(v, &section_type()).unwrap())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Provider for LiveRouter {
+        async fn get_schema(&mut self) -> std::result::Result<ProviderSchema, ProviderError> {
+            Ok(ProviderSchema {
+                provider_config: CtyType::Object(BTreeMap::from([(
+                    "host".to_string(),
+                    CtyType::String,
+                )])),
+                resources: BTreeMap::from([("router_section".to_string(), section_type())]),
+                data_sources: BTreeMap::new(),
+                resource_versions: BTreeMap::new(),
+            })
+        }
+        async fn configure(
+            &mut self,
+            _: &DynamicValue,
+            _: &str,
+        ) -> std::result::Result<(), ProviderError> {
+            Ok(())
+        }
+        async fn plan_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            _: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<ProviderChange, ProviderError> {
+            Err(ProviderError::NoNewState)
+        }
+        async fn apply_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            _: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            panic!("a proof plan must never reach ApplyResourceChange")
+        }
+        async fn read_resource(
+            &mut self,
+            _: &str,
+            current: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            let seen = current.to_json(&section_type()).unwrap();
+            Ok(seen["id"].as_str().and_then(|id| self.live(id)))
+        }
+        async fn read_data_source(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(None)
+        }
+        async fn import_resource_state(
+            &mut self,
+            _: &str,
+            id: &str,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(self.live(id))
+        }
+        async fn upgrade_resource_state(
+            &mut self,
+            _: &str,
+            _: i64,
+            _: &[u8],
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            Err(ProviderError::NoNewState)
+        }
+    }
+
+    async fn router(
+        declared: Value,
+        live: BTreeMap<String, Value>,
+    ) -> (MagmaExecutor<InMemoryStateBackend>, tempfile::TempDir) {
+        let live = Arc::new(live);
+        let factory = RoutingProviderFactory::new().with_native("router", move || {
+            Box::new(LiveRouter(Arc::clone(&live))) as Box<dyn Provider>
+        });
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            structural_apply: false,
+            state_backend: Arc::new(InMemoryStateBackend::new()),
+            schema_name: "proof_schema".into(),
+            template_name: "proof_template".into(),
+            state_name: "default".into(),
+            backend_shape: BackendShape::Magma,
+            plan_checkpoint: true,
+            apply_quantum_secs: None,
+            preflight_laws: false,
+            drift_policy: magma_drift::DriftPolicy::conservative_default(),
+            audit_log_path: None,
+            artifact_store: None,
+            provider_configs: BTreeMap::new(),
+            provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
+            provider_factory: Some(Arc::new(factory)),
+            input_variables: Default::default(),
+        });
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(
+            dir.path().join("main.tf.json"),
+            json!({
+                "provider": { "router": { "host": "192.0.2.1" } },
+                "resource": { "router_section": { "lan": declared } },
+            })
+            .to_string(),
+        )
+        .await
+        .unwrap();
+        (exec, dir)
+    }
+
+    fn live_lan(proto: &str, members: &[&str]) -> BTreeMap<String, Value> {
+        BTreeMap::from([(
+            "lan".to_string(),
+            json!({ "id": "lan", "name": "lan", "proto": proto, "members": members }),
+        )])
+    }
+
+    fn action_of(proof: &ProofPlan, address: &str) -> PlanAction {
+        proof
+            .artifact
+            .resource_changes
+            .iter()
+            .find(|c| c.address == address)
+            .map(|c| c.action.clone())
+            .unwrap_or_else(|| panic!("{address} missing from {:?}", proof.artifact))
+    }
+
+    fn hint() -> Vec<(String, String)> {
+        vec![(LAN.to_string(), "lan".to_string())]
+    }
+
+    #[tokio::test]
+    async fn a_hinted_resource_that_differs_from_live_proves_as_change_not_create() {
+        let (exec, dir) = router(
+            json!({ "name": "lan", "proto": "static", "members": ["eth0"] }),
+            live_lan("dhcp", &["eth0"]),
+        )
+        .await;
+
+        let plain = exec.plan(dir.path(), None, &[]).await.unwrap();
+        assert!(
+            plain.stdout.contains("\"action\": \"create\""),
+            "{}",
+            plain.stdout
+        );
+
+        let proof = exec.proof_plan(dir.path(), &hint()).await.unwrap().unwrap();
+        assert_eq!(proof.imported, vec![LAN.to_string()]);
+        assert!(proof.not_imported.is_empty());
+        assert_eq!(action_of(&proof, LAN), PlanAction::Update);
+        assert_eq!(proof.artifact.action_distribution.create, 0);
+    }
+
+    #[tokio::test]
+    async fn a_live_only_member_proves_as_drift_against_the_live_device() {
+        let (exec, dir) = router(
+            json!({ "name": "lan", "proto": "static", "members": ["eth0"] }),
+            live_lan("static", &["eth0", "eth1"]),
+        )
+        .await;
+
+        let proof = exec.proof_plan(dir.path(), &hint()).await.unwrap().unwrap();
+        assert_eq!(action_of(&proof, LAN), PlanAction::Update);
+        assert!(proof.has_changes());
+    }
+
+    #[tokio::test]
+    async fn a_hinted_resource_that_matches_live_proves_as_import_only() {
+        let (exec, dir) = router(
+            json!({ "name": "lan", "proto": "static", "members": ["eth0"] }),
+            live_lan("static", &["eth0"]),
+        )
+        .await;
+
+        let proof = exec.proof_plan(dir.path(), &hint()).await.unwrap().unwrap();
+        assert_eq!(action_of(&proof, LAN), PlanAction::NoOp);
+        assert_eq!(proof.imported, vec![LAN.to_string()]);
+        assert!(
+            proof.has_changes(),
+            "a pending import is still a change to arm"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_absent_hint_stays_a_create_and_is_reported_not_imported() {
+        let (exec, dir) = router(
+            json!({ "name": "lan", "proto": "static", "members": ["eth0"] }),
+            BTreeMap::new(),
+        )
+        .await;
+
+        let proof = exec.proof_plan(dir.path(), &hint()).await.unwrap().unwrap();
+        assert!(proof.imported.is_empty());
+        assert_eq!(proof.not_imported, vec![LAN.to_string()]);
+        assert_eq!(action_of(&proof, LAN), PlanAction::Create);
+    }
+
+    #[tokio::test]
+    async fn a_proof_writes_no_state_no_plan_and_no_bundle() {
+        let (exec, dir) = router(
+            json!({ "name": "lan", "proto": "static", "members": ["eth0"] }),
+            live_lan("dhcp", &["eth0"]),
+        )
+        .await;
+
+        let proof = exec.proof_plan(dir.path(), &hint()).await.unwrap().unwrap();
+        assert_eq!(proof.imported, vec![LAN.to_string()]);
+
+        let state = magma_backend::Backend::read_state(&exec.make_backend())
+            .await
+            .unwrap();
+        assert!(state.resources.is_empty(), "{:?}", state.resources);
+        assert!(!dir.path().join("magma-plan.json").exists());
+        assert!(!dir.path().join("magma-bundle.json").exists());
     }
 }

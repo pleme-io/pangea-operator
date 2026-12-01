@@ -22,6 +22,7 @@
 //! (`RecordingExecutor`) lives in `executor/recording.rs`.
 
 use crate::error::Result;
+use crate::executor::cycle_artifact::CycleArtifact;
 use crate::executor::plan_change::PlannedChange;
 use crate::executor::tofu::TofuResult;
 
@@ -166,6 +167,27 @@ pub trait IacExecutor: ExecutorInfo {
     /// `iac_executor_is_object_safe`.
     async fn planned_changes(&self) -> Result<Option<Vec<PlannedChange>>> {
         Ok(None)
+    }
+
+    async fn proof_plan(
+        &self,
+        _work_dir: &Path,
+        _imports: &[(String, String)],
+    ) -> Result<Option<ProofPlan>> {
+        Ok(None)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProofPlan {
+    pub artifact: CycleArtifact,
+    pub imported: Vec<String>,
+    pub not_imported: Vec<String>,
+}
+
+impl ProofPlan {
+    pub fn has_changes(&self) -> bool {
+        !self.imported.is_empty() || !self.artifact.drift_details(1).is_empty()
     }
 }
 

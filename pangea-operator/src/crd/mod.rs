@@ -41,11 +41,12 @@ pub use infrastructure_template::{
     ConflictResolution, ConflictResolutionPolicy, ConflictRule, CycleSummary, Dialect, DriftAction,
     DriftDetail, GitHubCredentials, GitRepositoryRef, ImportPolicy, InfrastructureTemplate,
     InfrastructureTemplateSpec, InfrastructureTemplateStatus, Outcome, OutputBinding,
-    OutputSecretRef, Phase, PolicyDecision, PolicyEvaluation, PolicyMatch, PolicyRule,
-    PorkbunCredentials, ProfileResult, ProviderCredentials, ProviderKind, ReconcileCycle,
-    ResolvedDialect, ResourceOutcome, ResourceSummary, RetryPolicy, RiskLevel, SecretFileRef,
-    SecretKeySelector, SecretRef, SecretVariable, SecretVariableSource, SettlingExhaustionAction,
-    SettlingPolicy, SeverityRollup, TemplateObjectRef, TemplateSource, VariableRef,
+    OutputSecretRef, Phase, PlanPosture, PolicyDecision, PolicyEvaluation, PolicyMatch, PolicyRule,
+    PorkbunCredentials, ProfileResult, ProofReceipt, ProviderCredentials, ProviderKind,
+    ReconcileCycle, ResolvedDialect, ResourceOutcome, ResourceSummary, RetryPolicy, RiskLevel,
+    SecretFileRef, SecretKeySelector, SecretRef, SecretVariable, SecretVariableSource,
+    SettlingExhaustionAction, SettlingPolicy, SeverityRollup, TemplateObjectRef, TemplateSource,
+    VariableRef,
 };
 
 pub use pass_status::{PassKind, PassStatus, StallState};

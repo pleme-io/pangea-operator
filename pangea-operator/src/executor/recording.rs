@@ -13,7 +13,7 @@
 //! `tests/`) can use it too.
 
 use crate::error::Result;
-use crate::executor::iac_executor::IacExecutor;
+use crate::executor::iac_executor::{IacExecutor, ProofPlan};
 use crate::executor::plan_change::PlannedChange;
 use crate::executor::tofu::TofuResult;
 
@@ -57,6 +57,7 @@ pub struct RecordingExecutor {
     /// Added for `MagmaWorkspaceRunner::bounded`'s own timeout coverage
     /// (2026-07-17) — see that type's doc for the incident this closes.
     delay: Mutex<Option<Duration>>,
+    canned_proof: Mutex<Option<ProofPlan>>,
 }
 
 impl RecordingExecutor {
@@ -69,7 +70,12 @@ impl RecordingExecutor {
             canned: Mutex::new(VecDeque::new()),
             canned_plan: Mutex::new(None),
             delay: Mutex::new(None),
+            canned_proof: Mutex::new(None),
         }
+    }
+
+    pub fn set_proof_plan(&self, proof: ProofPlan) {
+        *self.canned_proof.lock().unwrap() = Some(proof);
     }
 
     /// Make every subsequent call sleep `d` before responding —
@@ -236,6 +242,16 @@ impl IacExecutor for RecordingExecutor {
 
     async fn planned_changes(&self) -> Result<Option<Vec<PlannedChange>>> {
         Ok(self.canned_plan.lock().unwrap().clone())
+    }
+
+    async fn proof_plan(
+        &self,
+        work_dir: &Path,
+        imports: &[(String, String)],
+    ) -> Result<Option<ProofPlan>> {
+        let args = imports.iter().map(|(a, id)| format!("{a}={id}")).collect();
+        self.record_and_respond("proof", work_dir, args);
+        Ok(self.canned_proof.lock().unwrap().clone())
     }
 }
 

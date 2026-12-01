@@ -942,6 +942,16 @@ pub async fn update_pending_plan_hash(
     Ok(())
 }
 
+pub async fn update_proof_receipt(
+    template: &InfrastructureTemplate,
+    receipt: &crate::crd::ProofReceipt,
+    state: &ControllerState,
+) -> Result<()> {
+    let patch = serde_json::json!({ "status": { "proof": receipt } });
+    crate::controller::status_patch::patch_status(template, &state.client, patch).await?;
+    Ok(())
+}
+
 /// Map the WorkspaceCatalog's `DriftReaction` enum (gem-cascade
 /// shape) to the InfrastructureTemplate's `PolicyDecision` enum. The
 /// two enums describe the same intent at different cascade levels but

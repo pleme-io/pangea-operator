@@ -280,6 +280,7 @@ async fn reconcile_flow(
                             // rationale as the other None-defaulted fields
                             // below.
                             spec_approved_plan_hash: None,
+                            plan_posture: Default::default(),
                             refresh_interval: step
                                 .refresh_interval
                                 .clone()

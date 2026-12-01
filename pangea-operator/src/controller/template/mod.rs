@@ -20,6 +20,7 @@ pub mod output_bindings;
 pub mod pass;
 pub mod pass_driver;
 pub mod pass_registry;
+pub mod proof;
 pub mod provider_creds;
 pub mod rate_limit;
 pub mod reactive_policy;

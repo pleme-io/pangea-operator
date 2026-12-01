@@ -45,8 +45,8 @@ use super::template::secret_files::write_secret_files;
 use super::template::status::{
     update_apply_status, update_compiled_revision, update_drift_check_timestamp,
     update_freshness_status, update_pending_plan_hash, update_phase, update_phase_with_error,
-    update_plan_status, update_settling_status, workspace_drift_reaction_to_policy_decision,
-    ObservationOutcome,
+    update_plan_status, update_proof_receipt, update_settling_status,
+    workspace_drift_reaction_to_policy_decision, ObservationOutcome,
 };
 
 /// Controller for InfrastructureTemplate resources.
@@ -3204,6 +3204,61 @@ async fn handle_planning(
         return Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL));
     }
 
+    let proof = if template.spec.plan_posture.is_apply() {
+        None
+    } else {
+        let executor = state.executor_for_checked_with_creds(template).await?;
+        let targets = discover_import_targets(
+            template,
+            state,
+            executor.as_ref(),
+            &workspace.path,
+            &workspace.plan_path(),
+            &raw_drifts,
+        )
+        .await;
+        match crate::controller::template::proof::prove(
+            executor.as_ref(),
+            &workspace.path,
+            &targets,
+        )
+        .await?
+        {
+            crate::controller::template::proof::ProofRoute::Proved(plan) => {
+                info!(
+                    imported = plan.imported.len(),
+                    not_imported = plan.not_imported.len(),
+                    "proof plan computed against a scratch state"
+                );
+                Some(plan)
+            }
+            crate::controller::template::proof::ProofRoute::Unsupported => {
+                let msg = format!(
+                    "spec.planPosture is proof, but the {} executor has no proof plan; \
+                     parked at Planning without applying",
+                    executor.name()
+                );
+                warn!(%msg);
+                record_event(
+                    template,
+                    state,
+                    EventType::Warning,
+                    "ProofUnsupported",
+                    &msg,
+                )
+                .await;
+                return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
+            }
+        }
+    };
+    let (summary, raw_drifts, has_changes) = match &proof {
+        Some(plan) => {
+            let (s, d) = plan_summary_and_drifts_from_artifact(&plan.artifact);
+            (Some(s), d, plan.has_changes())
+        }
+        None => (summary, raw_drifts, has_changes),
+    };
+
     // Resolve the cascade root: if the template has its own
     // `defaultDecision` set, it wins; otherwise inherit the parent
     // WorkspaceCatalog's `policy.driftReaction`. This is the workspace
@@ -3321,7 +3376,11 @@ async fn handle_planning(
         return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
     }
 
-    match policy_outcome.aggregate {
+    let decision = match proof {
+        Some(_) => crate::controller::template::proof::decision(policy_outcome.aggregate),
+        None => policy_outcome.aggregate,
+    };
+    match decision {
         PolicyDecision::Refuse => {
             // Refuse is a hard stop: name the offending resources
             // loudly so the operator surface tells the human exactly
@@ -3471,8 +3530,11 @@ async fn handle_planning(
                 &plan_result,
                 &policy_outcome,
                 plan_text.clone(),
-                ApprovalGateReason::PolicyDecision {
-                    require_approval_count: policy_outcome.evaluation.require_approval_count,
+                match proof {
+                    Some(plan) => ApprovalGateReason::Proof(plan),
+                    None => ApprovalGateReason::PolicyDecision {
+                        require_approval_count: policy_outcome.evaluation.require_approval_count,
+                    },
                 },
                 state_fingerprint,
             )
@@ -3569,21 +3631,38 @@ fn evaluate_auto_apply_gate(
 }
 
 /// Why a cycle is routed through the require-approval gate — drives
-/// only the human-facing message text; the gate mechanics
-/// (`route_through_approval_gate`) are identical either way.
+/// the human-facing message text; for `Proof` it also adds the imported
+/// addresses to the hashed content, writes `status.proof`, and carries
+/// the proof plan's artifact into the cycle receipt.
 enum ApprovalGateReason {
     /// The policy engine's own per-resource rules resolved to
     /// `requireApproval` for at least one change.
-    PolicyDecision { require_approval_count: u32 },
+    PolicyDecision {
+        require_approval_count: u32,
+    },
     /// `PolicyDecision::AutoApply` detected a state-continuity breach
     /// (see `state_continuity_breach`) and downgraded this one cycle
     /// to require-approval rather than applying blind.
     AutoApplyStateContinuityBreach,
+    Proof(crate::executor::ProofPlan),
 }
 
 impl ApprovalGateReason {
+    fn proof(&self) -> Option<&crate::executor::ProofPlan> {
+        match self {
+            Self::Proof(plan) => Some(plan),
+            Self::PolicyDecision { .. } | Self::AutoApplyStateContinuityBreach => None,
+        }
+    }
+
     fn waiting_message(&self) -> String {
         match self {
+            Self::Proof(plan) => format!(
+                "Proof plan recorded in status.proof ({} to import, {} not importable); \
+                 nothing applied.",
+                plan.imported.len(),
+                plan.not_imported.len()
+            ),
             Self::PolicyDecision {
                 require_approval_count,
             } => format!("Changes detected ({require_approval_count} require approval)."),
@@ -3820,6 +3899,13 @@ async fn route_through_approval_gate(
     state_fingerprint: CurrentStateFingerprint,
 ) -> Result<ReconcileAction> {
     let plan_content = canonical_drift_fingerprint(&policy_outcome.annotated_drifts);
+    let plan_content = match reason.proof() {
+        Some(plan) => crate::controller::template::proof::plan_content_with_imports(
+            plan_content,
+            &plan.imported,
+        ),
+        None => plan_content,
+    };
 
     let state_bytes = match resolve_approval_hash_input(&state_fingerprint) {
         ApprovalHashInput::Hashable(bytes) => bytes,
@@ -3871,6 +3957,14 @@ async fn route_through_approval_gate(
         .expect("plan_approval_hash blocking task panicked")
     };
 
+    if let Some(plan) = reason.proof() {
+        let next = crate::controller::template::proof::receipt(plan, &plan_hash, Utc::now());
+        let prev = template.status.as_ref().and_then(|s| s.proof.as_ref());
+        if let Some(receipt) = crate::controller::template::proof::receipt_to_write(prev, next) {
+            update_proof_receipt(template, &receipt, state).await?;
+        }
+    }
+
     let is_approved = is_plan_approved(&template.status, &template.spec, &plan_hash);
 
     if is_approved {
@@ -3896,7 +3990,10 @@ async fn route_through_approval_gate(
             template,
             state,
             Some(&workspace.path),
-            plan_result.artifact.clone(), // slice 2c: runner-provided artifact threads through cycle receipt
+            reason
+                .proof()
+                .map(|plan| plan.artifact.clone())
+                .or_else(|| plan_result.artifact.clone()), // slice 2c: runner-provided artifact threads through cycle receipt
             &policy_outcome.annotated_drifts,
             plan_text,
             CycleResult::PolicyGated(PolicyDecision::RequireApproval),
@@ -5269,15 +5366,8 @@ async fn run_import_prepass(
     plan_path: &std::path::Path,
     prior_drifts: &[DriftDetail],
 ) -> ImportPrepass {
-    use crate::controller::import::{
-        discovery_from_planned_changes, parse_planned_attrs, resolve_import_targets, ImportSkip,
-    };
-
-    let auto_import =
-        crate::crd::ImportPolicy::auto_on_conflict_or_default(template.spec.import_policy.as_ref());
-
     // Short-circuit when neither auto-import nor declared hints fire.
-    if template.spec.import_hints.is_empty() && !auto_import {
+    if !wants_import_prepass(template) {
         return ImportPrepass::default();
     }
 
@@ -5312,6 +5402,42 @@ async fn run_import_prepass(
         }
     };
 
+    let targets = discover_import_targets(
+        template,
+        state,
+        executor.as_ref(),
+        workspace_path,
+        plan_path,
+        prior_drifts,
+    )
+    .await;
+    dispatch_import_targets(template, state, workspace_path, targets).await
+}
+
+fn wants_import_prepass(template: &InfrastructureTemplate) -> bool {
+    !template.spec.import_hints.is_empty()
+        || crate::crd::ImportPolicy::auto_on_conflict_or_default(
+            template.spec.import_policy.as_ref(),
+        )
+}
+
+async fn discover_import_targets(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    executor: &dyn crate::executor::IacExecutor,
+    workspace_path: &std::path::Path,
+    plan_path: &std::path::Path,
+    prior_drifts: &[DriftDetail],
+) -> Vec<crate::controller::import::ImportTarget> {
+    use crate::controller::import::{
+        discovery_from_planned_changes, parse_planned_attrs, resolve_import_targets, ImportSkip,
+    };
+
+    if !wants_import_prepass(template) {
+        return Vec::new();
+    }
+    let auto_import =
+        crate::crd::ImportPolicy::auto_on_conflict_or_default(template.spec.import_policy.as_ref());
     let variables = template.spec.variables.clone().unwrap_or_default();
 
     // Create-action discovery — magma-native + disk-free FIRST.
@@ -5346,8 +5472,7 @@ async fn run_import_prepass(
             // Legacy tofu / disk-fallback path: read + parse the tofu
             // `show -json` payload (byte-identical to the prior behavior),
             // with prior_drifts as the fallback for callers without a plan.
-            let plan_json =
-                read_legacy_show_plan_json(executor.as_ref(), workspace_path, plan_path).await;
+            let plan_json = read_legacy_show_plan_json(executor, workspace_path, plan_path).await;
             let plan_create_addresses = extract_create_addresses_from_plan(&plan_json);
             let plan_creates_n = plan_create_addresses.len();
             let creates: Vec<String> = if !plan_create_addresses.is_empty() {
@@ -5397,12 +5522,12 @@ async fn run_import_prepass(
                  pre-apply import disabled this cycle (post-apply conflict catch + magma reactive \
                  adopt cover)."
             );
-            return ImportPrepass::default();
+            return Vec::new();
         }
     };
 
     if create_addresses_owned.is_empty() {
-        return ImportPrepass::default();
+        return Vec::new();
     }
 
     // Resolve every create-action to an import target via the three-layer
@@ -5475,7 +5600,15 @@ async fn run_import_prepass(
             }
         }
     }
+    targets
+}
 
+async fn dispatch_import_targets(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    workspace_path: &std::path::Path,
+    targets: Vec<crate::controller::import::ImportTarget>,
+) -> ImportPrepass {
     // Dispatch all resolved imports concurrently. Each `tofu import`
     // is its own subprocess and the pg backend's advisory lock
     // naturally serializes the state-write step (~200ms/import),
@@ -8144,6 +8277,7 @@ mod is_plan_approved_tests {
             secret_variables: Vec::new(),
             auto_approve: false,
             spec_approved_plan_hash: approved.map(str::to_string),
+            plan_posture: Default::default(),
             refresh_interval: "10m".to_string(),
             suspend: false,
             executor: None,
@@ -9303,6 +9437,7 @@ mod state_continuity_breach_tests {
             secret_variables: Vec::new(),
             auto_approve: true,
             spec_approved_plan_hash: None,
+            plan_posture: Default::default(),
             refresh_interval: "10m".to_string(),
             suspend: false,
             executor: None,
@@ -10347,6 +10482,7 @@ mod compile_front_end_tests {
                 template_name: None,
                 variables: None,
                 spec_approved_plan_hash: None,
+                plan_posture: Default::default(),
                 auto_approve: false,
                 refresh_interval: "5m".to_string(),
                 suspend: false,

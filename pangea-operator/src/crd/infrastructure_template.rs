@@ -174,6 +174,12 @@ pub struct InfrastructureTemplateSpec {
     )]
     pub spec_approved_plan_hash: Option<String>,
 
+    #[serde(default, skip_serializing_if = "PlanPosture::is_apply")]
+    #[schemars(
+        description = "`apply` (default) plans and applies as the policy decides. `proof` is magma-only: each Planning cycle imports the importHints/auto-import targets the Applying prepass would adopt into a scratch copy of state, refreshes it against the live world, plans, and records `status.proof` (imported, notImported, add, change, destroy, planHash, provedAt) without applying and without writing that state. The leaf parks at Planning. Arm it by setting `approvedPlanHash` (spec or status) to `status.proof.planHash`, or by setting this back to `apply`."
+    )]
+    pub plan_posture: PlanPosture,
+
     /// Interval for drift detection checks.
     /// Defaults to "5m" (5 minutes).
     #[serde(default = "default_refresh_interval")]
@@ -1742,6 +1748,12 @@ pub struct InfrastructureTemplateStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved_plan_hash: Option<String>,
 
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "The last proof plan (spec.planPosture: proof): counts from the post-import, post-refresh magma plan, its approval hash and when it was computed."
+    )]
+    pub proof: Option<ProofReceipt>,
+
     /// Compliance check results.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compliance: Option<ComplianceStatus>,
@@ -2558,6 +2570,34 @@ pub enum PolicyDecision {
     RequireApproval,
     /// Mark the template Failed; never apply this plan. Strongest gate.
     Refuse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanPosture {
+    #[default]
+    Apply,
+    Proof,
+}
+
+impl PlanPosture {
+    pub fn is_apply(&self) -> bool {
+        matches!(self, PlanPosture::Apply)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProofReceipt {
+    pub imported: u32,
+    pub not_imported: u32,
+    pub add: u32,
+    pub change: u32,
+    pub destroy: u32,
+    pub plan_hash: String,
+    pub proved_at: DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_imported_addresses: Vec<String>,
 }
 
 impl PolicyDecision {
