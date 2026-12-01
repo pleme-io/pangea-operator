@@ -431,6 +431,7 @@ A template is one state, plan and apply. `pangea leaf plan --template cr.yaml --
 
 - **Admission:** a never-reconciled fat template goes `Failed` (`FatTemplateRefused`) unless it carries `pangea.pleme.io/skip-leaf: <reason>` (reasons in `pangea-leaf/src/admission.rs`); a reconciled one is grandfathered. Off: `leaf.admission: off` / `PANGEA_LEAF_ADMISSION=off`.
 - **A refusal means split, not `skip-leaf`:** cut at the domain's co-commit unit (UCI package, ACL with its tags), reusing any partition the renderer already has; `skip-leaf` only for a world-fact proved against that unit. Receipt 2026-12-01: `shared-lifecycle` on routers rested on "UCI commits as one transaction"; it commits per package.
+- **Proof is the operator's magma plan:** deliver a leaf plan-only, read its plan from status, arm it with that receipt (plan hash and counts). A local `tofu plan` may cross-check in scratch; it is never the receipt and never a step in the operator, a chart or nix.
 - **Ratchet:** `status.leaf`; tuning `leaf.ratchet_tolerance_percent`, `leaf.cycle_budget_secs`.
 - **Concurrency:** `WorkspaceCatalog.spec.maxConcurrentLeaves`; a leaf without its upstream output waits. Trigger by diff: `reactive.honor_reconcile_requests`.
 - **CRD sync:** both leaf fields stay in `scripts/crd-drift-baseline.txt` until helmworks regenerates.
