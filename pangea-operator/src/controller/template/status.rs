@@ -939,7 +939,9 @@ pub async fn update_pending_plan_hash(
     let live = api.get_status(&template.name_any()).await?;
     let patch = pending_plan_hash_patch(
         plan_hash,
-        live.status.as_ref().and_then(|s| s.approved_plan_hash.as_deref()),
+        live.status
+            .as_ref()
+            .and_then(|s| s.approved_plan_hash.as_deref()),
         live.metadata.resource_version.as_deref(),
     );
 
