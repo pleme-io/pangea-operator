@@ -28,13 +28,18 @@ pub(crate) async fn prove(
     })
 }
 
-pub(crate) fn decision(aggregate: PolicyDecision) -> PolicyDecision {
+pub(crate) fn decision(aggregate: PolicyDecision, proof: &ProofPlan) -> PolicyDecision {
     match aggregate {
         PolicyDecision::Refuse => PolicyDecision::Refuse,
+        PolicyDecision::AutoApply if adopts_without_change(proof) => PolicyDecision::AutoApply,
         PolicyDecision::AutoApply | PolicyDecision::RequireApproval => {
             PolicyDecision::RequireApproval
         }
     }
+}
+
+pub(crate) fn adopts_without_change(proof: &ProofPlan) -> bool {
+    proof.not_imported.is_empty() && proof.artifact.drift_details(1).is_empty()
 }
 
 pub(crate) fn plan_content_with_imports(plan_content: String, imported: &[String]) -> String {
@@ -89,7 +94,7 @@ pub(crate) fn receipt_to_write(
 mod tests {
     use super::*;
     use crate::crd::ActionDistribution;
-    use crate::executor::cycle_artifact::CycleArtifact;
+    use crate::executor::cycle_artifact::{CycleArtifact, PlanAction, TypedResourceChange};
     use crate::executor::RecordingExecutor;
 
     fn target(address: &str, id: &str) -> ImportTarget {
@@ -144,17 +149,88 @@ mod tests {
         assert_eq!(commands, vec!["proof"]);
     }
 
+    fn change(address: &str, action: PlanAction) -> TypedResourceChange {
+        TypedResourceChange {
+            address: address.into(),
+            severity: crate::executor::cycle_artifact::action_to_severity(&action),
+            action,
+        }
+    }
+
+    fn proof_of(
+        changes: Vec<TypedResourceChange>,
+        imported: &[&str],
+        absent: &[&str],
+    ) -> ProofPlan {
+        ProofPlan {
+            artifact: CycleArtifact {
+                action_distribution: CycleArtifact::action_distribution_from(&changes),
+                resource_changes: changes,
+                ..CycleArtifact::default()
+            },
+            imported: imported.iter().map(|s| s.to_string()).collect(),
+            not_imported: absent.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
     #[test]
-    fn proof_never_auto_applies_and_keeps_a_refusal() {
+    fn a_proof_with_a_change_never_auto_applies_and_keeps_a_refusal() {
+        let changed = proof_of(
+            vec![
+                change("a.a", PlanAction::NoOp),
+                change("a.b", PlanAction::Update),
+            ],
+            &["a.a", "a.b"],
+            &[],
+        );
         assert_eq!(
-            decision(PolicyDecision::AutoApply),
+            decision(PolicyDecision::AutoApply, &changed),
             PolicyDecision::RequireApproval
         );
         assert_eq!(
-            decision(PolicyDecision::RequireApproval),
+            decision(PolicyDecision::RequireApproval, &changed),
             PolicyDecision::RequireApproval
         );
-        assert_eq!(decision(PolicyDecision::Refuse), PolicyDecision::Refuse);
+        assert_eq!(
+            decision(PolicyDecision::Refuse, &changed),
+            PolicyDecision::Refuse
+        );
+    }
+
+    #[test]
+    fn an_import_only_proof_with_no_change_needs_no_approval() {
+        let clean = proof_of(
+            vec![
+                change("tailscale_acl.fleet", PlanAction::NoOp),
+                change("tailscale_device_tags.plo", PlanAction::NoOp),
+            ],
+            &["tailscale_acl.fleet", "tailscale_device_tags.plo"],
+            &[],
+        );
+        assert!(clean.has_changes());
+        assert!(adopts_without_change(&clean));
+        assert_eq!(
+            decision(PolicyDecision::AutoApply, &clean),
+            PolicyDecision::AutoApply
+        );
+        assert_eq!(
+            decision(PolicyDecision::RequireApproval, &clean),
+            PolicyDecision::RequireApproval
+        );
+        assert_eq!(
+            decision(PolicyDecision::Refuse, &clean),
+            PolicyDecision::Refuse
+        );
+    }
+
+    #[test]
+    fn an_unimportable_target_keeps_the_proof_behind_approval() {
+        let partial = proof_of(vec![change("a.a", PlanAction::NoOp)], &["a.a"], &["a.b"]);
+        assert!(!adopts_without_change(&partial));
+        assert_eq!(
+            decision(PolicyDecision::AutoApply, &partial),
+            PolicyDecision::RequireApproval
+        );
     }
 
     #[test]

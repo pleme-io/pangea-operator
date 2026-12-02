@@ -3376,8 +3376,8 @@ async fn handle_planning(
         return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
     }
 
-    let decision = match proof {
-        Some(_) => crate::controller::template::proof::decision(policy_outcome.aggregate),
+    let decision = match &proof {
+        Some(plan) => crate::controller::template::proof::decision(policy_outcome.aggregate, plan),
         None => policy_outcome.aggregate,
     };
     match decision {
