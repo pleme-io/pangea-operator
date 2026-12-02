@@ -279,6 +279,23 @@ pub fn evaluate(
     }
 }
 
+pub fn consents_to_destruction(rules: &[PolicyRule], d: &DriftDetail) -> bool {
+    if !is_destructive_action(&d.action) {
+        return false;
+    }
+    let compiled: Vec<CompiledRule> = rules.iter().map(CompiledRule::new).collect();
+    let Some(rule) = compiled.iter().find(|r| r.matches(d)).map(|r| r.rule) else {
+        return false;
+    };
+    let m = &rule.match_;
+    rule.decision == PolicyDecision::AutoApply
+        && m.actions.iter().any(|a| a == &d.action)
+        && !m.address_patterns.is_empty()
+        && m.address_patterns
+            .iter()
+            .all(|p| p.len() > 2 && p.starts_with('^') && p.ends_with('$'))
+}
+
 /// Whether `policies` + `default_decision` represent a "configured"
 /// policy stance (caller wants the engine to run and surface
 /// `policyEvaluation`) vs. an unconfigured template (caller wants

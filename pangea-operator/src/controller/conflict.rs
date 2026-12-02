@@ -45,7 +45,7 @@ use crate::controller::import::{parse_planned_attrs, resolve_natural_id, substit
 use crate::controller::template::events::record_event;
 use crate::controller::template::status::update_phase_with_error;
 use crate::controller::template_controller::{
-    evaluate_destroy_protection_gate, fresh_action_set_before_bare_apply, DestroyProtectionGate,
+    evaluate_destroy_protection_gate_for, fresh_action_set_before_bare_apply, DestroyProtectionGate,
 };
 use crate::controller::ControllerState;
 use crate::crd::{
@@ -528,7 +528,7 @@ pub async fn resolve_conflicts_post_apply(
         if template.spec.destroy_protection {
             let fresh = fresh_action_set_before_bare_apply(&executor, work_dir, plan_path).await;
             if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-                evaluate_destroy_protection_gate(true, &fresh)
+                evaluate_destroy_protection_gate_for(template, &fresh)
             {
                 let msg = format!(
                     "Applying refused: destroyProtection is enabled and the post-import \

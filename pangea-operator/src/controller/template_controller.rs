@@ -4273,7 +4273,7 @@ async fn handle_applying(
     // fires only on the import path for an *unapproved* escalation; this
     // one is unconditional on every apply path.
     if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-        evaluate_destroy_protection_gate(template.spec.destroy_protection, &prior_drifts)
+        evaluate_destroy_protection_gate_for(template, &prior_drifts)
     {
         let msg = format!(
             "Applying refused: destroyProtection is enabled and the plan contains a \
@@ -7727,6 +7727,18 @@ pub(crate) fn evaluate_destroy_protection_gate(
     }
 }
 
+pub(crate) fn evaluate_destroy_protection_gate_for(
+    template: &InfrastructureTemplate,
+    actions: &[DriftDetail],
+) -> DestroyProtectionGate {
+    let unconsented: Vec<DriftDetail> = actions
+        .iter()
+        .filter(|d| !crate::executor::policy::consents_to_destruction(&template.spec.policies, d))
+        .cloned()
+        .collect();
+    evaluate_destroy_protection_gate(template.spec.destroy_protection, &unconsented)
+}
+
 /// Project a typed, executor-agnostic `PlannedChange` list — the shape
 /// `IacExecutor::planned_changes()` returns (magma's disk-free,
 /// non-mutating readback of the SAME persisted plan row `apply()` is
@@ -7885,7 +7897,7 @@ async fn recheck_destroy_protection_before_bare_apply(
     }
     let fresh = fresh_action_set_before_bare_apply(executor, work_dir, plan_path).await;
     if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-        evaluate_destroy_protection_gate(true, &fresh)
+        evaluate_destroy_protection_gate_for(template, &fresh)
     {
         let template_name = template.name_any();
         let msg = format!(
@@ -9163,6 +9175,145 @@ mod unapproved_destructive_escalation_tests {
     #[test]
     fn prepass_reports_not_attempted_when_there_was_nothing_to_do() {
         assert!(!ImportPrepass::default().attempted());
+    }
+}
+
+#[cfg(test)]
+mod destroy_protection_consent_tests {
+    use super::{evaluate_destroy_protection_gate_for, DestroyProtectionGate};
+    use crate::crd::{
+        DriftDetail, InfrastructureTemplate, PolicyDecision, PolicyMatch, PolicyRule,
+    };
+
+    const RETIRED: [&str; 4] = [
+        "aws_cloudwatch_log_group.kensa-pentest-egress",
+        "aws_flow_log.kensa-pentest-egress",
+        "aws_iam_role.kensa-pentest-egress-flow-logs",
+        "aws_iam_role_policy.kensa-pentest-egress-flow-logs",
+    ];
+
+    fn drift(address: &str, action: &str) -> DriftDetail {
+        DriftDetail {
+            address: address.to_string(),
+            action: action.to_string(),
+            risk: String::new(),
+            attributes: vec![],
+            policy_decision: None,
+            matched_policy: None,
+        }
+    }
+
+    fn rule(
+        name: &str,
+        decision: PolicyDecision,
+        actions: &[&str],
+        patterns: Vec<String>,
+    ) -> PolicyRule {
+        PolicyRule {
+            name: name.to_string(),
+            match_: PolicyMatch {
+                actions: actions.iter().map(|a| a.to_string()).collect(),
+                address_patterns: patterns,
+                ..PolicyMatch::default()
+            },
+            decision,
+        }
+    }
+
+    fn template(destroy_protection: bool, retire: Vec<String>) -> InfrastructureTemplate {
+        let mut spec = super::is_plan_approved_tests::spec_with(None);
+        spec.destroy_protection = destroy_protection;
+        spec.policies = vec![
+            rule(
+                "retire-egress-flow-logs",
+                PolicyDecision::AutoApply,
+                &["delete"],
+                retire,
+            ),
+            rule(
+                "destruction-is-never-automatic",
+                PolicyDecision::Refuse,
+                &["delete", "replace"],
+                vec![],
+            ),
+        ];
+        InfrastructureTemplate::new("kensa-pentest-egress", spec)
+    }
+
+    fn anchored() -> Vec<String> {
+        RETIRED
+            .iter()
+            .map(|a| format!("^{}$", regex::escape(a)))
+            .collect()
+    }
+
+    fn blocked(address: &str, action: &str) -> DestroyProtectionGate {
+        DestroyProtectionGate::BlockedByProtectedDestruction {
+            address: address.to_string(),
+            action: action.to_string(),
+        }
+    }
+
+    #[test]
+    fn deletes_an_anchored_auto_apply_rule_names_pass_destroy_protection() {
+        let t = template(true, anchored());
+        let plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            DestroyProtectionGate::Proceed
+        );
+    }
+
+    #[test]
+    fn a_delete_the_rule_does_not_name_is_still_blocked() {
+        let t = template(true, anchored());
+        let mut plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
+        plan.push(drift("aws_vpc.kensa-pentest-egress", "delete"));
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            blocked("aws_vpc.kensa-pentest-egress", "delete")
+        );
+    }
+
+    #[test]
+    fn a_replace_of_a_named_address_is_blocked_when_the_rule_lists_only_delete() {
+        let t = template(true, anchored());
+        let plan = vec![drift(RETIRED[1], "replace")];
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            blocked(RETIRED[1], "replace")
+        );
+    }
+
+    #[test]
+    fn an_unanchored_auto_apply_rule_never_consents_to_a_delete() {
+        let t = template(true, vec!["kensa-pentest-egress".to_string()]);
+        let plan = vec![drift(RETIRED[0], "delete")];
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            blocked(RETIRED[0], "delete")
+        );
+    }
+
+    #[test]
+    fn a_refuse_rule_ahead_of_the_auto_apply_rule_keeps_the_block() {
+        let mut t = template(true, anchored());
+        t.spec.policies.reverse();
+        let plan = vec![drift(RETIRED[0], "delete")];
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            blocked(RETIRED[0], "delete")
+        );
+    }
+
+    #[test]
+    fn protection_off_proceeds_as_before() {
+        let t = template(false, vec![]);
+        let plan = vec![drift("aws_vpc.kensa-pentest-egress", "delete")];
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            DestroyProtectionGate::Proceed
+        );
     }
 }
 
