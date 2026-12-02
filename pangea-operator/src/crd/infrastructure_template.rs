@@ -1983,7 +1983,8 @@ pub struct ReconcileCycle {
     /// listed here (they're rolled up into `summary.matched`); listing
     /// every untouched resource per cycle would balloon status
     /// payloads unbounded. Capped at 100 entries.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
+    #[schemars(skip_serializing_if = "Vec::is_empty")]
     pub outcomes: Vec<ResourceOutcome>,
 
     /// Echo of the IaC executor that ran THIS cycle. Preserves
@@ -2596,7 +2597,8 @@ pub struct ProofReceipt {
     pub destroy: u32,
     pub plan_hash: String,
     pub proved_at: DateTime<Utc>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
+    #[schemars(skip_serializing_if = "Vec::is_empty")]
     pub not_imported_addresses: Vec<String>,
 }
 
@@ -2636,7 +2638,8 @@ pub struct PolicyEvaluation {
 
     /// Sample of refused resource addresses (capped at 10) to give
     /// quick triage signal in `kubectl describe`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
+    #[schemars(skip_serializing_if = "Vec::is_empty")]
     pub refused_addresses: Vec<String>,
 
     /// How many changes the policy engine ACTUALLY evaluated.
@@ -2822,6 +2825,83 @@ impl InfrastructureTemplate {
 mod tests {
     use super::*;
     use kube::CustomResourceExt;
+
+    fn merge(target: &mut serde_json::Value, patch: &serde_json::Value) {
+        match (target, patch) {
+            (serde_json::Value::Object(t), serde_json::Value::Object(p)) => {
+                for (k, v) in p {
+                    if v.is_null() {
+                        t.remove(k);
+                    } else {
+                        merge(t.entry(k.clone()).or_insert(serde_json::Value::Null), v);
+                    }
+                }
+            }
+            (t, p) => *t = p.clone(),
+        }
+    }
+
+    #[test]
+    fn a_merge_patched_cycle_with_no_outcomes_clears_the_previous_outcomes() {
+        let gated = ReconcileCycle {
+            outcomes: vec![ResourceOutcome {
+                address: "tailscale_acl.fleet".into(),
+                action: Some("create".into()),
+                outcome: Outcome::Drifted,
+                message: Some("policy decision: requireApproval".into()),
+            }],
+            ..ReconcileCycle::default()
+        };
+        let mut live = serde_json::json!({ "lastCycle": gated });
+        merge(
+            &mut live,
+            &serde_json::json!({ "lastCycle": ReconcileCycle::default() }),
+        );
+        assert_eq!(live["lastCycle"]["outcomes"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_merge_patched_evaluation_with_no_refusal_clears_the_old_refused_addresses() {
+        let evaluation = |refused: Vec<String>| PolicyEvaluation {
+            aggregate: "autoApply".into(),
+            auto_apply_count: 0,
+            require_approval_count: 0,
+            refuse_count: u32::try_from(refused.len()).unwrap_or(u32::MAX),
+            refused_addresses: refused,
+            evaluated_count: 1,
+        };
+        let refused = evaluation(vec!["aws_flow_log.kensa-pentest-egress".into()]);
+        let mut live = serde_json::json!({ "policyEvaluation": refused });
+        merge(
+            &mut live,
+            &serde_json::json!({ "policyEvaluation": evaluation(vec![]) }),
+        );
+        assert_eq!(
+            live["policyEvaluation"]["refusedAddresses"],
+            serde_json::json!([])
+        );
+    }
+
+    #[test]
+    fn a_merge_patched_proof_with_every_target_imported_clears_the_old_misses() {
+        let proved_at = chrono::Utc::now();
+        let missed = ProofReceipt {
+            not_imported: 1,
+            not_imported_addresses: vec!["tailscale_acl.fleet".into()],
+            plan_hash: "a".into(),
+            proved_at,
+            ..ProofReceipt::default()
+        };
+        let clean = ProofReceipt {
+            imported: 1,
+            plan_hash: "b".into(),
+            proved_at,
+            ..ProofReceipt::default()
+        };
+        let mut live = serde_json::json!({ "proof": missed });
+        merge(&mut live, &serde_json::json!({ "proof": clean }));
+        assert_eq!(live["proof"]["notImportedAddresses"], serde_json::json!([]));
+    }
 
     // ── ★ SILENCE MUST MEAN import → plan → apply, NEVER DESTROY ─────────
     // These pin the DEFAULTS, not a spelled-out spec. The defect they close
