@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "4c0409c9949cf3dbe569cb64f4f30ddcc72fb58811c30a5c005c74a9475a4cc1",
+  "cargo_lock_sha256": "3127738b4b486b42bd4f9e801f80d33bb45bb4647176e1aba8e0cc8ce6eb7e02",
   "manifest_sha256": {
     "Cargo.toml": "b4313e9ef92720b4a54a86b762bc6114e7831631a8b90b7952b68c680787e6d4",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
@@ -4143,7 +4143,7 @@
           "std"
         ]
       },
-      "cookie-0.18.2": {
+      "cookie-0.18.3": {
         "runtime_dependencies": [
           {
             "name": "percent_encoding",
@@ -4192,7 +4192,7 @@
         "runtime_dependencies": [
           {
             "name": "cookie",
-            "package_key": "cookie-0.18.2",
+            "package_key": "cookie-0.18.3",
             "kind": "normal",
             "features": [
               "percent-encode"
@@ -24586,7 +24586,7 @@
           },
           {
             "name": "cookie_crate",
-            "package_key": "cookie-0.18.2",
+            "package_key": "cookie-0.18.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -43963,7 +43963,7 @@
     "constant_time_eq-0.4.2": {
       "edition": "2024"
     },
-    "cookie-0.18.2": {
+    "cookie-0.18.3": {
       "edition": "2018",
       "build_script": "build.rs"
     },
