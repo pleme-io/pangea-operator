@@ -209,6 +209,7 @@ async fn main() -> Result<()> {
     pangea_operator::controller::template::leaf::configure(&op_cfg.leaf);
     pangea_operator::leaf_work::configure(&op_cfg.workers);
     pangea_operator::controller::template::inputs::configure(&op_cfg.inputs);
+    pangea_operator::controller::template::approval::configure(&op_cfg.approval);
     if let Some(refusal) =
         pangea_operator::executor::provider_guard::configure(&op_cfg.provider_guard)
     {

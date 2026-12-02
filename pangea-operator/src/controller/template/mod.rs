@@ -9,6 +9,7 @@
 //! integration test). Future R-passes can pull more modules out of
 //! `template_controller.rs` by following the same shape.
 
+pub mod approval;
 pub mod cycle_receipts;
 pub mod events;
 pub mod finalizer;

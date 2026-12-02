@@ -28,10 +28,16 @@ pub(crate) async fn prove(
     })
 }
 
-pub(crate) fn decision(aggregate: PolicyDecision, proof: &ProofPlan) -> PolicyDecision {
+pub(crate) fn decision(
+    aggregate: PolicyDecision,
+    proof: &ProofPlan,
+    clean_proof_applies: bool,
+) -> PolicyDecision {
     match aggregate {
         PolicyDecision::Refuse => PolicyDecision::Refuse,
-        PolicyDecision::AutoApply if adopts_without_change(proof) => PolicyDecision::AutoApply,
+        PolicyDecision::AutoApply if clean_proof_applies && adopts_without_change(proof) => {
+            PolicyDecision::AutoApply
+        }
         PolicyDecision::AutoApply | PolicyDecision::RequireApproval => {
             PolicyDecision::RequireApproval
         }
@@ -184,15 +190,15 @@ mod tests {
             &[],
         );
         assert_eq!(
-            decision(PolicyDecision::AutoApply, &changed),
+            decision(PolicyDecision::AutoApply, &changed, true),
             PolicyDecision::RequireApproval
         );
         assert_eq!(
-            decision(PolicyDecision::RequireApproval, &changed),
+            decision(PolicyDecision::RequireApproval, &changed, true),
             PolicyDecision::RequireApproval
         );
         assert_eq!(
-            decision(PolicyDecision::Refuse, &changed),
+            decision(PolicyDecision::Refuse, &changed, true),
             PolicyDecision::Refuse
         );
     }
@@ -210,15 +216,36 @@ mod tests {
         assert!(clean.has_changes());
         assert!(adopts_without_change(&clean));
         assert_eq!(
-            decision(PolicyDecision::AutoApply, &clean),
+            decision(PolicyDecision::AutoApply, &clean, true),
             PolicyDecision::AutoApply
         );
         assert_eq!(
-            decision(PolicyDecision::RequireApproval, &clean),
+            decision(PolicyDecision::RequireApproval, &clean, true),
             PolicyDecision::RequireApproval
         );
         assert_eq!(
-            decision(PolicyDecision::Refuse, &clean),
+            decision(PolicyDecision::Refuse, &clean, true),
+            PolicyDecision::Refuse
+        );
+    }
+
+    #[test]
+    fn with_clean_proof_applies_off_every_proof_waits_for_approval() {
+        let clean = proof_of(
+            vec![change("tailscale_acl.fleet", PlanAction::NoOp)],
+            &["tailscale_acl.fleet"],
+            &[],
+        );
+        assert_eq!(
+            decision(PolicyDecision::AutoApply, &clean, false),
+            PolicyDecision::RequireApproval
+        );
+        assert_eq!(
+            decision(PolicyDecision::AutoApply, &clean, true),
+            PolicyDecision::AutoApply
+        );
+        assert_eq!(
+            decision(PolicyDecision::Refuse, &clean, false),
             PolicyDecision::Refuse
         );
     }
@@ -228,7 +255,7 @@ mod tests {
         let partial = proof_of(vec![change("a.a", PlanAction::NoOp)], &["a.a"], &["a.b"]);
         assert!(!adopts_without_change(&partial));
         assert_eq!(
-            decision(PolicyDecision::AutoApply, &partial),
+            decision(PolicyDecision::AutoApply, &partial, true),
             PolicyDecision::RequireApproval
         );
     }

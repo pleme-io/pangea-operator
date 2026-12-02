@@ -77,6 +77,10 @@ spec:
                 default: false
                 description: Whether to automatically apply changes without manual approval.
                 type: boolean
+              cleanProofApplies:
+                description: 'Under `planPosture: proof`, whether a proof that only imports (add, change and destroy all 0, notImported 0) applies without approval. true: the leaf goes to Applying, adopts the imports into its state, and is Ready. false: the leaf parks at Planning until `approvedPlanHash` equals `status.proof.planHash`. Unset: the operator default `approval.clean_proof_applies` (true unless the operator config says otherwise). No effect under `planPosture: apply`.'
+                nullable: true
+                type: boolean
               complianceProfiles:
                 description: InSpec compliance profiles to run after apply.
                 items:
@@ -188,7 +192,7 @@ spec:
                 description: |-
                   Prevent destruction of the managed infrastructure. **Defaults to `true`.**
 
-                  When enabled, the operator refuses to destroy even if the CR is deleted. Plan and apply continue to work normally for drift correction.
+                  When enabled, the operator refuses to destroy even if the CR is deleted, and refuses any apply whose plan holds a delete or replace, approved or not, parking the template at Failed. The one exception is `destroyProtectionPolicyConsent`: when it resolves true, a delete or replace that a `policies` rule consents to (see that field) is applied. Creates and updates apply normally for drift correction.
 
                   ## Why the default is `true`
 
@@ -201,6 +205,10 @@ spec:
                   Setting this to `false` no longer authorizes a destroy on its own. It removes the *refusal*; [`DestroyAuthorization`] supplies the *intent*, and both are required. One field can be flipped by a templating accident, a bad merge, or a copied example; two, one of which must name a human and this specific template, cannot be arrived at by drift.
 
                   This mirrors breathe's `writeIntent`, where `write` REQUIRES `authorizedBy` naming who said so.
+                type: boolean
+              destroyProtectionPolicyConsent:
+                description: 'Whether a `policies` rule can consent to a delete or replace under `destroyProtection`. A rule consents to an action when it is the first rule that matches the change, its decision is `autoApply`, its `match.actions` names that action, and every one of its `match.addressPatterns` is anchored (`^...$`); a rule with no addressPatterns never consents. true: consented deletes and replaces apply; every other destructive action is still refused. false: `destroyProtection` refuses every delete and replace, approved or not. Unset: the operator default `approval.destroy_protection_policy_consent` (true unless the operator config says otherwise). No effect when `destroyProtection` is false, and no effect on destroying the template itself, which needs `destroyProtection: false` and `destroyAuthorization`.'
+                nullable: true
                 type: boolean
               dialect:
                 default: auto
@@ -309,18 +317,18 @@ spec:
                 description: Pangea namespace for state isolation. This determines the PostgreSQL schema used for state storage.
                 type: string
               planPosture:
-                description: '`apply` (default) plans and applies as the policy decides. `proof` is magma-only: each Planning cycle imports the importHints/auto-import targets the Applying prepass would adopt into a scratch copy of state, refreshes it against the live world, plans, and records `status.proof` (imported, notImported, add, change, destroy, planHash, provedAt) without applying and without writing that state. The leaf parks at Planning. Arm it by setting `approvedPlanHash` (spec or status) to `status.proof.planHash`, or by setting this back to `apply`.'
+                description: '`apply` (default) plans and applies as the policy decides. `proof` is magma-only: each Planning cycle imports the importHints/auto-import targets the Applying prepass would adopt into a scratch copy of state, refreshes it against the live world, plans, and records `status.proof` (imported, notImported, add, change, destroy, planHash, provedAt). The proof plan itself applies nothing and writes no state. A proof that only imports (add, change and destroy all 0, notImported 0) goes to Applying without approval when `cleanProofApplies` resolves true: the prepass adopts the imports into the real state and the apply changes nothing. Any other proof, or any proof when `cleanProofApplies` resolves false, parks the leaf at Planning until `approvedPlanHash` (spec or status) equals `status.proof.planHash`, or until this is set back to `apply`. A refuse decision still fails the leaf.'
                 enum:
                 - apply
                 - proof
                 type: string
               policies:
                 description: |-
-                  Per-resource policy rules controlling what the operator may do without human approval. Evaluated top-to-bottom against each resource change in a plan; the FIRST matching rule's `decision` applies. Changes that match no rule fall back to `defaultDecision` (or to `autoApprove` if `defaultDecision` is unset).
+                  Per-resource policy rules controlling what the operator may do without human approval. Evaluated top-to-bottom against each resource change in a plan; the FIRST matching rule's `decision` applies. A change that matches no rule takes `defaultDecision`; with `defaultDecision` unset it is `autoApply`, raised to `requireApproval` for a delete or replace of a protected resource type. `autoApprove` is not consulted.
 
-                  Aggregation across all changes: - any `refuse`          → operator marks plan Failed, won't apply - else any `requireApproval` → operator waits for `approvedPlanHash` - else                  → operator applies immediately
+                  Aggregation across all changes: - any `refuse`          → operator marks plan Failed, won't apply - else any `requireApproval` → operator waits for `approvedPlanHash` - else                  → operator applies, subject to `destroyProtection` (a delete or replace applies only when `destroyProtectionPolicyConsent` lets this rule list consent to it) and to `planPosture: proof` (see `cleanProofApplies`)
 
-                  Empty list = behave exactly as before (`autoApprove` controls everything). Use this to express things like "auto-apply low-risk DNS creates, require approval for any `cloudflare_dns_record` delete, refuse any `cloudflare_zone` destroy".
+                  Use this to express things like "auto-apply low-risk DNS creates, require approval for any `cloudflare_dns_record` delete, refuse any `cloudflare_zone` destroy".
                 items:
                   description: One policy rule. Match clauses use AND semantics (all set fields must match the change); within a clause, list entries use OR semantics (any list entry that matches counts). Empty / omitted clauses are wildcards.
                   properties:

@@ -259,6 +259,7 @@ async fn reconcile_flow(
                             // A flow step never destroys. Absent authorization is the safe
                             // value and the only one this call site should ever produce.
                             destroy_authorization: None,
+                            destroy_protection_policy_consent: None,
                             // A flow step carries a body but not a
                             // declared language, so a spawned template
                             // gets `auto` — the same guess these
@@ -281,6 +282,7 @@ async fn reconcile_flow(
                             // below.
                             spec_approved_plan_hash: None,
                             plan_posture: Default::default(),
+                            clean_proof_applies: None,
                             refresh_interval: step
                                 .refresh_interval
                                 .clone()

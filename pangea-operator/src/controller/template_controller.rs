@@ -3377,7 +3377,11 @@ async fn handle_planning(
     }
 
     let decision = match &proof {
-        Some(plan) => crate::controller::template::proof::decision(policy_outcome.aggregate, plan),
+        Some(plan) => crate::controller::template::proof::decision(
+            policy_outcome.aggregate,
+            plan,
+            crate::controller::template::approval::clean_proof_applies(template),
+        ),
         None => policy_outcome.aggregate,
     };
     match decision {
@@ -7731,9 +7735,14 @@ pub(crate) fn evaluate_destroy_protection_gate_for(
     template: &InfrastructureTemplate,
     actions: &[DriftDetail],
 ) -> DestroyProtectionGate {
+    let consent =
+        crate::controller::template::approval::destroy_protection_policy_consent(template);
     let unconsented: Vec<DriftDetail> = actions
         .iter()
-        .filter(|d| !crate::executor::policy::consents_to_destruction(&template.spec.policies, d))
+        .filter(|d| {
+            !(consent
+                && crate::executor::policy::consents_to_destruction(&template.spec.policies, d))
+        })
         .cloned()
         .collect();
     evaluate_destroy_protection_gate(template.spec.destroy_protection, &unconsented)
@@ -8276,6 +8285,7 @@ mod is_plan_approved_tests {
         InfrastructureTemplateSpec {
             // Tests never destroy; absent is the safe value.
             destroy_authorization: None,
+            destroy_protection_policy_consent: None,
             source: TemplateSource {
                 inline: Some(String::new()),
                 config_map_ref: None,
@@ -8290,6 +8300,7 @@ mod is_plan_approved_tests {
             auto_approve: false,
             spec_approved_plan_hash: approved.map(str::to_string),
             plan_posture: Default::default(),
+            clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
             executor: None,
@@ -9223,6 +9234,7 @@ mod destroy_protection_consent_tests {
     fn template(destroy_protection: bool, retire: Vec<String>) -> InfrastructureTemplate {
         let mut spec = super::is_plan_approved_tests::spec_with(None);
         spec.destroy_protection = destroy_protection;
+        spec.destroy_protection_policy_consent = Some(true);
         spec.policies = vec![
             rule(
                 "retire-egress-flow-logs",
@@ -9303,6 +9315,22 @@ mod destroy_protection_consent_tests {
         assert_eq!(
             evaluate_destroy_protection_gate_for(&t, &plan),
             blocked(RETIRED[0], "delete")
+        );
+    }
+
+    #[test]
+    fn with_policy_consent_off_destroy_protection_refuses_every_delete_approved_or_not() {
+        let mut t = template(true, anchored());
+        t.spec.destroy_protection_policy_consent = Some(false);
+        let plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            blocked(RETIRED[0], "delete")
+        );
+        t.spec.destroy_protection_policy_consent = Some(true);
+        assert_eq!(
+            evaluate_destroy_protection_gate_for(&t, &plan),
+            DestroyProtectionGate::Proceed
         );
     }
 
@@ -9575,6 +9603,7 @@ mod state_continuity_breach_tests {
         InfrastructureTemplateSpec {
             // Tests never destroy; absent is the safe value.
             destroy_authorization: None,
+            destroy_protection_policy_consent: None,
             source: TemplateSource {
                 inline: Some(String::new()),
                 config_map_ref: None,
@@ -9589,6 +9618,7 @@ mod state_continuity_breach_tests {
             auto_approve: true,
             spec_approved_plan_hash: None,
             plan_posture: Default::default(),
+            clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
             executor: None,
@@ -10623,6 +10653,7 @@ mod compile_front_end_tests {
             InfrastructureTemplateSpec {
                 // Tests never destroy; absent is the safe value.
                 destroy_authorization: None,
+                destroy_protection_policy_consent: None,
                 source: TemplateSource {
                     inline: Some(String::new()),
                     config_map_ref: None,
@@ -10634,6 +10665,7 @@ mod compile_front_end_tests {
                 variables: None,
                 spec_approved_plan_hash: None,
                 plan_posture: Default::default(),
+                clean_proof_applies: None,
                 auto_approve: false,
                 refresh_interval: "5m".to_string(),
                 suspend: false,

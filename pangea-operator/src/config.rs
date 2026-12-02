@@ -111,6 +111,14 @@ pub struct OperatorConfig {
     /// default 7200, 0 is off).
     #[serde(default)]
     pub inputs: crate::controller::template::inputs::InputsConfig,
+    /// What may apply without a human approval. `clean_proof_applies`
+    /// (`PANGEA_CLEAN_PROOF_APPLIES`; default true) and
+    /// `destroy_protection_policy_consent`
+    /// (`PANGEA_DESTROY_PROTECTION_POLICY_CONSENT`; default true) are the
+    /// defaults for a template's `cleanProofApplies` and
+    /// `destroyProtectionPolicyConsent` when it leaves them unset.
+    #[serde(default)]
+    pub approval: crate::controller::template::approval::ApprovalConfig,
     #[serde(default)]
     pub provider_guard: crate::executor::provider_guard::ProviderGuardConfig,
     #[serde(default)]
@@ -710,6 +718,7 @@ struct EnvOverlay {
     leaf: LeafOverlay,
     workers: WorkersOverlay,
     inputs: InputsOverlay,
+    approval: ApprovalOverlay,
     provider_guard: ProviderGuardOverlay,
     github_app: GitHubAppOverlay,
 }
@@ -738,6 +747,14 @@ struct GitHubAppOverlay {
 struct InputsOverlay {
     #[serde(skip_serializing_if = "Option::is_none")]
     stale_after_secs: Option<u64>,
+}
+
+#[derive(Serialize, Default)]
+struct ApprovalOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clean_proof_applies: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    destroy_protection_policy_consent: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1078,6 +1095,14 @@ impl EnvOverlay {
                             .secs()
                     }),
             },
+            approval: ApprovalOverlay {
+                clean_proof_applies: env_parse::<bool>(
+                    crate::controller::template::approval::CLEAN_PROOF_APPLIES_ENV,
+                ),
+                destroy_protection_policy_consent: env_parse::<bool>(
+                    crate::controller::template::approval::DESTROY_PROTECTION_POLICY_CONSENT_ENV,
+                ),
+            },
             provider_guard: ProviderGuardOverlay {
                 enabled: env_parse::<bool>("PANGEA_PROVIDER_GUARD"),
                 dial_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_DIAL_SECS"),
@@ -1199,6 +1224,10 @@ impl TieredConfig for OperatorConfig {
             inputs: crate::controller::template::inputs::InputsConfig {
                 stale_after_secs: 0,
             },
+            approval: crate::controller::template::approval::ApprovalConfig {
+                clean_proof_applies: false,
+                destroy_protection_policy_consent: false,
+            },
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             github_app: crate::github_app::GitHubAppConfig::default(),
         }
@@ -1301,6 +1330,7 @@ impl TieredConfig for OperatorConfig {
         };
         c.reactive = ReactiveConfig::default();
         c.inputs = crate::controller::template::inputs::InputsConfig::default();
+        c.approval = crate::controller::template::approval::ApprovalConfig::default();
         c
     }
 }
@@ -2168,6 +2198,32 @@ mod tests {
         assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
         assert_eq!(r.resolution.into_value().inputs.stale_after_secs, 0);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn approval_switches_default_on_and_turn_off_through_the_file_and_env_tiers() {
+        let _g = ENV_GUARD.lock().unwrap();
+        let bare = OperatorConfig::bare().approval;
+        assert!(!bare.clean_proof_applies && !bare.destroy_protection_policy_consent);
+        let p = OperatorConfig::prescribed_default().approval;
+        assert!(p.clean_proof_applies && p.destroy_protection_policy_consent);
+        let path = scratch_file(
+            "approval",
+            "approval:\n  clean_proof_applies: false\n  destroy_protection_policy_consent: false\n",
+        );
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        let off = r.resolution.into_value().approval;
+        assert!(!off.clean_proof_applies && !off.destroy_protection_policy_consent);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var(
+            crate::controller::template::approval::CLEAN_PROOF_APPLIES_ENV,
+            "false",
+        );
+        let v = OperatorConfig::resolve().into_value().approval;
+        std::env::remove_var(crate::controller::template::approval::CLEAN_PROOF_APPLIES_ENV);
+        assert!(!v.clean_proof_applies);
+        assert!(v.destroy_protection_policy_consent);
     }
 
     #[test]
