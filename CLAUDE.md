@@ -183,23 +183,7 @@ So an apply that has run four hours but landed a resource a minute ago is
 **alive**; one whose frontier has not moved for the threshold is **wedged**.
 Same static 30m number, a predicate that can now tell the two apart.
 
-**Three honest limits, none of them rounded up.**
-
-1. **This is a better predicate, not an impossibility proof.** Nothing here
-   makes a wedge unrepresentable. Tier: *only-mitigated*.
-2. **Planning is NOT covered.** `apply_quantum_secs` is apply-only and
-   `magma_plan::plan` is one non-resumable call, so a plan has no partial
-   frontier to report and `PhaseTimeout:Planning` remains purely
-   wall-clock-judged — which is exactly the 651s shape of the 2026-07-27
-   wedge. Giving plan a frontier means making magma's planner resumable;
-   that is a magma change, not an operator one.
-3. **Absence of a signal is never read as presence of progress.** No cursor
-   (tofu, DB-less, first apply of a plan, unreadable row) falls back to the
-   pre-existing `phaseEnteredAt` rule. `liveness_witness` takes the LATER of
-   the two witnesses, so the change can only ever extend the window, never
-   shorten it. Deliberate: a false "alive" costs one slow cycle, a false
-   "wedged" force-resets real work (see `template/reactive_policy.rs`'s
-   force-reset, and its `is_awaiting_plan_approval` sibling guard).
+**Three honest limits** (only-mitigated; Planning is NOT covered; no cursor falls back to `phaseEnteredAt`, never shortens the window): [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md#applying-progress-predicate-three-honest-limits).
 
 **A plan's refresh has its own guard, off by default.** Measured 2026-10-19
 on ryn: a plan sat 35 minutes on one `ReadResource` whose provider held a dead
@@ -403,14 +387,7 @@ variable instead: `Pangea::Secrets.resolve` reads ENV first, and
 `Pangea::RemoteState` reads `PANGEA_REMOTE_STATE_<TEMPLATE>_<OUTPUT>` before
 touching S3.
 
-lava-ruby finds gems on `PANGEA_LAVA_RUBY_LOAD_PATH` (chart `lavaRuby.loadPath`),
-and with it unset on every `<gem>/lib` under `/usr/share/lava/ruby`. The image
-bakes `packages.<system>.lava-ruby-gems` there: the 14 public pangea gem
-inputs plus terraform-synthesizer and abstract-synthesizer as published on
-rubygems.org (the versions `pangea-compiler/gemset.nix` pins), read-only and
-with no CRuby. A git-sourced template's own clone `lib/` comes first. Private
-gem repos are never baked into the public image; a template that needs one
-gets it from its own clone or from an explicit load path.
+lava-ruby gem path (`PANGEA_LAVA_RUBY_LOAD_PATH`, the baked `lava-ruby-gems`; private gems never baked) and the embedded gem cache (`PANGEA_GEM_CACHE_DIR`): [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md#compiler-backend-lava-ruby-gem-path-and-gem-cache).
 
 A secret a template needs at compile time is `spec.secretVariables[]`
 (`name`, `valueFrom.secretKeyRef.{name,key}`, the template's own namespace),
@@ -418,22 +395,12 @@ resolved at compile and injected like `spec.variables`, winning over them.
 `CompileRequest`'s Debug prints variable names only, so a value cannot reach a
 log through it.
 
-`PANGEA_GEM_CACHE_DIR` (default `/var/pangea/gems`) is the per-CR
-git-clone cache for the embedded path; `prepare_gem` clones each
-ArchitectureGem's `gitRepository` source into `{cacheDir}/{name}-{ref}/`
-and prepends `lib/` to `$LOAD_PATH`. Bundler-resolved gems (dry-struct,
-terraform-synthesizer, …) come from the operator image's runtime
-closure via `RUBYLIB`.
-
 ## Leaf-by-default
 
 A template is one state, plan and apply. `pangea leaf plan --template cr.yaml --state tfstate.json [--plan plan.json] [--group-references] [--emit-dir DIR]` (`pangea-leaf`) partitions by `leaf_key`, checks the bijection, emits leaf manifests; local files only.
 
 - **Admission:** a never-reconciled fat template goes `Failed` (`FatTemplateRefused`) unless it carries `pangea.pleme.io/skip-leaf: <reason>` (reasons in `pangea-leaf/src/admission.rs`); a reconciled one is grandfathered. Off: `leaf.admission: off` / `PANGEA_LEAF_ADMISSION=off`.
-- **A refusal means split, not `skip-leaf`:** cut at the domain's co-commit unit (UCI package, ACL with its tags), reusing any partition the renderer already has; `skip-leaf` only for a world-fact proved against that unit. Receipt 2026-12-01: `shared-lifecycle` on routers rested on "UCI commits as one transaction"; it commits per package.
-- **Proof is the operator's magma plan:** deliver a leaf plan-only, read its plan from status, arm it with that receipt (plan hash and counts). A local `tofu plan` may cross-check in scratch; it is never the receipt and never a step in the operator, a chart or nix.
-  The posture is `spec.planPosture: proof` (default `apply`, magma only): each Planning cycle imports the hinted addresses into a scratch state, refreshes, plans, writes `status.proof` (imported, notImported, add, change, destroy, planHash, provedAt); the proof plan applies nothing and writes no state. A proof that only imports (add, change, destroy and notImported all 0) goes to Applying without approval when `spec.cleanProofApplies` resolves true (unset: `approval.clean_proof_applies` / `PANGEA_CLEAN_PROOF_APPLIES`, default true); the prepass adopts the imports and the apply changes nothing. Any other proof, or every proof with the switch false, parks at Planning: arm it by setting `approvedPlanHash` to `status.proof.planHash`, or set the posture back to `apply`. Tests: `controller::template::proof`, `controller::template::approval`, `executor::magma::proof_tests`.
-- **destroyProtection and policy consent:** with `destroyProtection` on, an apply refuses every delete and replace, except one a `policies` rule consents to (first matching rule, `autoApply`, names the action, every addressPattern anchored `^...$`) while `spec.destroyProtectionPolicyConsent` resolves true (unset: `approval.destroy_protection_policy_consent` / `PANGEA_DESTROY_PROTECTION_POLICY_CONSENT`, default true). False restores "approved or not". Tests: `destroy_protection_consent_tests`.
+- **A refusal means split, not `skip-leaf`; proof is the operator's magma plan (`spec.planPosture: proof`, `spec.cleanProofApplies`), never a local `tofu plan`; `destroyProtection` yields only to policy consent (`spec.destroyProtectionPolicyConsent`):** [docs/LEAVES.md §19](docs/LEAVES.md#19-admission-refusal-proof-posture-and-destroy-consent).
 - **Ratchet:** `status.leaf`; tuning `leaf.ratchet_tolerance_percent`, `leaf.cycle_budget_secs`.
 - **Concurrency:** `WorkspaceCatalog.spec.maxConcurrentLeaves`; a leaf without its upstream output waits. Trigger by diff: `reactive.honor_reconcile_requests`.
 - **CRD sync:** both leaf fields stay in `scripts/crd-drift-baseline.txt` until helmworks regenerates.

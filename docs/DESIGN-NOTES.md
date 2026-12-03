@@ -180,3 +180,45 @@ fn my_status_needs_patch(
 The helper is pure (no I/O), trivially testable. Each one comes
 with 4-5 unit tests pinning: first-reconcile-must-patch, observable-
 field-change-must-patch, timestamp-only-churn-must-skip.
+
+## Compiler backend: lava-ruby gem path and gem cache
+
+Moved from `CLAUDE.md` (Compiler backend) for the context budget.
+
+lava-ruby finds gems on `PANGEA_LAVA_RUBY_LOAD_PATH` (chart `lavaRuby.loadPath`),
+and with it unset on every `<gem>/lib` under `/usr/share/lava/ruby`. The image
+bakes `packages.<system>.lava-ruby-gems` there: the 14 public pangea gem
+inputs plus terraform-synthesizer and abstract-synthesizer as published on
+rubygems.org (the versions `pangea-compiler/gemset.nix` pins), read-only and
+with no CRuby. A git-sourced template's own clone `lib/` comes first. Private
+gem repos are never baked into the public image; a template that needs one
+gets it from its own clone or from an explicit load path.
+
+`PANGEA_GEM_CACHE_DIR` (default `/var/pangea/gems`) is the per-CR
+git-clone cache for the embedded path; `prepare_gem` clones each
+ArchitectureGem's `gitRepository` source into `{cacheDir}/{name}-{ref}/`
+and prepends `lib/` to `$LOAD_PATH`. Bundler-resolved gems (dry-struct,
+terraform-synthesizer, …) come from the operator image's runtime
+closure via `RUBYLIB`.
+
+## Applying progress predicate: three honest limits
+
+Moved from `CLAUDE.md` (ReactivePolicy, `applying` is judged by PROGRESS) for the context budget.
+
+**Three honest limits, none of them rounded up.**
+
+1. **This is a better predicate, not an impossibility proof.** Nothing here
+   makes a wedge unrepresentable. Tier: *only-mitigated*.
+2. **Planning is NOT covered.** `apply_quantum_secs` is apply-only and
+   `magma_plan::plan` is one non-resumable call, so a plan has no partial
+   frontier to report and `PhaseTimeout:Planning` remains purely
+   wall-clock-judged — which is exactly the 651s shape of the 2026-07-27
+   wedge. Giving plan a frontier means making magma's planner resumable;
+   that is a magma change, not an operator one.
+3. **Absence of a signal is never read as presence of progress.** No cursor
+   (tofu, DB-less, first apply of a plan, unreadable row) falls back to the
+   pre-existing `phaseEnteredAt` rule. `liveness_witness` takes the LATER of
+   the two witnesses, so the change can only ever extend the window, never
+   shorten it. Deliberate: a false "alive" costs one slow cycle, a false
+   "wedged" force-resets real work (see `template/reactive_policy.rs`'s
+   force-reset, and its `is_awaiting_plan_approval` sibling guard).
