@@ -223,6 +223,11 @@ pub struct OrgCatalogue {
     /// Tier 4 — the rows themselves, as written.
     #[serde(default)]
     pub repos: Vec<OrgRepoRow>,
+
+    /// Organization-wide Actions settings no terraform resource carries,
+    /// applied by `--reconcile-repo-settings` (`org_settings`).
+    #[serde(default)]
+    pub organization: crate::org_settings::OrgSection,
 }
 
 /// Which tier supplied a value. Returned alongside a resolved row so a reader
