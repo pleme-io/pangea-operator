@@ -426,6 +426,8 @@ pub struct ReactiveConfig {
     pub parked_pass_alive: bool,
     #[serde(default = "default_on")]
     pub watchdog_from_store: bool,
+    #[serde(default = "default_on")]
+    pub held_pass_beats: bool,
 }
 
 fn default_on() -> bool {
@@ -441,6 +443,7 @@ impl Default for ReactiveConfig {
             adopt_orphaned_pass: true,
             parked_pass_alive: true,
             watchdog_from_store: true,
+            held_pass_beats: true,
         }
     }
 }
@@ -902,6 +905,8 @@ struct ReactiveOverlay {
     parked_pass_alive: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     watchdog_from_store: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    held_pass_beats: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1048,6 +1053,7 @@ impl EnvOverlay {
                     .map(|v| v == "true" || v == "1"),
                 parked_pass_alive: env_parse::<bool>("PANGEA_PARKED_PASS_ALIVE"),
                 watchdog_from_store: env_parse::<bool>("PANGEA_WATCHDOG_FROM_STORE"),
+                held_pass_beats: env_parse::<bool>("PANGEA_HELD_PASS_BEATS"),
             },
             gem: GemOverlay {
                 cache_dir: env_present("PANGEA_GEM_CACHE_DIR"),
@@ -1218,6 +1224,7 @@ impl TieredConfig for OperatorConfig {
                 adopt_orphaned_pass: false,
                 parked_pass_alive: false,
                 watchdog_from_store: false,
+                held_pass_beats: false,
             },
             leaf: LeafConfig::default(),
             workers: WorkersConfig::default(),
@@ -2032,6 +2039,22 @@ mod tests {
         std::env::remove_var("PANGEA_PARKED_PASS_ALIVE");
         std::env::remove_var("PANGEA_WATCHDOG_FROM_STORE");
         assert!(!v.reactive.parked_pass_alive && !v.reactive.watchdog_from_store);
+    }
+
+    #[test]
+    fn held_pass_beats_defaults_on_and_turns_off_by_file_and_env() {
+        let _g = ENV_GUARD.lock().unwrap();
+        assert!(OperatorConfig::prescribed_default().reactive.held_pass_beats);
+        assert!(!OperatorConfig::bare().reactive.held_pass_beats);
+        let path = scratch_file("held-beats", "reactive:\n  held_pass_beats: false\n");
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        assert!(!r.resolution.into_value().reactive.held_pass_beats);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var("PANGEA_HELD_PASS_BEATS", "false");
+        let v = OperatorConfig::resolve().into_value();
+        std::env::remove_var("PANGEA_HELD_PASS_BEATS");
+        assert!(!v.reactive.held_pass_beats);
     }
 
     #[test]

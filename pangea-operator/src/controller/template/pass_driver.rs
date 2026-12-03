@@ -304,6 +304,66 @@ pub fn watchdog_from_store() -> bool {
     WATCHDOG_FROM_STORE.load(Ordering::Relaxed)
 }
 
+static HELD_PASS_BEATS: AtomicBool = AtomicBool::new(true);
+
+pub fn set_held_pass_beats(on: bool) {
+    HELD_PASS_BEATS.store(on, Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn held_pass_beats() -> bool {
+    HELD_PASS_BEATS.load(Ordering::Relaxed)
+}
+
+#[must_use]
+pub fn reconcile_holds(
+    last_sign: Option<chrono::DateTime<Utc>>,
+    now: chrono::DateTime<Utc>,
+    heartbeat: chrono::Duration,
+    on: bool,
+) -> bool {
+    on && last_sign.is_some_and(|s| now - s <= heartbeat)
+}
+
+#[must_use]
+pub fn persisted_beat(
+    stored: Option<&PassStatus>,
+    held: bool,
+    now: chrono::DateTime<Utc>,
+    heartbeat: chrono::Duration,
+    on: bool,
+) -> Option<chrono::DateTime<Utc>> {
+    let pass = stored.filter(|p| {
+        on && held && matches!(p.kind, PassKind::Planning | PassKind::Applying)
+    })?;
+    let last = pass.heartbeat_at.or(pass.since)?;
+    (now - last >= heartbeat / 2).then_some(now)
+}
+
+#[must_use]
+pub fn watch_patch(
+    status: &crate::crd::InfrastructureTemplateStatus,
+    live: i64,
+    now: chrono::DateTime<Utc>,
+    d: &Deadlines,
+    held: bool,
+    on: bool,
+) -> (super::pass::StatusProjection, Option<serde_json::Value>) {
+    let projection = project_status_parked(status, live, now, d, held);
+    let mut patch = projection_patch(status, &projection);
+    let same_kind = status
+        .pass
+        .as_ref()
+        .is_some_and(|p| p.kind == projection.pass.kind());
+    if let Some(at) =
+        persisted_beat(status.pass.as_ref(), held, now, d.heartbeat, on).filter(|_| same_kind)
+    {
+        let patch = patch.get_or_insert_with(|| serde_json::json!({ "status": {} }));
+        patch["status"]["pass"]["heartbeatAt"] = serde_json::json!(at);
+    }
+    (projection, patch)
+}
+
 #[must_use]
 pub fn parked_at_admission(state: &ControllerState, template: &InfrastructureTemplate) -> bool {
     parked_at(
@@ -523,9 +583,17 @@ async fn watch_one(
     let now = Utc::now();
     let live = template.metadata.generation.unwrap_or(0);
     let parked = parked_at_admission(state, template);
-    let projection = project_status_parked(status, live, now, d, parked);
     let name = template.name_any();
     let namespace = template.namespace().unwrap_or_default();
+    let beats = held_pass_beats();
+    let held = parked
+        || reconcile_holds(
+            state.passes.last_sign(&pass_key(&namespace, &name)),
+            now,
+            d.heartbeat,
+            beats,
+        );
+    let (projection, watched_patch) = watch_patch(status, live, now, d, held, beats);
     let labels = [name.as_str(), namespace.as_str()];
     state.metrics.live.publish_parked(&name, &namespace, parked);
     let was_stalled = status
@@ -559,7 +627,7 @@ async fn watch_one(
         nudges.0.remove(&key);
     }
     let api: Api<InfrastructureTemplate> = Api::namespaced(state.client.clone(), &namespace);
-    if let Some(mut patch) = projection_patch(status, &projection) {
+    if let Some(mut patch) = watched_patch {
         if let (Some((kind, _)), true) = (&stall, !was_stalled) {
             patch["status"]["reactions"] = ledger_with(status, *kind, now);
         }
@@ -1273,5 +1341,114 @@ mod tests {
         let mut gone = Some(closed);
         assert!(store_now(&mut gone).is_none());
         assert!(gone.is_none(), "a closed store is given up, not retried every tick");
+    }
+
+    fn planning_since(
+        now: chrono::DateTime<Utc>,
+        started_ago: i64,
+        beat_ago: i64,
+    ) -> crate::crd::InfrastructureTemplateStatus {
+        let mut status = crate::crd::InfrastructureTemplateStatus::default();
+        status.observed_generation = 3;
+        let mut pass = PassPhase::Planning {
+            generation: 3,
+            started_at: now - chrono::Duration::seconds(started_ago),
+            heartbeat: now - chrono::Duration::seconds(beat_ago),
+            queued: None,
+        }
+        .to_status();
+        pass.incarnation = Some(super::super::pass::incarnation().to_string());
+        status.pass = Some(pass);
+        status
+    }
+
+    fn stall_of(p: &PassPhase) -> Option<StallState> {
+        match p {
+            PassPhase::Stalled { state, .. } => Some(*state),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn receipt_2026_12_03_a_pass_whose_reconcile_is_running_is_not_heartbeat_lost() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let status = planning_since(now, 454, 311);
+        let held = reconcile_holds(Some(now), now, d.heartbeat, true);
+        assert!(held);
+        let (alive, _) = watch_patch(&status, 3, now, &d, held, true);
+        assert_eq!(alive.pass.kind(), PassKind::Planning);
+        let off = reconcile_holds(Some(now), now, d.heartbeat, false);
+        let (old, _) = watch_patch(&status, 3, now, &d, off, false);
+        assert_eq!(stall_of(&old.pass), Some(StallState::HeartbeatLost));
+        let quiet = now - d.heartbeat - chrono::Duration::seconds(1);
+        assert!(
+            !reconcile_holds(Some(quiet), now, d.heartbeat, true),
+            "a reconcile with no sign for a full deadline is not alive"
+        );
+        assert!(!reconcile_holds(None, now, d.heartbeat, true));
+    }
+
+    #[test]
+    fn receipt_2026_12_03_a_parked_pass_persists_its_beat_so_a_lapsed_park_is_not_heartbeat_lost() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let status = planning_since(now, 1918, 1694);
+        let (parked, patch) = watch_patch(&status, 3, now, &d, true, true);
+        assert_eq!(parked.pass.kind(), PassKind::Planning);
+        let patch = patch.expect("a parked pass with an old stored beat writes it");
+        assert_eq!(
+            patch["status"]["pass"]["heartbeatAt"],
+            serde_json::json!(now)
+        );
+        assert!(patch["status"]["pass"]["kind"].is_null(), "only the beat: {patch}");
+        let mut stored = status.clone();
+        stored.pass.as_mut().unwrap().heartbeat_at = Some(now);
+        let lapsed = now + chrono::Duration::seconds(60);
+        let (after, _) = watch_patch(&stored, 3, lapsed, &d, false, true);
+        assert_eq!(after.pass.kind(), PassKind::Planning);
+        let dead = now + d.heartbeat + chrono::Duration::seconds(1);
+        let (stalled, _) = watch_patch(&stored, 3, dead, &d, false, true);
+        assert_eq!(
+            stall_of(&stalled.pass),
+            Some(StallState::HeartbeatLost),
+            "a pass nothing holds for a full deadline is still named"
+        );
+        let (_, old) = watch_patch(&status, 3, now, &d, true, false);
+        assert!(old.map_or(true, |p| p["status"]["pass"]["heartbeatAt"].is_null()));
+        let (before, _) = watch_patch(&status, 3, lapsed, &d, false, false);
+        assert_eq!(stall_of(&before.pass), Some(StallState::HeartbeatLost));
+    }
+
+    #[test]
+    fn a_held_pass_writes_its_beat_at_most_once_per_half_deadline() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let fresh = planning_since(now, 400, 149);
+        assert!(persisted_beat(fresh.pass.as_ref(), true, now, d.heartbeat, true).is_none());
+        let (_, patch) = watch_patch(&fresh, 3, now, &d, true, true);
+        assert!(
+            patch.map_or(true, |p| p["status"]["pass"]["heartbeatAt"].is_null()),
+            "a fresh stored beat is not rewritten"
+        );
+        let due = planning_since(now, 400, 150);
+        assert_eq!(
+            persisted_beat(due.pass.as_ref(), true, now, d.heartbeat, true),
+            Some(now)
+        );
+        assert!(persisted_beat(due.pass.as_ref(), false, now, d.heartbeat, true).is_none());
+        let mut settled = due.clone();
+        settled.pass.as_mut().unwrap().kind = PassKind::Settled;
+        assert!(persisted_beat(settled.pass.as_ref(), true, now, d.heartbeat, true).is_none());
+    }
+
+    #[test]
+    fn held_pass_beats_defaults_on_and_its_setter_turns_it_off() {
+        assert!(held_pass_beats());
+        set_held_pass_beats(false);
+        let off = held_pass_beats();
+        set_held_pass_beats(true);
+        assert!(!off);
+        assert!(held_pass_beats());
     }
 }

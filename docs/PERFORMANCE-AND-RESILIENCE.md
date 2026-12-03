@@ -172,6 +172,7 @@ change. §8 says how each one is checked once it is live.
 | 1 | Requeue a settled drift check to the leaf's own slot (`leaf.drift_to_slot`) | 86% of hourly drift checks in 20 min; the hash offsets exist but the `refreshInterval` requeue kept every leaf on the phase of the last restart | peak drift rate from about 46 to about 18 checks per minute; admission waits in that window fall to near 0; a change made in the window no longer queues behind about 900 drift plans | built |
 | 2 | The watchdog reads the controller's reflector store, not a LIST (`reactive.watchdog_from_store`) | 4 LISTs per minute of 20 MB, each 2.5 s to 6.4 s, on an API server at 75% CPU | about 60% of the operator's full-fleet LIST traffic removed (4 of 6.5 per minute) | built |
 | 3 | A pass parked at admission is alive (`reactive.parked_pass_alive`) | 90 false `heartbeatLost` stalls and 90 re-dispatches in the 5 min after one restart | 0 false stalls per restart; no re-dispatch churn in the gate's queue | built |
+| 3b | A pass the process still holds keeps a stored beat (`reactive.held_pass_beats`) | 2026-12-03 restart on plo: 340 false `heartbeatLost` stalls, 205 in one tick at 15:49Z. Lever 3 held only while the gate's waiter lived (360 s parked, 60 s woken); when it lapsed, the stored beat was up to 1694 s old. Others were named while their reconcile was running (kamon: named at 15:24:45.707, reconciling since 15:24:45.615, settled 4 s later) | 0 false stalls per restart; a pass nothing holds for a full deadline is still named | built |
 | 4 | Events carry an explicit name | 692 of 692 events refused by the API server since start | events reach `kubectl get events` again; the status ring stays as the fallback | built |
 | 5 | The metrics projection reads the store too | 2 LISTs per minute of 20 MB | the other 30% of the LIST traffic | next: same shape as lever 2, in `observability/projection.rs` |
 | 6 | Classify transient faults (DNS, connect, 5xx, rate limit) as blind and back off with jitter | 34 errors in 5 h, all one network class; the DNS outage today failed the token mint CronJob | fewer `Failed` passes and less error-policy churn in an outage | next: read a day of the new `reason` label first |
@@ -194,6 +195,11 @@ change. §8 says how each one is checked once it is live.
    `status`: the projection patch writes `pass` only when its kind changes, so
    the change adds no API writes. Alternative rejected: write a heartbeat on
    each admission denial. That adds a status write per denial (527 in 5 h).
+   Superseded in part by 3b: the beat in the projection alone made liveness
+   depend on the waiter's TTL. Now the watchdog writes `heartbeatAt` for a
+   held pass (parked, or its reconcile signed within the heartbeat deadline)
+   when the stored beat is at least half a deadline old: at most one write
+   per held pass per 150 s, never per denial.
 4. **Events use a client-side name.** Alternative rejected: teach the API
    server `generateName` first. That is a correct fix in the server, but the
    client-go shape works on both kinds of server, so the operator does not
@@ -201,8 +207,9 @@ change. §8 says how each one is checked once it is live.
 5. Each lever has a switch, default on, that restores the old behaviour:
    `leaf.drift_to_slot` (`PANGEA_LEAF_DRIFT_TO_SLOT`),
    `reactive.watchdog_from_store` (`PANGEA_WATCHDOG_FROM_STORE`),
-   `reactive.parked_pass_alive` (`PANGEA_PARKED_PASS_ALIVE`). The bare
-   configuration turns the two `reactive` switches off. Event naming has no
+   `reactive.parked_pass_alive` (`PANGEA_PARKED_PASS_ALIVE`),
+   `reactive.held_pass_beats` (`PANGEA_HELD_PASS_BEATS`). The bare
+   configuration turns the `reactive` switches off. Event naming has no
    switch: the old shape produced no events on this server, so no behaviour is
    lost.
 
