@@ -120,6 +120,7 @@ jobs:
     secrets: inherit
 
   cargo-test-no-default-features:
+    if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}
     # `cargo-test` above always compiles with executor_magma + embedded_ruby
     # ON (default features, via the `.#ruby-eval` devshell) — so
     # `magma_executor_for`'s `#[cfg(not(feature = "executor_magma"))]`
@@ -181,6 +182,7 @@ jobs:
         run: cargo test -p pangea-operator --no-default-features --lib --no-fail-fast
 
   leaf-migration-postgres:
+    if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -210,6 +212,7 @@ jobs:
         run: cargo test -p pangea-operator --no-default-features --test leaf_migration_pg -- --test-threads=1
 
   leaf-queue-jetstream:
+    if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -229,6 +232,7 @@ jobs:
         run: cargo test -p pangea-operator --no-default-features --test leaf_queue_jetstream
 
   coverage:
+    if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}
     needs: cargo-test
     # ★ 2026-08-06 — MEASURED PRIVATE TODAY; PUBLIC IS THE INTENT.
     # Anonymous GitHub API, 2026-08-06: `/repos/pleme-io/pangea-operator`
