@@ -1331,7 +1331,10 @@ mod tests {
         );
         let mut pending = Some(reader);
         assert!(store_now(&mut pending).is_none());
-        assert!(pending.is_some(), "a store still filling is kept for the next tick");
+        assert!(
+            pending.is_some(),
+            "a store still filling is kept for the next tick"
+        );
         writer.apply_watcher_event(&Event::InitDone);
         let ready = store_now(&mut pending).expect("ready once InitDone lands");
         assert_eq!(ready.state().len(), 1);
@@ -1340,7 +1343,10 @@ mod tests {
         drop(dropped);
         let mut gone = Some(closed);
         assert!(store_now(&mut gone).is_none());
-        assert!(gone.is_none(), "a closed store is given up, not retried every tick");
+        assert!(
+            gone.is_none(),
+            "a closed store is given up, not retried every tick"
+        );
     }
 
     fn planning_since(
