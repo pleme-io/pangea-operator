@@ -17,6 +17,8 @@ pub struct LiveMetrics {
     pub generation_lag_seconds: IntGaugeVec,
     pub stalled: IntGaugeVec,
     pub parked: IntGaugeVec,
+    pub watchdog_last_tick_timestamp_seconds: IntGaugeVec,
+    pub watchdog_from_store: IntGaugeVec,
     pub stalls_total: IntCounterVec,
     pub reactions_total: IntCounterVec,
     pub reaction_notify_total: IntCounterVec,
@@ -149,6 +151,18 @@ impl LiveMetrics {
                 "1 while the template's pass waits in the admission queue, which the watchdog counts as alive though status.pass.heartbeatAt does not move",
                 TEMPLATE,
             ),
+            watchdog_last_tick_timestamp_seconds: gauge(
+                registry,
+                "pangea_pass_watchdog_last_tick_timestamp_seconds",
+                "Unix time the template pass watchdog last finished a tick; absent or old means no stall can be named",
+                &[],
+            ),
+            watchdog_from_store: gauge(
+                registry,
+                "pangea_pass_watchdog_from_store",
+                "1 while the pass watchdog reads the controller's reflector store, 0 while it lists the API because the store has not finished its initial list",
+                &[],
+            ),
             stalls_total: counter(
                 registry,
                 "pangea_template_stalls_total",
@@ -264,6 +278,15 @@ impl LiveMetrics {
             .set(0);
     }
 
+    pub fn publish_watchdog_tick(&self, at: chrono::DateTime<chrono::Utc>, from_store: bool) {
+        self.watchdog_last_tick_timestamp_seconds
+            .with_label_values(&[])
+            .set(at.timestamp());
+        self.watchdog_from_store
+            .with_label_values(&[])
+            .set(i64::from(from_store));
+    }
+
     pub fn publish_parked(&self, template: &str, namespace: &str, parked: bool) {
         self.parked
             .with_label_values(&[template, namespace])
@@ -314,6 +337,7 @@ mod tests {
         m.record_event_delivery("ring");
         m.publish_parked("t", "ns", true);
         m.publish_parked("u", "ns", false);
+        m.publish_watchdog_tick(at(1_170), false);
         m.record_template_event("t", "ns", "Warning", "ImportFailed");
         m.record_provider_exit("aws", "signal");
         m.observe_provider_rpc("aws", "ApplyResourceChange", 2.0);
@@ -335,6 +359,8 @@ mod tests {
         assert!(text.contains("pangea_events_total{api=\"ring\"} 1"));
         assert!(text.contains("pangea_template_pass_parked{namespace=\"ns\",template=\"t\"} 1"));
         assert!(text.contains("pangea_template_pass_parked{namespace=\"ns\",template=\"u\"} 0"));
+        assert!(text.contains("pangea_pass_watchdog_last_tick_timestamp_seconds 1170"));
+        assert!(text.contains("pangea_pass_watchdog_from_store 0"));
         assert!(text.contains(
             "pangea_template_events_total{namespace=\"ns\",reason=\"ImportFailed\",template=\"t\",type=\"Warning\"} 1"
         ));

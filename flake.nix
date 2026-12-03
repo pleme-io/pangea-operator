@@ -186,6 +186,26 @@
         crateOverrides = {
           tsunagu = _oldAttrs: { src = inputs.tsunagu; };
         };
+        tests.cargo = {
+          runs = [
+            {
+              args = [
+                "-p"
+                "pangea-operator"
+                "--no-default-features"
+                "--lib"
+              ];
+              harnessArgs = [
+                "controller::template::pass_driver::"
+                "observability::live_metrics::"
+              ];
+            }
+          ];
+          nativeBuildInputs = [
+            "protobuf"
+            "cacert"
+          ];
+        };
       };
 
       pangeaInputs = {

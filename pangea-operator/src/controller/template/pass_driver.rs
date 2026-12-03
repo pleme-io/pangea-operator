@@ -328,11 +328,20 @@ pub async fn ready_store(
     store: Option<Store<InfrastructureTemplate>>,
     on: bool,
 ) -> Option<Store<InfrastructureTemplate>> {
-    let store = store.filter(|_| on)?;
-    match store.wait_until_ready().await {
-        Ok(()) => Some(store),
-        Err(e) => {
+    let mut pending = store.filter(|_| on);
+    store_now(&mut pending)
+}
+
+pub fn store_now(
+    pending: &mut Option<Store<InfrastructureTemplate>>,
+) -> Option<Store<InfrastructureTemplate>> {
+    use futures::FutureExt;
+    match pending.as_ref()?.wait_until_ready().now_or_never() {
+        None => None,
+        Some(Ok(())) => pending.take(),
+        Some(Err(e)) => {
             warn!(error = %e, "pass watchdog store closed before it was ready; listing instead");
+            *pending = None;
             None
         }
     }
@@ -466,24 +475,36 @@ pub async fn run_watchdog(
     store: Option<Store<InfrastructureTemplate>>,
 ) {
     let deadlines = Deadlines::from_env();
-    let store = ready_store(store, watchdog_from_store()).await;
+    let mut pending = store.filter(|_| watchdog_from_store());
     info!(
         heartbeat_secs = deadlines.heartbeat.num_seconds(),
         pending_start_secs = deadlines.pending_start.num_seconds(),
-        from_store = store.is_some(),
+        from_store = pending.is_some(),
         "template pass watchdog running"
     );
     let api: Api<InfrastructureTemplate> = Api::all(state.client.clone());
     let mut tick = tokio::time::interval(WATCHDOG_TICK);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut nudges = Nudges::default();
+    let mut store = None;
     loop {
         tick.tick().await;
+        if store.is_none() {
+            store = store_now(&mut pending);
+            if store.is_some() {
+                info!("template pass watchdog reads the reflector store from now on");
+            }
+        }
         let Some(templates) = watched_templates(&api, store.as_ref()).await else {
             continue;
         };
         for template in templates {
             watch_one(&template, &state, &deadlines, &mut nudges).await;
         }
+        state
+            .metrics
+            .live
+            .publish_watchdog_tick(Utc::now(), store.is_some());
     }
 }
 
@@ -1222,5 +1243,35 @@ mod tests {
         let (unready, dropped) = kube::runtime::reflector::store::<InfrastructureTemplate>();
         drop(dropped);
         assert!(ready_store(Some(unready), true).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn receipt_2026_12_03_a_store_that_never_finishes_its_initial_list_does_not_hold_the_watchdog(
+    ) {
+        use kube::runtime::watcher::Event;
+        let (reader, mut writer) = kube::runtime::reflector::store::<InfrastructureTemplate>();
+        writer.apply_watcher_event(&Event::Init);
+        writer.apply_watcher_event(&Event::InitApply(cached("a")));
+        let waited = tokio::time::timeout(
+            StdDuration::from_secs(2),
+            ready_store(Some(reader.clone()), true),
+        )
+        .await;
+        assert!(
+            matches!(waited, Ok(None)),
+            "an unready store must answer at once so the tick lists instead"
+        );
+        let mut pending = Some(reader);
+        assert!(store_now(&mut pending).is_none());
+        assert!(pending.is_some(), "a store still filling is kept for the next tick");
+        writer.apply_watcher_event(&Event::InitDone);
+        let ready = store_now(&mut pending).expect("ready once InitDone lands");
+        assert_eq!(ready.state().len(), 1);
+        assert!(pending.is_none());
+        let (closed, dropped) = kube::runtime::reflector::store::<InfrastructureTemplate>();
+        drop(dropped);
+        let mut gone = Some(closed);
+        assert!(store_now(&mut gone).is_none());
+        assert!(gone.is_none(), "a closed store is given up, not retried every tick");
     }
 }
