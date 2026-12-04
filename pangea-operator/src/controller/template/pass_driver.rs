@@ -1,8 +1,9 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
 use chrono::Utc;
+use futures::StreamExt;
 use kube::api::{Api, ListParams, Patch, PatchParams};
 use kube::runtime::events::EventType;
 use kube::runtime::reflector::Store;
@@ -315,6 +316,62 @@ pub fn held_pass_beats() -> bool {
     HELD_PASS_BEATS.load(Ordering::Relaxed)
 }
 
+static WATCHDOG_FRESH_VIEW: AtomicBool = AtomicBool::new(true);
+static WATCHDOG_WIDTH: AtomicUsize = AtomicUsize::new(16);
+
+pub fn set_watchdog_fresh_view(on: bool) {
+    WATCHDOG_FRESH_VIEW.store(on, Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn watchdog_fresh_view() -> bool {
+    WATCHDOG_FRESH_VIEW.load(Ordering::Relaxed)
+}
+
+pub fn set_watchdog_width(width: usize) {
+    WATCHDOG_WIDTH.store(width.max(1), Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn watchdog_width() -> usize {
+    WATCHDOG_WIDTH.load(Ordering::Relaxed)
+}
+
+#[must_use]
+pub fn latest_view(
+    store: Option<&Store<InfrastructureTemplate>>,
+    snapshot: Arc<InfrastructureTemplate>,
+    on: bool,
+) -> Option<Arc<InfrastructureTemplate>> {
+    match store.filter(|_| on) {
+        Some(store) => store.get(&kube::runtime::reflector::ObjectRef::from_obj(&*snapshot)),
+        None => Some(snapshot),
+    }
+}
+
+#[must_use]
+pub fn guard_decision(
+    mut patch: serde_json::Value,
+    decides: bool,
+    resource_version: Option<String>,
+    on: bool,
+) -> serde_json::Value {
+    if let (true, true, Some(rv)) = (on, decides, resource_version) {
+        patch["metadata"] = serde_json::json!({ "resourceVersion": rv });
+    }
+    patch
+}
+
+pub async fn sweep<T, F, Fut>(items: Vec<T>, width: usize, each: F)
+where
+    F: FnMut(T) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    futures::stream::iter(items)
+        .for_each_concurrent(width.max(1), each)
+        .await;
+}
+
 #[must_use]
 pub fn reconcile_holds(
     last_sign: Option<chrono::DateTime<Utc>>,
@@ -545,7 +602,7 @@ pub async fn run_watchdog(
     let api: Api<InfrastructureTemplate> = Api::all(state.client.clone());
     let mut tick = tokio::time::interval(WATCHDOG_TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut nudges = Nudges::default();
+    let nudges = std::sync::Mutex::new(Nudges::default());
     let mut store = None;
     loop {
         tick.tick().await;
@@ -558,9 +615,15 @@ pub async fn run_watchdog(
         let Some(templates) = watched_templates(&api, store.as_ref()).await else {
             continue;
         };
-        for template in templates {
-            watch_one(&template, &state, &deadlines, &mut nudges).await;
-        }
+        let fresh = watchdog_fresh_view();
+        let current = store.as_ref();
+        let (state, deadlines, nudges) = (&*state, &deadlines, &nudges);
+        sweep(templates, watchdog_width(), |template| async move {
+            if let Some(template) = latest_view(current, template, fresh) {
+                watch_one(&template, state, deadlines, nudges).await;
+            }
+        })
+        .await;
         state
             .metrics
             .live
@@ -572,7 +635,7 @@ async fn watch_one(
     template: &InfrastructureTemplate,
     state: &ControllerState,
     d: &Deadlines,
-    nudges: &mut Nudges,
+    nudges: &std::sync::Mutex<Nudges>,
 ) {
     if template.metadata.deletion_timestamp.is_some() || template.spec.suspend {
         return;
@@ -624,14 +687,20 @@ async fn watch_one(
         _ => None,
     };
     if stall.is_none() {
-        nudges.0.remove(&key);
+        lock(nudges).0.remove(&key);
     }
     let api: Api<InfrastructureTemplate> = Api::namespaced(state.client.clone(), &namespace);
     if let Some(mut patch) = watched_patch {
         if let (Some((kind, _)), true) = (&stall, !was_stalled) {
             patch["status"]["reactions"] = ledger_with(status, *kind, now);
         }
-        if let Err(e) = api
+        let patch = guard_decision(
+            patch,
+            projection_patch(status, &projection).is_some(),
+            template.resource_version(),
+            watchdog_fresh_view(),
+        );
+        match api
             .patch_status(
                 &name,
                 &PatchParams::apply("pangea-operator"),
@@ -639,8 +708,15 @@ async fn watch_one(
             )
             .await
         {
-            warn!(error = %e, %name, "pass watchdog status write failed");
-            return;
+            Ok(_) => {}
+            Err(kube::Error::Api(e)) if e.code == 409 => {
+                debug!(%name, "pass watchdog decided on a view the template has since moved past; the next tick reads it again");
+                return;
+            }
+            Err(e) => {
+                warn!(error = %e, %name, "pass watchdog status write failed");
+                return;
+            }
         }
     }
     let Some((kind, reason)) = stall else {
@@ -667,7 +743,7 @@ async fn watch_one(
     if !kind.redispatches() {
         return;
     }
-    let (attempts, last) = nudges
+    let (attempts, last) = lock(nudges)
         .0
         .get(&key)
         .map(|(a, l)| (*a, Some(*l)))
@@ -687,12 +763,12 @@ async fn watch_one(
         {
             Ok(preempted) => {
                 info!(%name, attempt = attempts + 1, state = %kind, preempted, "stalled pass: re-dispatching the reconcile");
-                nudges.0.insert(key, (attempts + 1, now));
+                lock(nudges).0.insert(key, (attempts + 1, now));
             }
             Err(e) => warn!(error = %e, %name, "stalled pass: re-dispatch failed"),
         }
     } else if attempts == MAX_NUDGES {
-        nudges
+        lock(nudges)
             .0
             .insert(key, (attempts, now + chrono::Duration::days(3650)));
         record_event(
@@ -706,6 +782,12 @@ async fn watch_one(
         )
         .await;
     }
+}
+
+fn lock(nudges: &std::sync::Mutex<Nudges>) -> std::sync::MutexGuard<'_, Nudges> {
+    nudges
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn capitalize(s: &str) -> String {
@@ -1446,6 +1528,97 @@ mod tests {
         let mut settled = due.clone();
         settled.pass.as_mut().unwrap().kind = PassKind::Settled;
         assert!(persisted_beat(settled.pass.as_ref(), true, now, d.heartbeat, true).is_none());
+    }
+
+    #[test]
+    fn receipt_2026_12_03_a_stall_decided_on_a_stale_view_carries_the_version_it_read() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let stale = planning_since(now, 545, 384);
+        let (projection, patch) = watch_patch(&stale, 3, now, &d, false, true);
+        assert_eq!(stall_of(&projection.pass), Some(StallState::HeartbeatLost));
+        let decides = projection_patch(&stale, &projection).is_some();
+        assert!(decides);
+        let guarded = guard_decision(
+            patch.clone().expect("a stall is written"),
+            decides,
+            Some("4711".into()),
+            true,
+        );
+        assert_eq!(
+            guarded["metadata"]["resourceVersion"],
+            serde_json::json!("4711"),
+            "a stall named from a view the template has moved past must lose to the newer write: {guarded}"
+        );
+        let unguarded = guard_decision(patch.unwrap(), decides, Some("4711".into()), false);
+        assert!(unguarded["metadata"].is_null());
+        let mut held = planning_since(now, 1918, 1694);
+        held.conditions = watch_patch(&held, 3, now, &d, true, true).0.conditions;
+        let (alive, beat) = watch_patch(&held, 3, now, &d, true, true);
+        let beat_only = guard_decision(
+            beat.expect("a held pass writes its beat"),
+            projection_patch(&held, &alive).is_some(),
+            Some("4711".into()),
+            true,
+        );
+        assert!(
+            beat_only["metadata"].is_null(),
+            "a beat alone decides nothing and is never refused: {beat_only}"
+        );
+    }
+
+    #[test]
+    fn receipt_2026_12_03_the_watchdog_judges_the_store_current_object_not_the_tick_snapshot() {
+        use kube::runtime::watcher::Event;
+        let (reader, mut writer) = kube::runtime::reflector::store::<InfrastructureTemplate>();
+        let mut snapshot = cached("akeyless-auth");
+        snapshot.metadata.namespace = Some("default".into());
+        snapshot.metadata.resource_version = Some("1".into());
+        writer.apply_watcher_event(&Event::Apply(snapshot.clone()));
+        let tick = reader.state();
+        let mut settled = snapshot.clone();
+        settled.metadata.resource_version = Some("2".into());
+        writer.apply_watcher_event(&Event::Apply(settled));
+        let judged = latest_view(Some(&reader), Arc::clone(&tick[0]), true).expect("still present");
+        assert_eq!(judged.metadata.resource_version.as_deref(), Some("2"));
+        let old = latest_view(Some(&reader), Arc::clone(&tick[0]), false).expect("the snapshot");
+        assert_eq!(old.metadata.resource_version.as_deref(), Some("1"));
+        writer.apply_watcher_event(&Event::Delete(snapshot));
+        assert!(
+            latest_view(Some(&reader), Arc::clone(&tick[0]), true).is_none(),
+            "a template deleted since the tick began is not judged"
+        );
+        assert!(latest_view(None, Arc::clone(&tick[0]), true).is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn receipt_2026_12_03_a_tick_of_slow_writes_finishes_inside_the_half_deadline() {
+        let d = Deadlines::default();
+        let held = 700usize;
+        let write = StdDuration::from_millis(500);
+        let started = tokio::time::Instant::now();
+        sweep((0..held).collect(), 16, |_| tokio::time::sleep(write)).await;
+        let wide = started.elapsed();
+        assert!(
+            wide < (d.heartbeat / 2).to_std().unwrap(),
+            "700 held passes at 500 ms a write took {wide:?}; a beat due every half deadline lapses"
+        );
+        let started = tokio::time::Instant::now();
+        sweep((0..held).collect(), 1, |_| tokio::time::sleep(write)).await;
+        assert!(started.elapsed() >= (d.heartbeat / 2).to_std().unwrap());
+    }
+
+    #[test]
+    fn watchdog_fresh_view_and_width_default_on_and_their_setters_restore_the_old_tick() {
+        assert!(watchdog_fresh_view());
+        assert_eq!(watchdog_width(), 16);
+        set_watchdog_fresh_view(false);
+        set_watchdog_width(0);
+        let (off, width) = (watchdog_fresh_view(), watchdog_width());
+        set_watchdog_fresh_view(true);
+        set_watchdog_width(16);
+        assert!(!off);
+        assert_eq!(width, 1);
     }
 
     #[test]

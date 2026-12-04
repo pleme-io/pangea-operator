@@ -428,10 +428,18 @@ pub struct ReactiveConfig {
     pub watchdog_from_store: bool,
     #[serde(default = "default_on")]
     pub held_pass_beats: bool,
+    #[serde(default = "default_on")]
+    pub watchdog_fresh_view: bool,
+    #[serde(default = "default_watchdog_width")]
+    pub watchdog_width: usize,
 }
 
 fn default_on() -> bool {
     true
+}
+
+fn default_watchdog_width() -> usize {
+    16
 }
 
 impl Default for ReactiveConfig {
@@ -444,6 +452,8 @@ impl Default for ReactiveConfig {
             parked_pass_alive: true,
             watchdog_from_store: true,
             held_pass_beats: true,
+            watchdog_fresh_view: true,
+            watchdog_width: default_watchdog_width(),
         }
     }
 }
@@ -907,6 +917,10 @@ struct ReactiveOverlay {
     watchdog_from_store: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     held_pass_beats: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    watchdog_fresh_view: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    watchdog_width: Option<usize>,
 }
 
 #[derive(Serialize, Default)]
@@ -1054,6 +1068,8 @@ impl EnvOverlay {
                 parked_pass_alive: env_parse::<bool>("PANGEA_PARKED_PASS_ALIVE"),
                 watchdog_from_store: env_parse::<bool>("PANGEA_WATCHDOG_FROM_STORE"),
                 held_pass_beats: env_parse::<bool>("PANGEA_HELD_PASS_BEATS"),
+                watchdog_fresh_view: env_parse::<bool>("PANGEA_WATCHDOG_FRESH_VIEW"),
+                watchdog_width: env_parse::<usize>("PANGEA_WATCHDOG_WIDTH"),
             },
             gem: GemOverlay {
                 cache_dir: env_present("PANGEA_GEM_CACHE_DIR"),
@@ -1225,6 +1241,8 @@ impl TieredConfig for OperatorConfig {
                 parked_pass_alive: false,
                 watchdog_from_store: false,
                 held_pass_beats: false,
+                watchdog_fresh_view: false,
+                watchdog_width: 1,
             },
             leaf: LeafConfig::default(),
             workers: WorkersConfig::default(),
@@ -2055,6 +2073,31 @@ mod tests {
         let v = OperatorConfig::resolve().into_value();
         std::env::remove_var("PANGEA_HELD_PASS_BEATS");
         assert!(!v.reactive.held_pass_beats);
+    }
+
+    #[test]
+    fn watchdog_fresh_view_and_width_default_on_and_turn_off_by_file_and_env() {
+        let _g = ENV_GUARD.lock().unwrap();
+        let p = OperatorConfig::prescribed_default().reactive;
+        assert!(p.watchdog_fresh_view && p.watchdog_width == 16);
+        let bare = OperatorConfig::bare().reactive;
+        assert!(!bare.watchdog_fresh_view && bare.watchdog_width == 1);
+        let path = scratch_file(
+            "watchdog-view",
+            "reactive:\n  watchdog_fresh_view: false\n  watchdog_width: 1\n",
+        );
+        let v = OperatorConfig::resolve_from(&path, Dict::new())
+            .resolution
+            .into_value()
+            .reactive;
+        std::fs::remove_file(path).unwrap();
+        assert!(!v.watchdog_fresh_view && v.watchdog_width == 1);
+        std::env::set_var("PANGEA_WATCHDOG_FRESH_VIEW", "false");
+        std::env::set_var("PANGEA_WATCHDOG_WIDTH", "4");
+        let v = OperatorConfig::resolve().into_value().reactive;
+        std::env::remove_var("PANGEA_WATCHDOG_FRESH_VIEW");
+        std::env::remove_var("PANGEA_WATCHDOG_WIDTH");
+        assert!(!v.watchdog_fresh_view && v.watchdog_width == 4);
     }
 
     #[test]

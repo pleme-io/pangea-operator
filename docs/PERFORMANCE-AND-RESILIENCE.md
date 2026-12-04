@@ -173,6 +173,7 @@ change. §8 says how each one is checked once it is live.
 | 2 | The watchdog reads the controller's reflector store, not a LIST (`reactive.watchdog_from_store`) | 4 LISTs per minute of 20 MB, each 2.5 s to 6.4 s, on an API server at 75% CPU | about 60% of the operator's full-fleet LIST traffic removed (4 of 6.5 per minute) | built |
 | 3 | A pass parked at admission is alive (`reactive.parked_pass_alive`) | 90 false `heartbeatLost` stalls and 90 re-dispatches in the 5 min after one restart | 0 false stalls per restart; no re-dispatch churn in the gate's queue | built |
 | 3b | A pass the process still holds keeps a stored beat (`reactive.held_pass_beats`) | 2026-12-03 restart on plo: 340 false `heartbeatLost` stalls, 205 in one tick at 15:49Z. Lever 3 held only while the gate's waiter lived (360 s parked, 60 s woken); when it lapsed, the stored beat was up to 1694 s old. Others were named while their reconcile was running (kamon: named at 15:24:45.707, reconciling since 15:24:45.615, settled 4 s later) | 0 false stalls per restart; a pass nothing holds for a full deadline is still named | built |
+| 3c | The watchdog judges each template's store-current object, guards a stall write with the resourceVersion it read, and sweeps 16 templates at once (`reactive.watchdog_fresh_view`, `reactive.watchdog_width`) | 2026-12-03 21:29Z restart on plo, 1166 templates: 150 `heartbeatLost` stalls named 336 s to 525 s after the last beat (deadline 300 s, tick 15 s), so one sequential tick ran for minutes and held beats lapsed. 23 templates read `Ready` with a stalled pass and `Compiling` conditions: akeyless-auth went `Ready` at 21:38:12 and the watchdog wrote its tick-start view over it at 21:38:35; 5 re-dispatches never moved them | 0 stalls written over a newer status; a tick of 700 beat writes fits inside half a deadline | built |
 | 4 | Events carry an explicit name | 692 of 692 events refused by the API server since start | events reach `kubectl get events` again; the status ring stays as the fallback | built |
 | 5 | The metrics projection reads the store too | 2 LISTs per minute of 20 MB | the other 30% of the LIST traffic | next: same shape as lever 2, in `observability/projection.rs` |
 | 6 | Classify transient faults (DNS, connect, 5xx, rate limit) as blind and back off with jitter | 34 errors in 5 h, all one network class; the DNS outage today failed the token mint CronJob | fewer `Failed` passes and less error-policy churn in an outage | next: read a day of the new `reason` label first |
@@ -208,7 +209,9 @@ change. §8 says how each one is checked once it is live.
    `leaf.drift_to_slot` (`PANGEA_LEAF_DRIFT_TO_SLOT`),
    `reactive.watchdog_from_store` (`PANGEA_WATCHDOG_FROM_STORE`),
    `reactive.parked_pass_alive` (`PANGEA_PARKED_PASS_ALIVE`),
-   `reactive.held_pass_beats` (`PANGEA_HELD_PASS_BEATS`). The bare
+   `reactive.held_pass_beats` (`PANGEA_HELD_PASS_BEATS`),
+   `reactive.watchdog_fresh_view` (`PANGEA_WATCHDOG_FRESH_VIEW`),
+   `reactive.watchdog_width` (`PANGEA_WATCHDOG_WIDTH`, 1 is the old sequential tick). The bare
    configuration turns the `reactive` switches off. Event naming has no
    switch: the old shape produced no events on this server, so no behaviour is
    lost.
