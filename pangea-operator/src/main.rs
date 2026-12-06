@@ -200,6 +200,9 @@ async fn main() -> Result<()> {
     pangea_operator::controller::template::pass_driver::set_adopt_orphaned_pass(
         op_cfg.reactive.adopt_orphaned_pass,
     );
+    pangea_operator::controller::template::secret_value::set_blind_secret_reads(
+        op_cfg.reactive.blind_secret_reads,
+    );
     pangea_operator::controller::template::pass_driver::set_parked_pass_alive(
         op_cfg.reactive.parked_pass_alive,
     );

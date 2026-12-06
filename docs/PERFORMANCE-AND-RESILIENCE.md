@@ -174,7 +174,8 @@ change. §8 says how each one is checked once it is live.
 | 3 | A pass parked at admission is alive (`reactive.parked_pass_alive`) | 90 false `heartbeatLost` stalls and 90 re-dispatches in the 5 min after one restart | 0 false stalls per restart; no re-dispatch churn in the gate's queue | built |
 | 4 | Events carry an explicit name | 692 of 692 events refused by the API server since start | events reach `kubectl get events` again; the status ring stays as the fallback | built |
 | 5 | The metrics projection reads the store too | 2 LISTs per minute of 20 MB | the other 30% of the LIST traffic | next: same shape as lever 2, in `observability/projection.rs` |
-| 6 | Classify transient faults (DNS, connect, 5xx, rate limit) as blind and back off with jitter | 34 errors in 5 h, all one network class; the DNS outage today failed the token mint CronJob | fewer `Failed` passes and less error-policy churn in an outage | next: read a day of the new `reason` label first |
+| 6a | A credential read that cannot reach the API server is blind, not "Secret not found" (`reactive.blind_secret_reads`) | 2026-11-11 18:55 to 19:09Z, during the node rebuild: 535 `Secret not found: pleme-io-opensource/github-api-token` errors on about 54 leaves while the Secret existed (age 50 d). The log shows the cause: `client error (Connect)` and `(SendRequest)`. Every Secret read mapped any error to `SecretNotFound` (`map_err(\|_\| ...)`), which is declarative, so the leaves went Failed for 16 to 26 min. | an API server outage keeps every template in its phase; it retries on the transient backoff | built (§7, decision 6) |
+| 6b | Classify the other transient faults (DNS, 5xx, rate limit) the same way and back off with jitter | 34 errors in 5 h, all one network class; the DNS outage today failed the token mint CronJob | fewer `Failed` passes and less error-policy churn in an outage | next: read a day of the new `reason` label first |
 | 7 | Warm restart of mid-cycle templates | 97 templates re-ran Initializing and Compiling after one restart | about 10 min of compile and plan work saved per restart | next: measure how many restarts land mid-cycle before building |
 | 8 | Ship the operator log to VictoriaLogs; label errors by class | the error classes before the current start are unknown | turns the blind rows of §2 into measurements | labels: done in bbfb1d0; log shipping: next, in the node's log shipper config |
 | 9 | Memory caps | operator RSS 279 MB; the node's swap is full from other tenants | no evidence that the operator causes the pressure | rejected for now |
@@ -201,10 +202,23 @@ change. §8 says how each one is checked once it is live.
 5. Each lever has a switch, default on, that restores the old behaviour:
    `leaf.drift_to_slot` (`PANGEA_LEAF_DRIFT_TO_SLOT`),
    `reactive.watchdog_from_store` (`PANGEA_WATCHDOG_FROM_STORE`),
-   `reactive.parked_pass_alive` (`PANGEA_PARKED_PASS_ALIVE`). The bare
-   configuration turns the two `reactive` switches off. Event naming has no
+   `reactive.parked_pass_alive` (`PANGEA_PARKED_PASS_ALIVE`),
+   `reactive.blind_secret_reads` (`PANGEA_BLIND_SECRET_READS`). The bare
+   configuration turns the `reactive` switches off. Event naming has no
    switch: the old shape produced no events on this server, so no behaviour is
    lost.
+
+6. **One read primitive for every Secret a template needs.** All ten call
+   sites now go through `secret_value::get_secret`. A transport or server
+   error is `SecretUnreadable` (transient). A 404 is read a second time before
+   it counts. A 404 on both reads for a template that has cycled or planned
+   before is still read as blind for up to 15 min (`ABSENCE_GRACE`) per
+   template and Secret; after that the absence is believed and the template
+   fails as before. A blind failure keeps the template's phase, records a
+   `SecretUnreadable` event and requeues on the transient backoff. A
+   successful pass clears the template's grace clocks. Alternative rejected: a
+   reflector cache of Secrets. The incident was not a stale cache (the reads
+   were direct GETs); it was a transport error relabelled as absence.
 
 ## 8. How each lever is checked once live
 
@@ -216,6 +230,9 @@ change. §8 says how each one is checked once it is live.
   lines are 0 while `admission denied` lines are not.
 - Lever 4: `event kept in the status ring` lines are 0 and `kubectl get events
   -n default` lists operator events.
+- Lever 6a: during the next node rebuild, no template goes `Failed` with
+  `Secret not found`; `SecretUnreadable` events appear instead and stop once
+  the API server answers.
 
 ## 9. Open questions
 
@@ -234,7 +251,8 @@ change. §8 says how each one is checked once it is live.
 | Lever 2, watchdog from store | ✅ | ✅ `pass_driver::watched_templates` | ✅ store read lists nothing; off lists as before | ⏳ after the node rebuild |
 | Lever 3, parked pass alive | ✅ | ✅ `pass::project_status_parked` | ✅ parked is Planning, unparked is heartbeatLost, backstop still fires | ⏳ after the node rebuild |
 | Lever 4, event names | ✅ | ✅ `event_sink::event_name` | ✅ a mock server that refuses `generateName` accepts the event | ⏳ after the node rebuild |
-| Levers 5 to 8 | ✅ | ➖ | ➖ | ➖ |
+| Lever 6a, blind Secret reads | ✅ | ✅ `secret_value::get_secret`, `Absences`, `keeps_phase` | ✅ a store that answers 404 once is read again and found; an unreachable server is blind; a used credential absent on two reads keeps the phase for 15 min | ⏳ after the node rebuild |
+| Levers 5, 6b, 7, 8 | ✅ | ➖ | ➖ | ➖ |
 
 Mutation check (`cargo mutants` over the new functions, 2026-11-11): 31
 mutants, 15 caught, 10 missed, 6 unviable on the first pass. The misses were

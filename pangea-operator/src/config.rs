@@ -418,6 +418,8 @@ pub struct ReactiveConfig {
     pub parked_pass_alive: bool,
     #[serde(default = "default_on")]
     pub watchdog_from_store: bool,
+    #[serde(default = "default_on")]
+    pub blind_secret_reads: bool,
 }
 
 fn default_on() -> bool {
@@ -433,6 +435,7 @@ impl Default for ReactiveConfig {
             adopt_orphaned_pass: true,
             parked_pass_alive: true,
             watchdog_from_store: true,
+            blind_secret_reads: true,
         }
     }
 }
@@ -885,6 +888,8 @@ struct ReactiveOverlay {
     parked_pass_alive: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     watchdog_from_store: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    blind_secret_reads: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1031,6 +1036,7 @@ impl EnvOverlay {
                     .map(|v| v == "true" || v == "1"),
                 parked_pass_alive: env_parse::<bool>("PANGEA_PARKED_PASS_ALIVE"),
                 watchdog_from_store: env_parse::<bool>("PANGEA_WATCHDOG_FROM_STORE"),
+                blind_secret_reads: env_parse::<bool>("PANGEA_BLIND_SECRET_READS"),
             },
             gem: GemOverlay {
                 cache_dir: env_present("PANGEA_GEM_CACHE_DIR"),
@@ -1193,6 +1199,7 @@ impl TieredConfig for OperatorConfig {
                 adopt_orphaned_pass: false,
                 parked_pass_alive: false,
                 watchdog_from_store: false,
+                blind_secret_reads: false,
             },
             leaf: LeafConfig::default(),
             workers: WorkersConfig::default(),
@@ -2002,6 +2009,26 @@ mod tests {
         std::env::remove_var("PANGEA_PARKED_PASS_ALIVE");
         std::env::remove_var("PANGEA_WATCHDOG_FROM_STORE");
         assert!(!v.reactive.parked_pass_alive && !v.reactive.watchdog_from_store);
+    }
+
+    #[test]
+    fn blind_secret_reads_defaults_on_and_turns_off_by_file_and_env() {
+        let _g = ENV_GUARD.lock().unwrap();
+        assert!(
+            OperatorConfig::prescribed_default()
+                .reactive
+                .blind_secret_reads
+        );
+        assert!(!OperatorConfig::bare().reactive.blind_secret_reads);
+        let path = scratch_file("blind-secret", "reactive:\n  blind_secret_reads: false\n");
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        assert!(!r.resolution.into_value().reactive.blind_secret_reads);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var("PANGEA_BLIND_SECRET_READS", "false");
+        let v = OperatorConfig::resolve().into_value();
+        std::env::remove_var("PANGEA_BLIND_SECRET_READS");
+        assert!(!v.reactive.blind_secret_reads);
     }
 
     #[test]
