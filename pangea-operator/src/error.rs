@@ -116,6 +116,13 @@ pub enum Error {
     #[error("Secret not found: {namespace}/{name}")]
     SecretNotFound { namespace: String, name: String },
 
+    #[error("Secret unreadable: {namespace}/{name}: {cause}")]
+    SecretUnreadable {
+        namespace: String,
+        name: String,
+        cause: String,
+    },
+
     /// Invalid template source.
     #[error("Invalid template source: {0}")]
     InvalidSource(String),
@@ -191,7 +198,8 @@ impl Error {
             | Error::Io(_)
             | Error::PackerExecution(_)
             | Error::AmiTestFailed(_)
-            | Error::Compilation(_) => FailureKind::Transient,
+            | Error::Compilation(_)
+            | Error::SecretUnreadable { .. } => FailureKind::Transient,
             Error::WithContext { source, .. } => source.failure_kind(),
             Error::GitHubAppToken(e) if e.is_transient() => FailureKind::Transient,
             #[cfg(feature = "executor_magma")]
@@ -243,6 +251,7 @@ impl Error {
             Error::ProviderStalled(_) => "provider_stalled",
             Error::InvalidCronSchedule { .. } => "invalid_cron_schedule",
             Error::SecretNotFound { .. } => "secret_not_found",
+            Error::SecretUnreadable { .. } => "secret_unreadable",
             Error::InvalidSource(_) => "invalid_source",
             Error::Timeout(_) => "timeout",
             Error::LockFailed(_) => "lock_failed",

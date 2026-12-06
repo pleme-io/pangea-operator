@@ -580,13 +580,9 @@ async fn resolve_pg_credentials(
     );
 
     let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), &ns);
-    let secret = secret_api
-        .get(&secret_ref.name)
-        .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.clone(),
-            name: secret_ref.name.clone(),
-        })?;
+    let secret =
+        crate::controller::template::secret_value::get_secret(&secret_api, &ns, &secret_ref.name)
+            .await?;
 
     let data = secret.data.as_ref().ok_or_else(|| {
         Error::Config(format!(

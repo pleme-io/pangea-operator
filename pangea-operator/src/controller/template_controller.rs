@@ -895,8 +895,24 @@ async fn reconcile_template(
     // on the surrounding lifecycle (deletion, finalizers, gen-tracking,
     // gating) and delegates the body work to phase handlers.
     let action = match dispatch_template_phase(current_phase, &template, &state).await {
-        Ok(action) => action,
+        Ok(action) => {
+            crate::controller::template::secret_value::forget_absences(&template);
+            action
+        }
         Err(e) => {
+            let e = crate::controller::template::secret_value::judge_failure(&template, e);
+            if crate::controller::template::secret_value::keeps_phase(&e) {
+                warn!(error = %e, phase = %current_phase, "a credential read is blind; the template keeps its phase and retries");
+                record_event(
+                    &template,
+                    &state,
+                    EventType::Warning,
+                    "SecretUnreadable",
+                    &format!("{e}"),
+                )
+                .await;
+                return Err(e);
+            }
             // HONEST FEEDBACK. A hard reconcile error otherwise escapes via `?`
             // to `error_policy`, which only WARN-logs + requeues — the CR status
             // stays frozen at its current phase (a silent spin). Record the real
@@ -1614,14 +1630,12 @@ async fn handle_compiling(
                         .or_else(|| template.namespace())
                         .unwrap_or_default();
                     let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), &ns);
-                    let secret =
-                        secret_api
-                            .get(&sref.name)
-                            .await
-                            .map_err(|_| Error::SecretNotFound {
-                                namespace: ns.clone(),
-                                name: sref.name.clone(),
-                            })?;
+                    let secret = crate::controller::template::secret_value::get_secret(
+                        &secret_api,
+                        &ns,
+                        &sref.name,
+                    )
+                    .await?;
                     debug!(
                         provider = provider_kind.name(),
                         secret_namespace = %ns,
@@ -1810,13 +1824,9 @@ async fn git_credential(
         .or_else(|| template.namespace())
         .unwrap_or_default();
     let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), &ns);
-    let secret = secret_api
-        .get(&secret_ref.name)
-        .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.clone(),
-            name: secret_ref.name.clone(),
-        })?;
+    let secret =
+        crate::controller::template::secret_value::get_secret(&secret_api, &ns, &secret_ref.name)
+            .await?;
     let Some(data) = &secret.data else {
         return Ok(GitCredential::Anonymous);
     };
@@ -2328,14 +2338,12 @@ async fn handle_initializing(
                     .or_else(|| template.namespace())
                     .unwrap_or_else(|| "default".to_string());
                 let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), &secret_ns);
-                let secret =
-                    secret_api
-                        .get(&secret_ref.name)
-                        .await
-                        .map_err(|_| Error::SecretNotFound {
-                            namespace: secret_ns.clone(),
-                            name: secret_ref.name.clone(),
-                        })?;
+                let secret = crate::controller::template::secret_value::get_secret(
+                    &secret_api,
+                    &secret_ns,
+                    &secret_ref.name,
+                )
+                .await?;
 
                 let data = secret.data.as_ref().ok_or_else(|| {
                     Error::Config(format!(

@@ -65,13 +65,9 @@ pub async fn resolve_provider_config(
     } else if let Some(aws_ref) = aws_static {
         let ns = aws_ref.namespace.as_deref().unwrap_or(&default_ns);
         let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-        let secret = secret_api
-            .get(&aws_ref.name)
-            .await
-            .map_err(|_| Error::SecretNotFound {
-                namespace: ns.to_string(),
-                name: aws_ref.name.clone(),
-            })?;
+        let secret =
+            crate::controller::template::secret_value::get_secret(&secret_api, &ns, &aws_ref.name)
+                .await?;
 
         let data = secret
             .data
@@ -107,14 +103,12 @@ pub async fn resolve_provider_config(
     let cf_creds = if let Some(cf) = &provider_creds.cloudflare {
         let ns = cf.secret_ref.namespace.as_deref().unwrap_or(&default_ns);
         let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-        let secret =
-            secret_api
-                .get(&cf.secret_ref.name)
-                .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: cf.secret_ref.name.clone(),
-                })?;
+        let secret = crate::controller::template::secret_value::get_secret(
+            &secret_api,
+            &ns,
+            &cf.secret_ref.name,
+        )
+        .await?;
 
         let data = secret
             .data
@@ -143,14 +137,12 @@ pub async fn resolve_provider_config(
     let pb_creds = if let Some(pb) = &provider_creds.porkbun {
         let ns = pb.secret_ref.namespace.as_deref().unwrap_or(&default_ns);
         let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-        let secret =
-            secret_api
-                .get(&pb.secret_ref.name)
-                .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: pb.secret_ref.name.clone(),
-                })?;
+        let secret = crate::controller::template::secret_value::get_secret(
+            &secret_api,
+            &ns,
+            &pb.secret_ref.name,
+        )
+        .await?;
 
         let data = secret
             .data
@@ -197,14 +189,12 @@ pub async fn resolve_provider_config(
     let gh_app_creds = if let Some(gh) = &provider_creds.github {
         let ns = gh.secret_ref.namespace.as_deref().unwrap_or(&default_ns);
         let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-        let secret =
-            secret_api
-                .get(&gh.secret_ref.name)
-                .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: gh.secret_ref.name.clone(),
-                })?;
+        let secret = crate::controller::template::secret_value::get_secret(
+            &secret_api,
+            &ns,
+            &gh.secret_ref.name,
+        )
+        .await?;
         let data = secret.data.unwrap_or_default();
         let pick = |keys: &[&str]| -> Option<String> {
             keys.iter().find_map(|k| {
@@ -551,13 +541,9 @@ pub async fn resolve_provider_configs(
     for (kind, sref) in provider_creds.iter_secret_refs() {
         let ns = sref.namespace.as_deref().unwrap_or(&default_ns);
         let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-        let secret = secret_api
-            .get(&sref.name)
-            .await
-            .map_err(|_| Error::SecretNotFound {
-                namespace: ns.to_string(),
-                name: sref.name.clone(),
-            })?;
+        let secret =
+            crate::controller::template::secret_value::get_secret(&secret_api, &ns, &sref.name)
+                .await?;
 
         let Some(data) = secret.data.as_ref() else {
             // No data block — nothing to forward for this provider.
@@ -690,13 +676,8 @@ async fn issue_roles_anywhere_session(
     let sref = &ra.cert_secret_ref;
     let ns = sref.namespace.as_deref().unwrap_or(default_ns);
     let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
-    let secret = secret_api
-        .get(&sref.name)
-        .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.to_string(),
-            name: sref.name.clone(),
-        })?;
+    let secret =
+        crate::controller::template::secret_value::get_secret(&secret_api, &ns, &sref.name).await?;
     let data = secret.data.unwrap_or_default();
     let (crt, key) = roles_anywhere_material(&data)?;
     match roles_anywhere::CertificateChain::from_pem(crt).and_then(|c| c.not_after_unix()) {
