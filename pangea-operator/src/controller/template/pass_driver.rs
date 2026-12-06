@@ -390,9 +390,8 @@ pub fn persisted_beat(
     heartbeat: chrono::Duration,
     on: bool,
 ) -> Option<chrono::DateTime<Utc>> {
-    let pass = stored.filter(|p| {
-        on && held && matches!(p.kind, PassKind::Planning | PassKind::Applying)
-    })?;
+    let pass = stored
+        .filter(|p| on && held && matches!(p.kind, PassKind::Planning | PassKind::Applying))?;
     let last = pass.heartbeat_at.or(pass.since)?;
     (now - last >= heartbeat / 2).then_some(now)
 }
@@ -1489,7 +1488,10 @@ mod tests {
             patch["status"]["pass"]["heartbeatAt"],
             serde_json::json!(now)
         );
-        assert!(patch["status"]["pass"]["kind"].is_null(), "only the beat: {patch}");
+        assert!(
+            patch["status"]["pass"]["kind"].is_null(),
+            "only the beat: {patch}"
+        );
         let mut stored = status.clone();
         stored.pass.as_mut().unwrap().heartbeat_at = Some(now);
         let lapsed = now + chrono::Duration::seconds(60);

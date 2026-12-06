@@ -430,6 +430,8 @@ pub struct ReactiveConfig {
     pub held_pass_beats: bool,
     #[serde(default = "default_on")]
     pub watchdog_fresh_view: bool,
+    #[serde(default = "default_on")]
+    pub settled_check_restores_ready: bool,
     #[serde(default = "default_watchdog_width")]
     pub watchdog_width: usize,
 }
@@ -453,6 +455,7 @@ impl Default for ReactiveConfig {
             watchdog_from_store: true,
             held_pass_beats: true,
             watchdog_fresh_view: true,
+            settled_check_restores_ready: true,
             watchdog_width: default_watchdog_width(),
         }
     }
@@ -920,6 +923,8 @@ struct ReactiveOverlay {
     #[serde(skip_serializing_if = "Option::is_none")]
     watchdog_fresh_view: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    settled_check_restores_ready: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     watchdog_width: Option<usize>,
 }
 
@@ -1069,6 +1074,9 @@ impl EnvOverlay {
                 watchdog_from_store: env_parse::<bool>("PANGEA_WATCHDOG_FROM_STORE"),
                 held_pass_beats: env_parse::<bool>("PANGEA_HELD_PASS_BEATS"),
                 watchdog_fresh_view: env_parse::<bool>("PANGEA_WATCHDOG_FRESH_VIEW"),
+                settled_check_restores_ready: env_parse::<bool>(
+                    "PANGEA_SETTLED_CHECK_RESTORES_READY",
+                ),
                 watchdog_width: env_parse::<usize>("PANGEA_WATCHDOG_WIDTH"),
             },
             gem: GemOverlay {
@@ -1242,6 +1250,7 @@ impl TieredConfig for OperatorConfig {
                 watchdog_from_store: false,
                 held_pass_beats: false,
                 watchdog_fresh_view: false,
+                settled_check_restores_ready: false,
                 watchdog_width: 1,
             },
             leaf: LeafConfig::default(),
@@ -2062,7 +2071,11 @@ mod tests {
     #[test]
     fn held_pass_beats_defaults_on_and_turns_off_by_file_and_env() {
         let _g = ENV_GUARD.lock().unwrap();
-        assert!(OperatorConfig::prescribed_default().reactive.held_pass_beats);
+        assert!(
+            OperatorConfig::prescribed_default()
+                .reactive
+                .held_pass_beats
+        );
         assert!(!OperatorConfig::bare().reactive.held_pass_beats);
         let path = scratch_file("held-beats", "reactive:\n  held_pass_beats: false\n");
         let r = OperatorConfig::resolve_from(&path, Dict::new());
@@ -2073,6 +2086,27 @@ mod tests {
         let v = OperatorConfig::resolve().into_value();
         std::env::remove_var("PANGEA_HELD_PASS_BEATS");
         assert!(!v.reactive.held_pass_beats);
+    }
+
+    #[test]
+    fn settled_check_restores_ready_defaults_on_and_turns_off_by_file_and_env() {
+        let _g = ENV_GUARD.lock().unwrap();
+        let on = OperatorConfig::prescribed_default().reactive;
+        assert!(on.settled_check_restores_ready);
+        assert!(!OperatorConfig::bare().reactive.settled_check_restores_ready);
+        let path = scratch_file(
+            "settled-ready",
+            "reactive:\n  settled_check_restores_ready: false\n",
+        );
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        let v = r.resolution.into_value().reactive;
+        assert!(!v.settled_check_restores_ready);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var("PANGEA_SETTLED_CHECK_RESTORES_READY", "false");
+        let v = OperatorConfig::resolve().into_value();
+        std::env::remove_var("PANGEA_SETTLED_CHECK_RESTORES_READY");
+        assert!(!v.reactive.settled_check_restores_ready);
     }
 
     #[test]

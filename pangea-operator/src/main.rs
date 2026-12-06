@@ -209,6 +209,9 @@ async fn main() -> Result<()> {
     pangea_operator::controller::template::pass_driver::set_held_pass_beats(
         op_cfg.reactive.held_pass_beats,
     );
+    pangea_operator::controller::template::status::set_settled_check_restores_ready(
+        op_cfg.reactive.settled_check_restores_ready,
+    );
     pangea_operator::controller::template::pass_driver::set_watchdog_fresh_view(
         op_cfg.reactive.watchdog_fresh_view,
     );

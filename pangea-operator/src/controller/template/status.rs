@@ -646,6 +646,18 @@ mod freshness_patch_tests {
 }
 
 /// The 5 status fields a settling update owns.
+static SETTLED_CHECK_RESTORES_READY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_settled_check_restores_ready(on: bool) {
+    SETTLED_CHECK_RESTORES_READY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn settled_check_restores_ready() -> bool {
+    SETTLED_CHECK_RESTORES_READY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 const SETTLING_STATUS_FIELDS: &[&str] = &[
     "consecutiveDriftCycles",
     "stuckResources",
@@ -664,6 +676,7 @@ fn build_settling_status_patch(
     outcome: &crate::controller::settling::SettlingOutcome,
     drift_details: &[crate::crd::DriftDetail],
     freshness: Option<&super::freshness::Freshness>,
+    ready_rebase: Option<SourceFreshState>,
     live_generation: i64,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Option<serde_json::Value> {
@@ -763,6 +776,14 @@ fn build_settling_status_patch(
         message: settled_msg,
         observed_generation: None,
     });
+    if let (SettlingOutcome::Settled, Some(Phase::Ready), Some(source_fresh)) =
+        (outcome, prev_status.phase, ready_rebase)
+    {
+        status.conditions = super::pass_driver::settled_base(
+            &status.conditions,
+            conditions_for_phase(Phase::Ready, None, source_fresh),
+        );
+    }
     let pass = PassPhase::Settled {
         generation: prev_status.acknowledged(),
     };
@@ -833,11 +854,13 @@ pub async fn update_settling_status(
 ) -> Result<()> {
     let prev_status = template.status.clone().unwrap_or_default();
     let live = live_generation(template, state).await;
+    let ready_rebase = settled_check_restores_ready().then(|| source_fresh_state(template));
     let Some(patch) = build_settling_status_patch(
         &prev_status,
         outcome,
         drift_details,
         freshness,
+        ready_rebase,
         live,
         Utc::now(),
     ) else {
@@ -1325,6 +1348,7 @@ mod tests {
                 matched_policy: None,
             }],
             None,
+            None,
             0,
             t(0),
         )
@@ -1414,9 +1438,16 @@ mod tests {
             }],
             ..Default::default()
         };
-        let behind =
-            build_settling_status_patch(&prev, &SettlingOutcome::Settled, &[], None, 21, t(5))
-                .expect("the new conditions must be written");
+        let behind = build_settling_status_patch(
+            &prev,
+            &SettlingOutcome::Settled,
+            &[],
+            None,
+            None,
+            21,
+            t(5),
+        )
+        .expect("the new conditions must be written");
         let conds: Vec<crate::crd::Condition> =
             serde_json::from_value(behind["status"]["conditions"].clone()).unwrap();
         for c in &conds {
@@ -1425,13 +1456,145 @@ mod tests {
             }
             assert_eq!(c.observed_generation, Some(21));
         }
-        let caught_up =
-            build_settling_status_patch(&prev, &SettlingOutcome::Settled, &[], None, 20, t(5))
-                .expect("the new conditions must be written");
+        let caught_up = build_settling_status_patch(
+            &prev,
+            &SettlingOutcome::Settled,
+            &[],
+            None,
+            None,
+            20,
+            t(5),
+        )
+        .expect("the new conditions must be written");
         let conds: Vec<crate::crd::Condition> =
             serde_json::from_value(caught_up["status"]["conditions"].clone()).unwrap();
         let settled = conds.iter().find(|c| c.r#type == "Settled").unwrap();
         assert_eq!(settled.status, "True");
         assert_eq!(settled.observed_generation, Some(20));
+    }
+
+    fn stale_pass_not_healthy_ready() -> InfrastructureTemplateStatus {
+        InfrastructureTemplateStatus {
+            phase: Some(Phase::Ready),
+            observed_generation: 4,
+            acknowledged_generation: 4,
+            compiled_revision: Some("cm:edc979a85ad91bbb".into()),
+            conditions: vec![
+                cond(
+                    "Ready",
+                    "False",
+                    "PassNotHealthy",
+                    "pass for generation 4 is stalled",
+                ),
+                cond(
+                    "Reconciling",
+                    "False",
+                    "Ready",
+                    "Infrastructure is up to date",
+                ),
+                cond(
+                    "DriftDetected",
+                    "False",
+                    "Ready",
+                    "Infrastructure is up to date",
+                ),
+                cond(
+                    "SourceFresh",
+                    "True",
+                    "NoGitSource",
+                    "Non-git source; no git edge to track",
+                ),
+                cond(
+                    "Settled",
+                    "False",
+                    "PassNotHealthy",
+                    "pass for generation 4 is stalled",
+                ),
+                cond(
+                    "Healthy",
+                    "True",
+                    "NoEscalations",
+                    "no reactive policies have fired",
+                ),
+                cond("Stalled", "True", "Stalled", "heartbeat lost"),
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn settled_conditions(
+        prev: &InfrastructureTemplateStatus,
+        ready_rebase: Option<SourceFreshState>,
+    ) -> Vec<Condition> {
+        use crate::controller::settling::SettlingOutcome;
+        let patch = build_settling_status_patch(
+            prev,
+            &SettlingOutcome::Settled,
+            &[],
+            None,
+            ready_rebase,
+            4,
+            t(60),
+        )
+        .expect("a settled check over a stalled status must patch");
+        serde_json::from_value(patch["status"]["conditions"].clone()).unwrap()
+    }
+
+    fn find<'a>(conds: &'a [Condition], kind: &str) -> &'a Condition {
+        conds.iter().find(|c| c.r#type == kind).unwrap()
+    }
+
+    #[test]
+    fn receipt_2026_12_06_a_settled_drift_check_lifts_a_stale_pass_not_healthy_ready() {
+        let conds = settled_conditions(
+            &stale_pass_not_healthy_ready(),
+            Some(SourceFreshState::NotApplicable),
+        );
+        let ready = find(&conds, "Ready");
+        assert_eq!(ready.status, "True", "{ready:?}");
+        assert_eq!(ready.reason, "Ready");
+        assert_eq!(ready.message, "Infrastructure is up to date");
+        assert!(ready.last_transition_time > cond("Ready", "", "", "").last_transition_time);
+        assert_eq!(find(&conds, "Settled").status, "True");
+        assert_eq!(find(&conds, "Stalled").status, "False");
+        assert_eq!(find(&conds, "Healthy").status, "True");
+        assert_eq!(conds.iter().filter(|c| c.r#type == "Ready").count(), 1);
+        assert_eq!(conds.iter().filter(|c| c.r#type == "Stalled").count(), 1);
+    }
+
+    #[test]
+    fn a_settled_drift_check_keeps_ready_false_behind_a_git_head() {
+        let conds = settled_conditions(
+            &stale_pass_not_healthy_ready(),
+            Some(SourceFreshState::Behind),
+        );
+        assert_eq!(find(&conds, "Ready").status, "False");
+        assert_eq!(find(&conds, "SourceFresh").reason, "BehindHead");
+    }
+
+    #[test]
+    fn a_settled_drift_check_never_claims_ready_outside_phase_ready() {
+        let mut prev = stale_pass_not_healthy_ready();
+        prev.phase = Some(Phase::Drifted);
+        let conds = settled_conditions(&prev, Some(SourceFreshState::NotApplicable));
+        assert_eq!(find(&conds, "Ready").status, "False");
+    }
+
+    #[test]
+    fn settled_check_restores_ready_off_keeps_the_previous_latch() {
+        let conds = settled_conditions(&stale_pass_not_healthy_ready(), None);
+        let ready = find(&conds, "Ready");
+        assert_eq!(ready.status, "False");
+        assert_eq!(ready.reason, "PassNotHealthy");
+    }
+
+    #[test]
+    fn settled_check_restores_ready_defaults_on_and_its_setter_turns_it_off() {
+        assert!(settled_check_restores_ready());
+        set_settled_check_restores_ready(false);
+        let off = settled_check_restores_ready();
+        set_settled_check_restores_ready(true);
+        assert!(!off);
+        assert!(settled_check_restores_ready());
     }
 }
