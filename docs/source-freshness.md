@@ -74,3 +74,8 @@ wedge. Dependency-ordered plan:
 
 D3's single-transaction atomicity is **truly-unrepresentable** (a half-applied
 reconcile cannot commit); A+B+C are parse-time-rejected (above).
+
+Successor direction: A+B+C made HEAD observation per-tick;
+[`ZERO-LAG-RECONCILIATION.md`](./ZERO-LAG-RECONCILIATION.md) (2026-12-07) makes
+the tick itself event-triggered — change→reconcile lag of zero is the default
+and every remaining cadence on that path is a typed deviation.
