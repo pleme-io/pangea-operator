@@ -5,9 +5,11 @@
 > A poll anywhere in that path is a typed deviation — a `pending-zero-lag:`
 > row naming what is polled and why, never a silent cadence.
 
-Pattern: the [reactive nervous system](../../../.claude/skills/reactive-nervous-system/SKILL.md)
-(escuta-shaped ingest → NATS JetStream → Viggy-style trigger). This doc is its
-application to pangea-operator on plo.
+Pattern: the reactive nervous system — typed ingest (webhook → event) →
+durable bus (NATS JetStream) → a controller-subscriber that converges
+desired↔observed. Controllers, not runbooks: the event closes the gap, the
+cadence only watches the watch. This doc applies that pattern to
+pangea-operator on plo.
 
 ## The chain today (measured 2026-12-07, the six-bidama declaration)
 
