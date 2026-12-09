@@ -883,6 +883,28 @@
           ));
         };
 
+      providerCredentialTestsFor =
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          builder = import "${substrate}/lib/build/rust/lockfile-builder.nix" { inherit pkgs; };
+        in
+        builder.mkWorkspaceTests {
+          src = self;
+          name = "pangea-operator-provider-credentials";
+          config = {
+            runs = [
+              { args = [ "-p" "roles-anywhere" "--lib" ]; }
+              { args = [ "-p" "pangea-operator" "--lib" ]; }
+            ];
+            nativeBuildInputs = [ "protobuf" ];
+            env = {
+              PROTOC = "${pkgs.protobuf}/bin/protoc";
+              SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+            };
+          };
+        };
+
       lavaRubyGemsFor =
         system:
         let
@@ -975,7 +997,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; }; })) withEmbedded [
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; }; checks.${sys}."provider-credential-tests" = providerCredentialTestsFor sys; })) withEmbedded [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"

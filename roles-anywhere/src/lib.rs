@@ -1,3 +1,5 @@
+pub mod eks;
+
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use ring::rand::SystemRandom;
@@ -440,11 +442,11 @@ fn big_endian_to_decimal(bytes: &[u8]) -> String {
     digits.iter().rev().map(|d| (b'0' + d) as char).collect()
 }
 
-fn sha256_hex(data: &[u8]) -> String {
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
     hex_lower(ring::digest::digest(&ring::digest::SHA256, data).as_ref())
 }
 
-fn hex_lower(bytes: &[u8]) -> String {
+pub(crate) fn hex_lower(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 

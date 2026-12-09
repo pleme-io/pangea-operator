@@ -569,6 +569,56 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  kubernetes:
+                    description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                    nullable: true
+                    properties:
+                      eks:
+                        description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                        nullable: true
+                        properties:
+                          awsSecretRef:
+                            description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          clusterName:
+                            description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                            type: string
+                          region:
+                            description: Region of the cluster.
+                            type: string
+                        required:
+                        - clusterName
+                        - region
+                        type: object
+                      secretRef:
+                        description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef or eks must be set
+                      rule: has(self.secretRef) != has(self.eks)
                   onePassword:
                     description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                     nullable: true
@@ -2935,6 +2985,56 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  kubernetes:
+                    description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                    nullable: true
+                    properties:
+                      eks:
+                        description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                        nullable: true
+                        properties:
+                          awsSecretRef:
+                            description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          clusterName:
+                            description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                            type: string
+                          region:
+                            description: Region of the cluster.
+                            type: string
+                        required:
+                        - clusterName
+                        - region
+                        type: object
+                      secretRef:
+                        description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef or eks must be set
+                      rule: has(self.secretRef) != has(self.eks)
                   onePassword:
                     description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                     nullable: true
@@ -3510,6 +3610,56 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  kubernetes:
+                    description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                    nullable: true
+                    properties:
+                      eks:
+                        description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                        nullable: true
+                        properties:
+                          awsSecretRef:
+                            description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          clusterName:
+                            description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                            type: string
+                          region:
+                            description: Region of the cluster.
+                            type: string
+                        required:
+                        - clusterName
+                        - region
+                        type: object
+                      secretRef:
+                        description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef or eks must be set
+                      rule: has(self.secretRef) != has(self.eks)
                   onePassword:
                     description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                     nullable: true
@@ -3998,6 +4148,56 @@ spec:
                         required:
                         - secretRef
                         type: object
+                      kubernetes:
+                        description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                        nullable: true
+                        properties:
+                          eks:
+                            description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                            nullable: true
+                            properties:
+                              awsSecretRef:
+                                description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                                nullable: true
+                                properties:
+                                  name:
+                                    description: Name of the Secret.
+                                    type: string
+                                  namespace:
+                                    description: Namespace of the Secret (defaults to same namespace as the resource).
+                                    nullable: true
+                                    type: string
+                                required:
+                                - name
+                                type: object
+                              clusterName:
+                                description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                                type: string
+                              region:
+                                description: Region of the cluster.
+                                type: string
+                            required:
+                            - clusterName
+                            - region
+                            type: object
+                          secretRef:
+                            description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of secretRef or eks must be set
+                          rule: has(self.secretRef) != has(self.eks)
                       onePassword:
                         description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                         nullable: true
@@ -4544,6 +4744,56 @@ spec:
                         required:
                         - secretRef
                         type: object
+                      kubernetes:
+                        description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                        nullable: true
+                        properties:
+                          eks:
+                            description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                            nullable: true
+                            properties:
+                              awsSecretRef:
+                                description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                                nullable: true
+                                properties:
+                                  name:
+                                    description: Name of the Secret.
+                                    type: string
+                                  namespace:
+                                    description: Namespace of the Secret (defaults to same namespace as the resource).
+                                    nullable: true
+                                    type: string
+                                required:
+                                - name
+                                type: object
+                              clusterName:
+                                description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                                type: string
+                              region:
+                                description: Region of the cluster.
+                                type: string
+                            required:
+                            - clusterName
+                            - region
+                            type: object
+                          secretRef:
+                            description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of secretRef or eks must be set
+                          rule: has(self.secretRef) != has(self.eks)
                       onePassword:
                         description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                         nullable: true
@@ -5335,6 +5585,56 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  kubernetes:
+                    description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                    nullable: true
+                    properties:
+                      eks:
+                        description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                        nullable: true
+                        properties:
+                          awsSecretRef:
+                            description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          clusterName:
+                            description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                            type: string
+                          region:
+                            description: Region of the cluster.
+                            type: string
+                        required:
+                        - clusterName
+                        - region
+                        type: object
+                      secretRef:
+                        description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef or eks must be set
+                      rule: has(self.secretRef) != has(self.eks)
                   onePassword:
                     description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                     nullable: true

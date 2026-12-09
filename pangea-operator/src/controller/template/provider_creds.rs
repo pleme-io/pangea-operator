@@ -530,7 +530,121 @@ fn provider_config_object(
             }
             Some(serde_json::Value::Object(obj))
         }
+        ProviderKind::Kubernetes => {
+            let host = first_present(data, &["host", "KUBE_HOST"])?;
+            let ca = first_present(
+                data,
+                &[
+                    "cluster_ca_certificate",
+                    "ca.crt",
+                    "KUBE_CLUSTER_CA_CERT_DATA",
+                ],
+            )?;
+            let token = first_present(data, &["token", "KUBE_TOKEN"])?;
+            match roles_anywhere::eks::pem_from_certificate_data(&ca) {
+                Ok(pem) => Some(kubernetes_config_object(&host, &pem, &token)),
+                Err(e) => {
+                    tracing::warn!(error = %e, "kubernetes credentials: cluster_ca_certificate is unusable; no provider config forwarded");
+                    None
+                }
+            }
+        }
     }
+}
+
+pub(crate) fn kubernetes_config_object(host: &str, ca_pem: &str, token: &str) -> serde_json::Value {
+    serde_json::json!({
+        "host": host,
+        "cluster_ca_certificate": ca_pem,
+        "token": token,
+    })
+}
+
+pub(crate) fn eks_kubernetes_config_object(
+    access: &roles_anywhere::eks::ClusterAccess,
+    token: &str,
+) -> serde_json::Value {
+    kubernetes_config_object(&access.endpoint, &access.certificate_authority_pem, token)
+}
+
+async fn read_static_aws(
+    sref: &crate::crd::SecretRef,
+    default_ns: &str,
+    state: &ControllerState,
+) -> Result<roles_anywhere::eks::StaticCredentials> {
+    let ns = sref.namespace.as_deref().unwrap_or(default_ns);
+    let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), ns);
+    let secret = secret_api
+        .get(&sref.name)
+        .await
+        .map_err(|_| Error::SecretNotFound {
+            namespace: ns.to_string(),
+            name: sref.name.clone(),
+        })?;
+    let data = secret.data.unwrap_or_default();
+    static_aws_from_data(&data).ok_or_else(|| {
+        Error::Config(format!(
+            "AWS secret {ns}/{} has no access_key/secret_key pair",
+            sref.name
+        ))
+    })
+}
+
+pub(crate) fn static_aws_from_data(
+    data: &BTreeMap<String, ByteString>,
+) -> Option<roles_anywhere::eks::StaticCredentials> {
+    let key = first_present(data, &["secret_key", "AWS_SECRET_ACCESS_KEY"]);
+    Some(roles_anywhere::eks::StaticCredentials {
+        access_key_id: first_present(data, &["access_key", "AWS_ACCESS_KEY_ID"])?,
+        secret_access_key: key?,
+        session_token: first_present(data, &["session_token", "AWS_SESSION_TOKEN"]),
+    })
+}
+
+async fn eks_aws_credentials(
+    eks: &crate::crd::KubernetesEks,
+    provider_creds: &crate::crd::ProviderCredentials,
+    default_ns: &str,
+    state: &ControllerState,
+) -> Result<roles_anywhere::eks::StaticCredentials> {
+    if let Some(sref) = &eks.aws_secret_ref {
+        return read_static_aws(sref, default_ns, state).await;
+    }
+    let aws = provider_creds.aws.as_ref().ok_or_else(|| {
+        Error::Config(
+            "providerCredentials.kubernetes.eks has no awsSecretRef and the template has no providerCredentials.aws"
+                .into(),
+        )
+    })?;
+    if let Some(ra) = aws.roles_anywhere() {
+        let c = issue_roles_anywhere_session(ra, default_ns, state).await?;
+        return Ok(roles_anywhere::eks::StaticCredentials {
+            access_key_id: c.access_key,
+            secret_access_key: c.secret_key,
+            session_token: c.session_token,
+        });
+    }
+    match aws.static_secret_ref() {
+        Some(sref) => read_static_aws(sref, default_ns, state).await,
+        None => Err(Error::Config(
+            "providerCredentials.aws carries no usable source for kubernetes.eks".into(),
+        )),
+    }
+}
+
+async fn resolve_eks_kubernetes(
+    eks: &crate::crd::KubernetesEks,
+    provider_creds: &crate::crd::ProviderCredentials,
+    default_ns: &str,
+    state: &ControllerState,
+) -> Result<serde_json::Value> {
+    let aws = eks_aws_credentials(eks, provider_creds, default_ns, state).await?;
+    let access = roles_anywhere::eks::describe_cluster(&aws, &eks.cluster_name, &eks.region)
+        .await
+        .map_err(|e| Error::Config(format!("kubernetes.eks: {e}")))?;
+    let token =
+        roles_anywhere::eks::token(&aws, &eks.cluster_name, &eks.region, chrono::Utc::now());
+    Ok(eks_kubernetes_config_object(&access, &token))
 }
 
 /// Resolve every populated `spec.providerCredentials` provider into its
@@ -611,6 +725,15 @@ pub async fn resolve_provider_configs(
         {
             out.insert(ProviderKind::Aws.name().to_string(), obj);
         }
+    }
+
+    if let Some(eks) = provider_creds
+        .kubernetes
+        .as_ref()
+        .and_then(crate::crd::KubernetesCredentials::eks)
+    {
+        let obj = resolve_eks_kubernetes(eks, provider_creds, &default_ns, state).await?;
+        out.insert(ProviderKind::Kubernetes.name().to_string(), obj);
     }
 
     Ok(out)
@@ -816,6 +939,77 @@ mod tests {
         assert_eq!(swapped["token"], "ghs_minted");
         assert!(swapped.get("app_auth").is_none());
         assert!(!swapped.to_string().contains("PRIVATE"));
+    }
+
+    const K8S_PEM: &str = "-----BEGIN CERTIFICATE-----\nMIIBfixture\n-----END CERTIFICATE-----";
+
+    #[test]
+    fn kubernetes_secret_resolves_host_pem_ca_and_token() {
+        let d = data(&[
+            ("host", "https://k.example"),
+            ("cluster_ca_certificate", K8S_PEM),
+            ("token", "t0k"),
+        ]);
+        assert_eq!(
+            provider_config_object(ProviderKind::Kubernetes, &d, None).unwrap(),
+            serde_json::json!({
+                "host": "https://k.example",
+                "cluster_ca_certificate": format!("{K8S_PEM}\n"),
+                "token": "t0k",
+            })
+        );
+    }
+
+    #[test]
+    fn kubernetes_secret_accepts_a_base64_ca_and_decodes_it_to_pem() {
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(K8S_PEM);
+        let d = data(&[("host", "h"), ("ca.crt", b64.as_str()), ("token", "t")]);
+        let obj = provider_config_object(ProviderKind::Kubernetes, &d, None).unwrap();
+        assert_eq!(obj["cluster_ca_certificate"], format!("{K8S_PEM}\n"));
+    }
+
+    #[test]
+    fn kubernetes_secret_missing_a_key_or_with_a_bad_ca_yields_none() {
+        let no_token = data(&[("host", "h"), ("cluster_ca_certificate", K8S_PEM)]);
+        assert!(provider_config_object(ProviderKind::Kubernetes, &no_token, None).is_none());
+        let bad_ca = data(&[
+            ("host", "h"),
+            ("cluster_ca_certificate", "bm90IGEgY2VydA=="),
+            ("token", "t"),
+        ]);
+        assert!(provider_config_object(ProviderKind::Kubernetes, &bad_ca, None).is_none());
+    }
+
+    #[test]
+    fn eks_access_renders_the_same_kubernetes_config_shape() {
+        let access = roles_anywhere::eks::ClusterAccess {
+            endpoint: "https://X.gr7.us-east-2.eks.amazonaws.com".into(),
+            certificate_authority_pem: format!("{K8S_PEM}\n"),
+        };
+        assert_eq!(
+            eks_kubernetes_config_object(&access, "k8s-aws-v1.abc"),
+            serde_json::json!({
+                "host": "https://X.gr7.us-east-2.eks.amazonaws.com",
+                "cluster_ca_certificate": format!("{K8S_PEM}\n"),
+                "token": "k8s-aws-v1.abc",
+            })
+        );
+    }
+
+    #[test]
+    fn static_aws_keys_resolve_under_either_naming() {
+        let a = static_aws_from_data(&data(&[("access_key", "AK"), ("secret_key", "SK")])).unwrap();
+        assert_eq!(a.access_key_id, "AK");
+        assert!(a.session_token.is_none());
+        let b = static_aws_from_data(&data(&[
+            ("AWS_ACCESS_KEY_ID", "AK"),
+            ("AWS_SECRET_ACCESS_KEY", "SK"),
+            ("AWS_SESSION_TOKEN", "ST"),
+        ]))
+        .unwrap();
+        assert_eq!(b.session_token.as_deref(), Some("ST"));
+        assert!(static_aws_from_data(&data(&[("access_key", "AK")])).is_none());
     }
 
     #[test]

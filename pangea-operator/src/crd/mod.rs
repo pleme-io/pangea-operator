@@ -40,13 +40,13 @@ pub use infrastructure_template::{
     CloudflareCredentials, ComplianceStatus, Condition, ConfigMapRef, ConflictKind,
     ConflictResolution, ConflictResolutionPolicy, ConflictRule, CycleSummary, Dialect, DriftAction,
     DriftDetail, GitHubCredentials, GitRepositoryRef, ImportPolicy, InfrastructureTemplate,
-    InfrastructureTemplateSpec, InfrastructureTemplateStatus, Outcome, OutputBinding,
-    OutputSecretRef, Phase, PlanPosture, PolicyDecision, PolicyEvaluation, PolicyMatch, PolicyRule,
-    PorkbunCredentials, ProfileResult, ProofReceipt, ProviderCredentials, ProviderKind,
-    ReconcileCycle, ResolvedDialect, ResourceOutcome, ResourceSummary, RetryPolicy, RiskLevel,
-    SecretFileRef, SecretKeySelector, SecretRef, SecretVariable, SecretVariableSource,
-    SettlingExhaustionAction, SettlingPolicy, SeverityRollup, TemplateObjectRef, TemplateSource,
-    VariableRef,
+    InfrastructureTemplateSpec, InfrastructureTemplateStatus, KubernetesCredentialSource,
+    KubernetesCredentials, KubernetesEks, Outcome, OutputBinding, OutputSecretRef, Phase,
+    PlanPosture, PolicyDecision, PolicyEvaluation, PolicyMatch, PolicyRule, PorkbunCredentials,
+    ProfileResult, ProofReceipt, ProviderCredentials, ProviderKind, ReconcileCycle,
+    ResolvedDialect, ResourceOutcome, ResourceSummary, RetryPolicy, RiskLevel, SecretFileRef,
+    SecretKeySelector, SecretRef, SecretVariable, SecretVariableSource, SettlingExhaustionAction,
+    SettlingPolicy, SeverityRollup, TemplateObjectRef, TemplateSource, VariableRef,
 };
 
 pub use pass_status::{PassKind, PassStatus, StallState};

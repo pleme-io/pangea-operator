@@ -902,6 +902,12 @@ pub struct ProviderCredentials {
         description = "Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider's configure object. A rendered `provider.tailscale` block's own attributes override per key."
     )]
     pub tailscale: Option<TailscaleCredentials>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin."
+    )]
+    pub kubernetes: Option<KubernetesCredentials>,
 }
 
 /// Typed identifier for each provider known to the operator.
@@ -929,6 +935,7 @@ pub enum ProviderKind {
     Google,
     Purelymail,
     Tailscale,
+    Kubernetes,
 }
 
 impl ProviderKind {
@@ -948,6 +955,7 @@ impl ProviderKind {
             ProviderKind::Google => "google",
             ProviderKind::Purelymail => "purelymail",
             ProviderKind::Tailscale => "tailscale",
+            ProviderKind::Kubernetes => "kubernetes",
         }
     }
 
@@ -1026,6 +1034,7 @@ impl ProviderKind {
             ProviderKind::Google => true,
             ProviderKind::Purelymail => true,
             ProviderKind::Tailscale => true,
+            ProviderKind::Kubernetes => true,
         }
     }
 }
@@ -1058,6 +1067,7 @@ impl ProviderCredentials {
             google,
             purelymail,
             tailscale,
+            kubernetes,
         } = self;
 
         let mut out = Vec::new();
@@ -1093,6 +1103,12 @@ impl ProviderCredentials {
         }
         if let Some(c) = tailscale {
             out.push((ProviderKind::Tailscale, &c.secret_ref));
+        }
+        if let Some(sref) = kubernetes
+            .as_ref()
+            .and_then(KubernetesCredentials::static_secret_ref)
+        {
+            out.push((ProviderKind::Kubernetes, sref));
         }
         out
     }
@@ -1286,6 +1302,137 @@ impl AwsCredentials {
         match &self.source {
             AwsCredentialSource::RolesAnywhere(ra) => Some(ra),
             AwsCredentialSource::SecretRef(_) => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KubernetesEks {
+    #[schemars(description = "EKS cluster name, also the `x-k8s-aws-id` the token is bound to.")]
+    pub cluster_name: String,
+    #[schemars(description = "Region of the cluster.")]
+    pub region: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template's own `providerCredentials.aws` (secretRef or rolesAnywhere)."
+    )]
+    pub aws_secret_ref: Option<SecretRef>,
+}
+
+impl KubernetesEks {
+    fn validate(&self) -> Result<(), String> {
+        if self.cluster_name.trim().is_empty() {
+            return Err("providerCredentials.kubernetes.eks.clusterName is empty".to_string());
+        }
+        if self.region.trim().is_empty() {
+            return Err("providerCredentials.kubernetes.eks.region is empty".to_string());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum KubernetesCredentialSource {
+    SecretRef(SecretRef),
+    Eks(KubernetesEks),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    try_from = "KubernetesCredentialsWire",
+    into = "KubernetesCredentialsWire"
+)]
+pub struct KubernetesCredentials {
+    pub source: KubernetesCredentialSource,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+struct KubernetesCredentialsWire {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`."
+    )]
+    secret_ref: Option<SecretRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`."
+    )]
+    eks: Option<KubernetesEks>,
+}
+
+impl TryFrom<KubernetesCredentialsWire> for KubernetesCredentials {
+    type Error = String;
+
+    fn try_from(w: KubernetesCredentialsWire) -> Result<Self, Self::Error> {
+        let source = match (w.secret_ref, w.eks) {
+            (Some(s), None) => KubernetesCredentialSource::SecretRef(s),
+            (None, Some(e)) => {
+                e.validate()?;
+                KubernetesCredentialSource::Eks(e)
+            }
+            (Some(_), Some(_)) => {
+                return Err(
+                    "providerCredentials.kubernetes sets both secretRef and eks; exactly one is allowed"
+                        .to_string(),
+                )
+            }
+            (None, None) => {
+                return Err(
+                    "providerCredentials.kubernetes needs exactly one of secretRef or eks".to_string(),
+                )
+            }
+        };
+        Ok(KubernetesCredentials { source })
+    }
+}
+
+impl From<KubernetesCredentials> for KubernetesCredentialsWire {
+    fn from(c: KubernetesCredentials) -> Self {
+        match c.source {
+            KubernetesCredentialSource::SecretRef(s) => KubernetesCredentialsWire {
+                secret_ref: Some(s),
+                eks: None,
+            },
+            KubernetesCredentialSource::Eks(e) => KubernetesCredentialsWire {
+                secret_ref: None,
+                eks: Some(e),
+            },
+        }
+    }
+}
+
+impl JsonSchema for KubernetesCredentials {
+    fn schema_name() -> String {
+        "KubernetesCredentials".to_string()
+    }
+
+    fn json_schema(gen: &mut schemars::gen::SchemaGenerator) -> schemars::schema::Schema {
+        let mut obj = KubernetesCredentialsWire::json_schema(gen).into_object();
+        obj.extensions.insert(
+            "x-kubernetes-validations".to_string(),
+            serde_json::json!([{
+                "rule": "has(self.secretRef) != has(self.eks)",
+                "message": "exactly one of secretRef or eks must be set"
+            }]),
+        );
+        schemars::schema::Schema::Object(obj)
+    }
+}
+
+impl KubernetesCredentials {
+    pub fn static_secret_ref(&self) -> Option<&SecretRef> {
+        match &self.source {
+            KubernetesCredentialSource::SecretRef(s) => Some(s),
+            KubernetesCredentialSource::Eks(_) => None,
+        }
+    }
+
+    pub fn eks(&self) -> Option<&KubernetesEks> {
+        match &self.source {
+            KubernetesCredentialSource::Eks(e) => Some(e),
+            KubernetesCredentialSource::SecretRef(_) => None,
         }
     }
 }
@@ -3034,6 +3181,7 @@ mod tests {
             google: None,
             purelymail: None,
             tailscale: None,
+            kubernetes: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3056,6 +3204,7 @@ mod tests {
             google: None,
             purelymail: None,
             tailscale: None,
+            kubernetes: None,
         };
         let refs = creds.iter_secret_refs();
         assert_eq!(refs.len(), 2);
@@ -3242,6 +3391,7 @@ rolesAnywhere:
             google: None,
             purelymail: None,
             tailscale: None,
+            kubernetes: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3291,6 +3441,59 @@ rolesAnywhere:
     }
 
     #[test]
+    fn kubernetes_credentials_take_exactly_one_source() {
+        let by_ref: KubernetesCredentials =
+            serde_json::from_value(serde_json::json!({"secretRef": {"name": "k"}})).unwrap();
+        assert_eq!(
+            by_ref.static_secret_ref().map(|s| s.name.as_str()),
+            Some("k")
+        );
+        assert!(by_ref.eks().is_none());
+
+        let eks: KubernetesCredentials = serde_json::from_value(serde_json::json!({
+            "eks": {"clusterName": "fleet-eks", "region": "us-east-2"}
+        }))
+        .unwrap();
+        assert!(eks.static_secret_ref().is_none());
+        assert_eq!(
+            eks.eks().map(|e| e.cluster_name.as_str()),
+            Some("fleet-eks")
+        );
+        assert_eq!(
+            serde_json::to_value(&eks).unwrap(),
+            serde_json::json!({"eks": {"clusterName": "fleet-eks", "region": "us-east-2"}})
+        );
+
+        for bad in [
+            serde_json::json!({}),
+            serde_json::json!({"secretRef": {"name": "k"}, "eks": {"clusterName": "c", "region": "r"}}),
+            serde_json::json!({"eks": {"clusterName": " ", "region": "us-east-2"}}),
+            serde_json::json!({"eks": {"clusterName": "c", "region": ""}}),
+        ] {
+            assert!(serde_json::from_value::<KubernetesCredentials>(bad).is_err());
+        }
+    }
+
+    #[test]
+    fn eks_kubernetes_credentials_yield_no_static_secret_to_inject() {
+        let creds: ProviderCredentials = serde_json::from_value(serde_json::json!({
+            "kubernetes": {"eks": {"clusterName": "fleet-eks", "region": "us-east-2"}}
+        }))
+        .unwrap();
+        assert!(creds.iter_secret_refs().is_empty());
+        assert_eq!(ProviderKind::Kubernetes.name(), "kubernetes");
+        assert!(ProviderKind::Kubernetes.operator_emits_provider_block());
+    }
+
+    #[test]
+    fn kubernetes_schema_carries_the_exclusivity_rule() {
+        let crd = serde_yaml::to_string(&InfrastructureTemplate::crd()).unwrap();
+        assert!(crd.contains("has(self.secretRef) != has(self.eks)"));
+        assert!(crd.contains("clusterName"));
+        assert!(crd.contains("awsSecretRef"));
+    }
+
+    #[test]
     fn iter_secret_refs_yields_all_when_all_populated() {
         let opadmin = Some(OnePasswordCredentials {
             secret_ref: empty_secret_ref("op"),
@@ -3329,9 +3532,18 @@ rolesAnywhere:
             tailscale: Some(TailscaleCredentials {
                 secret_ref: empty_secret_ref("ts"),
             }),
+            kubernetes: Some(KubernetesCredentials {
+                source: KubernetesCredentialSource::SecretRef(empty_secret_ref("k8s")),
+            }),
         };
         let refs = creds.iter_secret_refs();
-        assert_eq!(refs.len(), 11);
+        assert_eq!(refs.len(), 12);
+        assert_eq!(
+            refs.iter()
+                .find(|(k, _)| *k == ProviderKind::Kubernetes)
+                .map(|(_, sref)| sref.name.as_str()),
+            Some("k8s")
+        );
         assert_eq!(
             refs.iter()
                 .find(|(k, _)| *k == ProviderKind::Tailscale)
