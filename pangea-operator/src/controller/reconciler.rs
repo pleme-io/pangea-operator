@@ -218,6 +218,7 @@ pub fn next_phase(current: Phase, success: bool) -> Phase {
         Phase::Failed => Phase::Pending, // Retry from beginning
         Phase::CompileBlocked => Phase::Compiling, // Self-heals: retry the compile
         Phase::Destroying => Phase::Pending,
+        Phase::Refused => Phase::Refused,
     }
 }
 
@@ -307,6 +308,7 @@ pub fn conditions_for_phase(
         // but the system is not Ready.
         Phase::CompileBlocked => (false, true, false),
         Phase::Destroying => (false, false, false),
+        Phase::Refused => (false, false, false),
     };
 
     let reason = format!("{}", phase);
@@ -328,6 +330,7 @@ pub fn conditions_for_phase(
             .into(),
         (Phase::Pending, _) => "Waiting to be processed".into(),
         (Phase::Destroying, _) => "Infrastructure is being destroyed".into(),
+        (Phase::Refused, _) => "A delete or replace was refused; nothing was applied".into(),
         (phase, _) => format!("{} in progress", phase),
     };
 
@@ -346,13 +349,24 @@ pub fn conditions_for_phase(
         SourceFreshState::Unverified => "Source git HEAD not yet observed",
     };
 
-    vec![
+    let mut conditions = vec![
         create_condition("Ready", ready, &reason, &message),
         create_condition("Reconciling", reconciling, &reason, &message),
         create_condition("DriftDetected", drift, &reason, &message),
         create_condition("SourceFresh", sf_ok, sf_reason, sf_msg),
-    ]
+    ];
+    if phase == Phase::Refused {
+        conditions.push(create_condition(
+            DESTROY_REFUSED,
+            true,
+            DESTROY_REFUSED,
+            &message,
+        ));
+    }
+    conditions
 }
+
+pub const DESTROY_REFUSED: &str = "DestroyRefused";
 
 /// Generate conditions for a suspended template.
 pub fn conditions_for_suspended() -> Vec<crate::crd::Condition> {

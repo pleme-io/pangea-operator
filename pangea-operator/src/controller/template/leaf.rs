@@ -711,7 +711,7 @@ pub fn leaf_view(t: &InfrastructureTemplate) -> pangea_leaf::rollup::LeafView {
         .filter(|until| *until > chrono::Utc::now())
         .map(|until| until.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
     let state = match (phase, stall) {
-        (Phase::Failed | Phase::CompileBlocked, _) if limited.is_none() => LeafState::Failed {
+        (Phase::Failed | Phase::CompileBlocked | Phase::Refused, _) if limited.is_none() => LeafState::Failed {
             reason: status
                 .and_then(|s| s.last_error.as_deref())
                 .map(first_line)

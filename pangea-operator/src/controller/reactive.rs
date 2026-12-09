@@ -878,6 +878,19 @@ mod apply_progress_tests {
         );
     }
 
+    #[test]
+    fn a_refused_template_never_phase_times_out() {
+        let mut t = applying(600, None, None);
+        if let Some(s) = t.status.as_mut() {
+            s.phase = Some(Phase::Refused);
+        }
+        if let Escalation::Triggered { reason, .. } =
+            evaluate(&t, &EffectiveReactivePolicy::default(), now())
+        {
+            assert!(!reason.starts_with("PhaseTimeout"), "{reason}");
+        }
+    }
+
     /// Planning has no frontier — magma's `plan` is one non-resumable
     /// call — so it stays purely wall-clock-judged. Pinned so a future
     /// reader does not assume plan is covered.

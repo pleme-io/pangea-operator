@@ -2467,6 +2467,7 @@ pub enum Phase {
     CompileBlocked,
     /// Running `tofu destroy`.
     Destroying,
+    Refused,
 }
 
 impl Phase {
@@ -2474,7 +2475,7 @@ impl Phase {
     /// `pangea_templates_by_phase` gauge resets all of these to 0 each
     /// aggregation tick before applying live counts, so a phase that
     /// just emptied reads 0 — never a stale, never-decremented series.
-    pub const ALL: [Phase; 11] = [
+    pub const ALL: [Phase; 12] = [
         Phase::Pending,
         Phase::Verifying,
         Phase::Verified,
@@ -2486,6 +2487,7 @@ impl Phase {
         Phase::Drifted,
         Phase::Failed,
         Phase::Destroying,
+        Phase::Refused,
     ];
 }
 

@@ -79,6 +79,8 @@ pub struct Metrics {
     /// The single most useful "is this template healthy" gauge.
     pub settled: IntGaugeVec,
 
+    pub destroy_refused: IntGaugeVec,
+
     /// Number of resources currently in the stuck-set per template.
     /// Non-zero only when settling has escalated.
     pub stuck_resources: IntGaugeVec,
@@ -433,6 +435,15 @@ impl Metrics {
         )
         .expect("metric can be created");
 
+        let destroy_refused = IntGaugeVec::new(
+            Opts::new(
+                "pangea_template_destroy_refused",
+                "Delete or replace changes refused under destroyProtection (0 when none)",
+            ),
+            &["template", "target_namespace"],
+        )
+        .expect("metric can be created");
+
         let stuck_resources = IntGaugeVec::new(
             Opts::new(
                 "pangea_stuck_resources",
@@ -682,6 +693,9 @@ impl Metrics {
             .register(Box::new(settled.clone()))
             .expect("metric can be registered");
         registry
+            .register(Box::new(destroy_refused.clone()))
+            .expect("metric can be registered");
+        registry
             .register(Box::new(stuck_resources.clone()))
             .expect("metric can be registered");
         registry
@@ -791,6 +805,7 @@ impl Metrics {
             policy_decisions_total,
             consecutive_drift_cycles,
             settled,
+            destroy_refused,
             stuck_resources,
             settling_failures_total,
             template_drift_detail,
@@ -1418,6 +1433,19 @@ mod tests {
         assert!(output.contains("pangea_policy_decisions_total"));
         assert!(output.contains("autoApply"));
         assert!(output.contains("refuse"));
+    }
+
+    #[test]
+    fn destroy_refused_gauge_is_exported_per_template() {
+        let metrics = Metrics::new();
+        metrics
+            .destroy_refused
+            .with_label_values(&["cluster-root", "default"])
+            .set(2);
+        let output = metrics.gather();
+        assert!(output.contains(
+            "pangea_template_destroy_refused{target_namespace=\"default\",template=\"cluster-root\"} 2"
+        ));
     }
 
     #[test]

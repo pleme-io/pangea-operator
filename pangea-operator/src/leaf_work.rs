@@ -30,7 +30,13 @@ pub fn is_pending(t: &InfrastructureTemplate) -> bool {
     let behind = t.metadata.generation.unwrap_or(0) > status.map_or(0, |s| s.observed_generation);
     let busy = !matches!(
         status.and_then(|s| s.phase),
-        Some(Phase::Ready | Phase::Failed | Phase::CompileBlocked | Phase::Destroying)
+        Some(
+            Phase::Ready
+                | Phase::Failed
+                | Phase::CompileBlocked
+                | Phase::Destroying
+                | Phase::Refused
+        )
     );
     behind || busy
 }

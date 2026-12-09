@@ -29,6 +29,7 @@ pub enum Phase {
     /// succeed; retried on backoff.
     CompileBlocked,
     Destroying,
+    Refused,
 }
 
 impl From<CrdPhase> for Phase {
@@ -46,6 +47,7 @@ impl From<CrdPhase> for Phase {
             CrdPhase::Failed => Phase::Failed,
             CrdPhase::CompileBlocked => Phase::CompileBlocked,
             CrdPhase::Destroying => Phase::Destroying,
+            CrdPhase::Refused => Phase::Refused,
         }
     }
 }

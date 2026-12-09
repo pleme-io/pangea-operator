@@ -3358,6 +3358,11 @@ async fn handle_planning(
         &tns,
         &policy_outcome.annotated_drifts,
     );
+    state
+        .metrics
+        .destroy_refused
+        .with_label_values(&[&tname, &tns])
+        .set(0);
 
     if !has_changes {
         info!("No changes detected");
@@ -3384,6 +3389,48 @@ async fn handle_planning(
         ),
         None => policy_outcome.aggregate,
     };
+    if let RefusalRoute::DestroyRefused(refusals) =
+        refusal_route(template.spec.destroy_protection, &policy_outcome.annotated_drifts)
+    {
+        if decision == PolicyDecision::Refuse {
+            let durable = is_durable_state_backend(template, state);
+            let (schema_name, template_name) = magma_state_key(template);
+            let fingerprint = current_state_fingerprint(
+                durable,
+                state.state_backend.as_ref(),
+                &schema_name,
+                &template_name,
+                &workspace,
+            )
+            .await;
+            let plan_hash = match resolve_approval_hash_input(&fingerprint) {
+                ApprovalHashInput::Hashable(bytes) => Some(plan_approval_hash(
+                    &canonical_drift_fingerprint(&policy_outcome.annotated_drifts),
+                    bytes,
+                )),
+                ApprovalHashInput::RefuseUnreadable => None,
+            };
+            if plan_hash
+                .as_deref()
+                .is_some_and(|h| is_plan_approved(&template.status, &template.spec, h))
+            {
+                let msg = "approvedPlanHash names this refused plan; proceeding to Applying, \
+                           where the destroyProtection gates still decide every delete and replace";
+                info!(msg);
+                update_phase(template, Phase::Applying, state).await?;
+                record_event(
+                    template,
+                    state,
+                    EventType::Normal,
+                    "DestroyRefusalApproved",
+                    msg,
+                )
+                .await;
+                return Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL));
+            }
+            return enter_destroy_refused(template, state, &refusals, plan_hash.as_deref()).await;
+        }
+    }
     match decision {
         PolicyDecision::Refuse => {
             // Refuse is a hard stop: name the offending resources
@@ -4130,6 +4177,13 @@ async fn handle_applying(
         .as_ref()
         .and_then(|s| s.plan_summary.clone());
 
+    if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
+        evaluate_destroy_protection_gate_for(template, &prior_drifts)
+    {
+        warn!(template = %template_name, %address, %action, "destroyProtection refused the apply before any import");
+        return enter_destroy_refused(template, state, &[(address, action)], None).await;
+    }
+
     // Import pre-pass: for every `create` action whose resource
     // address has an importHint, run `tofu import <addr> <id>` to
     // adopt the existing cloud resource into state instead of
@@ -4231,6 +4285,15 @@ async fn handle_applying(
             if let Some(escalation) =
                 find_unapproved_destructive_escalation(&prior_drifts, &fresh_drifts)
             {
+                if template.spec.destroy_protection {
+                    return enter_destroy_refused(
+                        template,
+                        state,
+                        &[(escalation.address.clone(), escalation.action.clone())],
+                        None,
+                    )
+                    .await;
+                }
                 let msg = format!(
                     "Applying refused: post-import refresh discovered a new {} \
                      action on {} that was not in the approved plan. Parking at \
@@ -4276,21 +4339,6 @@ async fn handle_applying(
     // sibling to, not a duplicate of, the r101 post-import gate: that one
     // fires only on the import path for an *unapproved* escalation; this
     // one is unconditional on every apply path.
-    if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-        evaluate_destroy_protection_gate_for(template, &prior_drifts)
-    {
-        let msg = format!(
-            "Applying refused: destroyProtection is enabled and the plan contains a \
-             destructive {action} action on {address}. A replace is a delete-then-\
-             recreate, so it is blocked under destroy protection (approved or not). \
-             Set spec.destroyProtection=false first if this destruction is intended, \
-             then re-approve. Parking at Failed."
-        );
-        warn!(template = %template_name, %msg);
-        record_event(template, state, EventType::Warning, "DestroyBlocked", &msg).await;
-        update_phase_with_error(template, Phase::Failed, &msg, state).await?;
-        return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
-    }
 
     // ── destroyProtection FRESH-recheck (task #120 follow-up, #131) ──
     // The gate above only ever sees `prior_drifts` — sound exactly when
@@ -6786,6 +6834,150 @@ mod render_reuse_tests {
 /// succeed. Public wrapper for `handle_compile_blocked` so trait impls
 /// in `controller::template_phase` can dispatch to it. The body lives
 /// here; the trait impl is the thin shim.
+pub(crate) async fn handle_refused_internal(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+) -> Result<ReconcileAction> {
+    handle_refused(template, state).await
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RefusalRoute {
+    DestroyRefused(Vec<(String, String)>),
+    PolicyRefused,
+}
+
+pub(crate) fn destructive_refusals(drifts: &[DriftDetail]) -> Vec<(String, String)> {
+    drifts
+        .iter()
+        .filter(|d| d.policy_decision.as_deref() == Some("refuse"))
+        .filter(|d| matches!(d.action.as_str(), "delete" | "replace"))
+        .map(|d| (d.address.clone(), d.action.clone()))
+        .collect()
+}
+
+pub(crate) fn refusal_route(destroy_protection: bool, drifts: &[DriftDetail]) -> RefusalRoute {
+    let refusals = destructive_refusals(drifts);
+    if destroy_protection && !refusals.is_empty() {
+        RefusalRoute::DestroyRefused(refusals)
+    } else {
+        RefusalRoute::PolicyRefused
+    }
+}
+
+pub(crate) fn destroy_refused_message(refusals: &[(String, String)], plan_hash: Option<&str>) -> String {
+    let listed = refusals
+        .iter()
+        .map(|(address, action)| format!("{action} {address}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let approval = plan_hash.map_or_else(
+        || "no plan hash this cycle (state unreadable or refused at apply time)".to_string(),
+        |h| format!("spec.approvedPlanHash {h}"),
+    );
+    format!(
+        "Refused under destroyProtection: {} delete/replace change(s), nothing applied: {listed}. \
+         Clears when a new plan carries no delete or replace, or on {approval}.",
+        refusals.len()
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RefusedExit {
+    Approved,
+    SourceMoved,
+    Hold,
+}
+
+pub(crate) fn refused_exit(
+    status: &Option<InfrastructureTemplateStatus>,
+    spec: &InfrastructureTemplateSpec,
+    source_behind: bool,
+) -> RefusedExit {
+    let pending = status.as_ref().and_then(|s| s.pending_plan_hash.as_deref());
+    if pending.is_some_and(|h| is_plan_approved(status, spec, h)) {
+        RefusedExit::Approved
+    } else if source_behind {
+        RefusedExit::SourceMoved
+    } else {
+        RefusedExit::Hold
+    }
+}
+
+async fn enter_destroy_refused(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    refusals: &[(String, String)],
+    plan_hash: Option<&str>,
+) -> Result<ReconcileAction> {
+    let msg = destroy_refused_message(refusals, plan_hash);
+    warn!(template = %template.name_any(), %msg, "DestroyRefused");
+    if let Some(h) = plan_hash {
+        update_pending_plan_hash(template, h, state).await?;
+    }
+    update_phase_with_error(template, Phase::Refused, &msg, state).await?;
+    state
+        .metrics
+        .destroy_refused
+        .with_label_values(&[&template.name_any(), &template.namespace().unwrap_or_default()])
+        .set(i64::try_from(refusals.len()).unwrap_or(i64::MAX));
+    record_event(
+        template,
+        state,
+        EventType::Warning,
+        crate::controller::reconciler::DESTROY_REFUSED,
+        &msg,
+    )
+    .await;
+    Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL))
+}
+
+#[tracing::instrument(skip_all, name = "handle_refused")]
+async fn handle_refused(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+) -> Result<ReconcileAction> {
+    let behind = matches!(
+        crate::controller::template::status::source_fresh_state(template),
+        crate::controller::reconciler::SourceFreshState::Behind
+    );
+    match refused_exit(&template.status, &template.spec, behind) {
+        RefusedExit::Approved => {
+            update_phase(template, Phase::Planning, state).await?;
+            record_event(
+                template,
+                state,
+                EventType::Normal,
+                "DestroyRefusalApproved",
+                "approvedPlanHash names the refused plan; re-planning under the destroyProtection gates",
+            )
+            .await;
+            Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL))
+        }
+        RefusedExit::SourceMoved => {
+            update_phase(template, Phase::Compiling, state).await?;
+            Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL))
+        }
+        RefusedExit::Hold => {
+            let count = destructive_refusals(
+                &template
+                    .status
+                    .as_ref()
+                    .map(|s| s.drift_details.clone())
+                    .unwrap_or_default(),
+            )
+            .len()
+            .max(1);
+            state
+                .metrics
+                .destroy_refused
+                .with_label_values(&[&template.name_any(), &template.namespace().unwrap_or_default()])
+                .set(i64::try_from(count).unwrap_or(i64::MAX));
+            Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL))
+        }
+    }
+}
+
 pub(crate) async fn handle_compile_blocked_internal(
     template: &InfrastructureTemplate,
     state: &ControllerState,
@@ -7908,19 +8100,10 @@ async fn recheck_destroy_protection_before_bare_apply(
     if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
         evaluate_destroy_protection_gate_for(template, &fresh)
     {
-        let template_name = template.name_any();
-        let msg = format!(
-            "Applying refused: destroyProtection is enabled and a freshly recomputed \
-             plan — about to be applied with no pre-approved cached plan \
-             (plan_file=None) — contains a destructive {action} action on {address}. \
-             A replace is a delete-then-recreate, so it is blocked under destroy \
-             protection (approved or not). Set spec.destroyProtection=false first if \
-             this destruction is intended, then re-approve. Parking at Failed."
-        );
-        warn!(template = %template_name, %msg);
-        record_event(template, state, EventType::Warning, "DestroyBlocked", &msg).await;
-        update_phase_with_error(template, Phase::Failed, &msg, state).await?;
-        return Ok(Some(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL)));
+        warn!(template = %template.name_any(), %address, %action, "destroyProtection refused a freshly recomputed plan");
+        return enter_destroy_refused(template, state, &[(address, action)], None)
+            .await
+            .map(Some);
     }
     Ok(None)
 }
@@ -11149,5 +11332,209 @@ mod drift_detail_series_tests {
         let n = series(&m, "t");
         crate::observability::set_sparse_series(true);
         assert_eq!(n, 16);
+    }
+}
+
+#[cfg(test)]
+mod destroy_refused_tests {
+    use super::{
+        destroy_refused_message, destructive_refusals, refusal_route, refused_exit, RefusalRoute,
+        RefusedExit,
+    };
+    use crate::controller::lifecycle::Trigger;
+    use crate::crd::{
+        DriftDetail, InfrastructureTemplateSpec, InfrastructureTemplateStatus, Phase,
+        PolicyDecision, PolicyMatch, PolicyRule,
+    };
+    use crate::executor::evaluate_policy;
+
+    fn drift(address: &str, action: &str) -> DriftDetail {
+        serde_json::from_value(serde_json::json!({
+            "address": address,
+            "action": action,
+            "risk": "high",
+        }))
+        .expect("drift")
+    }
+
+    fn protective_policies() -> Vec<PolicyRule> {
+        let rule = |name: &str, actions: &[&str], decision| PolicyRule {
+            name: name.to_string(),
+            match_: PolicyMatch {
+                actions: actions.iter().map(|a| a.to_string()).collect(),
+                ..PolicyMatch::default()
+            },
+            decision,
+        };
+        vec![
+            rule(
+                "destruction-is-never-automatic",
+                &["delete", "replace"],
+                PolicyDecision::Refuse,
+            ),
+            rule(
+                "additive-and-in-place-converge",
+                &["create", "update"],
+                PolicyDecision::AutoApply,
+            ),
+        ]
+    }
+
+    fn spec(approved: Option<&str>) -> InfrastructureTemplateSpec {
+        let mut s: InfrastructureTemplateSpec = serde_json::from_value(serde_json::json!({
+            "source": {"inline": "{}"},
+            "pangeaNamespace": "estate",
+            "destroyProtection": true,
+        }))
+        .expect("spec");
+        s.spec_approved_plan_hash = approved.map(str::to_string);
+        s
+    }
+
+    fn status_pending(hash: &str) -> Option<InfrastructureTemplateStatus> {
+        let mut st = InfrastructureTemplateStatus::default();
+        st.pending_plan_hash = Some(hash.to_string());
+        Some(st)
+    }
+
+    #[test]
+    fn a_planted_replace_routes_the_template_to_destroy_refused_naming_the_address() {
+        let outcome = evaluate_policy(
+            &protective_policies(),
+            Some(PolicyDecision::RequireApproval),
+            &[
+                drift("aws_eks_cluster.primary", "replace"),
+                drift("aws_iam_role.chaos", "create"),
+            ],
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::Refuse);
+        assert_eq!(
+            refusal_route(true, &outcome.annotated_drifts),
+            RefusalRoute::DestroyRefused(vec![(
+                "aws_eks_cluster.primary".to_string(),
+                "replace".to_string()
+            )])
+        );
+        let msg = destroy_refused_message(
+            &destructive_refusals(&outcome.annotated_drifts),
+            Some("a14dcb6f00af35cf"),
+        );
+        assert!(msg.contains("replace aws_eks_cluster.primary"), "{msg}");
+        assert!(msg.contains("nothing applied"), "{msg}");
+        assert!(msg.contains("a14dcb6f00af35cf"), "{msg}");
+        assert!(!msg.contains("aws_iam_role"), "{msg}");
+    }
+
+    #[test]
+    fn a_sibling_with_only_creates_is_untouched_by_the_guard() {
+        let outcome = evaluate_policy(
+            &protective_policies(),
+            Some(PolicyDecision::RequireApproval),
+            &[
+                drift("aws_vpc.main", "create"),
+                drift("aws_iam_role.cluster", "update"),
+            ],
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+        assert_eq!(
+            refusal_route(true, &outcome.annotated_drifts),
+            RefusalRoute::PolicyRefused
+        );
+        assert!(destructive_refusals(&outcome.annotated_drifts).is_empty());
+    }
+
+    #[test]
+    fn without_destroy_protection_a_refusal_keeps_the_policy_refused_path() {
+        let outcome = evaluate_policy(
+            &protective_policies(),
+            None,
+            &[drift("aws_eks_cluster.primary", "delete")],
+        );
+        assert_eq!(
+            refusal_route(false, &outcome.annotated_drifts),
+            RefusalRoute::PolicyRefused
+        );
+    }
+
+    #[test]
+    fn a_refused_non_destructive_change_is_not_a_destroy_refusal() {
+        let rules = vec![PolicyRule {
+            name: "freeze".to_string(),
+            match_: serde_json::from_value(serde_json::json!({"actions": ["update"]}))
+                .expect("match"),
+            decision: PolicyDecision::Refuse,
+        }];
+        let outcome = evaluate_policy(&rules, None, &[drift("aws_vpc.v", "update")]);
+        assert_eq!(outcome.aggregate, PolicyDecision::Refuse);
+        assert_eq!(
+            refusal_route(true, &outcome.annotated_drifts),
+            RefusalRoute::PolicyRefused
+        );
+    }
+
+    #[test]
+    fn refused_holds_until_approval_names_the_pending_hash_or_the_source_moves() {
+        assert_eq!(
+            refused_exit(&status_pending("h1"), &spec(None), false),
+            RefusedExit::Hold
+        );
+        assert_eq!(
+            refused_exit(&status_pending("h1"), &spec(Some("other")), false),
+            RefusedExit::Hold
+        );
+        assert_eq!(
+            refused_exit(&status_pending("h1"), &spec(Some("h1")), false),
+            RefusedExit::Approved
+        );
+        assert_eq!(
+            refused_exit(&status_pending("h1"), &spec(None), true),
+            RefusedExit::SourceMoved
+        );
+        assert_eq!(refused_exit(&None, &spec(Some("h1")), false), RefusedExit::Hold);
+    }
+
+    #[test]
+    fn refused_is_sticky_in_the_fsm() {
+        assert_eq!(
+            Phase::Planning.advance(Trigger::DestroyRefused).unwrap(),
+            Phase::Refused
+        );
+        assert_eq!(
+            Phase::Applying.advance(Trigger::DestroyRefused).unwrap(),
+            Phase::Refused
+        );
+        assert!(Phase::Refused
+            .advance(Trigger::FailureBackoffElapsed)
+            .is_err());
+        assert_eq!(
+            Phase::Refused.advance(Trigger::RefusalApproved).unwrap(),
+            Phase::Planning
+        );
+        assert_eq!(
+            Phase::Refused.advance(Trigger::SpecChanged).unwrap(),
+            Phase::Pending
+        );
+    }
+
+    #[test]
+    fn the_refused_phase_carries_a_destroy_refused_condition() {
+        let conds = crate::controller::reconciler::conditions_for_phase(
+            Phase::Refused,
+            Some("Refused under destroyProtection: replace aws_eks_cluster.primary"),
+            crate::controller::reconciler::SourceFreshState::NotApplicable,
+        );
+        let c = conds
+            .iter()
+            .find(|c| c.r#type == "DestroyRefused")
+            .expect("DestroyRefused condition");
+        assert_eq!(c.status, "True");
+        assert_eq!(c.reason, "DestroyRefused");
+        assert!(c.message.contains("aws_eks_cluster.primary"));
+        let failed = crate::controller::reconciler::conditions_for_phase(
+            Phase::Failed,
+            None,
+            crate::controller::reconciler::SourceFreshState::NotApplicable,
+        );
+        assert!(failed.iter().all(|c| c.r#type != "DestroyRefused"));
     }
 }

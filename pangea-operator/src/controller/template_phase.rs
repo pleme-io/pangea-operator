@@ -56,6 +56,7 @@ pub fn for_phase(phase: Phase) -> Option<Box<dyn ReconcilePhase>> {
         Phase::Failed => Box::new(FailedPhase),
         Phase::CompileBlocked => Box::new(CompileBlockedPhase),
         Phase::Destroying => Box::new(DestroyingPhase),
+        Phase::Refused => Box::new(RefusedPhase),
         Phase::Verifying | Phase::Verified => return None,
     })
 }
@@ -194,6 +195,21 @@ impl ReconcilePhase for CompileBlockedPhase {
         state: &ControllerState,
     ) -> Result<crate::controller::reconciler::ReconcileAction> {
         super::template_controller::handle_compile_blocked_internal(template, state).await
+    }
+}
+
+pub struct RefusedPhase;
+#[async_trait::async_trait]
+impl ReconcilePhase for RefusedPhase {
+    fn name(&self) -> &'static str {
+        "refused"
+    }
+    async fn handle(
+        &self,
+        template: &InfrastructureTemplate,
+        state: &ControllerState,
+    ) -> Result<crate::controller::reconciler::ReconcileAction> {
+        super::template_controller::handle_refused_internal(template, state).await
     }
 }
 

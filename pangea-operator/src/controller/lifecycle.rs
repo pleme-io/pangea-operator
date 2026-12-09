@@ -94,7 +94,7 @@ impl Phase {
             Phase::Drifted => PhaseClass::Recovery,
             Phase::Ready => PhaseClass::Settled,
             Phase::Destroying => PhaseClass::Terminal,
-            Phase::Failed | Phase::CompileBlocked => PhaseClass::Failure,
+            Phase::Failed | Phase::CompileBlocked | Phase::Refused => PhaseClass::Failure,
         }
     }
 
@@ -103,7 +103,7 @@ impl Phase {
     /// `CompileBlocked`. The closure forces the compiler to prove the array
     /// below is complete: if a variant is added to `Phase`, this match stops
     /// compiling until the variant is added to both the match and the array.
-    pub fn all_lifecycle() -> [Phase; 12] {
+    pub fn all_lifecycle() -> [Phase; 13] {
         [
             Phase::Pending,
             Phase::Verifying,
@@ -117,6 +117,7 @@ impl Phase {
             Phase::Failed,
             Phase::CompileBlocked,
             Phase::Destroying,
+            Phase::Refused,
         ]
     }
 
@@ -183,7 +184,8 @@ fn assert_phase_exhaustive(p: Phase) {
         | Phase::Drifted
         | Phase::Failed
         | Phase::CompileBlocked
-        | Phase::Destroying => {}
+        | Phase::Destroying
+        | Phase::Refused => {}
     }
 }
 
@@ -259,6 +261,8 @@ pub enum Trigger {
     DestroyOk,
     /// `executor.destroy` failed (Destroying → Failed).
     DestroyFailed,
+    DestroyRefused,
+    RefusalApproved,
 }
 
 impl fmt::Display for Trigger {
@@ -415,6 +419,30 @@ pub static EXPLICIT_TRANSITIONS: &[Transition] = &[
         Phase::Failed,
         Trigger::FailureBackoffElapsed,
         Phase::Pending,
+        EdgeKind::Remediation,
+    ),
+    t(
+        Phase::Planning,
+        Trigger::DestroyRefused,
+        Phase::Refused,
+        EdgeKind::Forward,
+    ),
+    t(
+        Phase::Applying,
+        Trigger::DestroyRefused,
+        Phase::Refused,
+        EdgeKind::Forward,
+    ),
+    t(
+        Phase::Refused,
+        Trigger::RefusalApproved,
+        Phase::Planning,
+        EdgeKind::OperatorRework,
+    ),
+    t(
+        Phase::Refused,
+        Trigger::SourceStaleOrWorkspaceLost,
+        Phase::Compiling,
         EdgeKind::Remediation,
     ),
     // ── Drift loop ──────────────────────────────────────────────────
@@ -581,11 +609,11 @@ mod tests {
             all.len(),
             "Phase::all_lifecycle has duplicates: {all:?}"
         );
-        // 12 variants today; bump deliberately when the enum grows (the
+        // 13 variants today; bump deliberately when the enum grows (the
         // all_lifecycle match will have forced you to add the variant first).
         assert_eq!(
             all.len(),
-            12,
+            13,
             "Phase variant count changed — update all_lifecycle + this assertion"
         );
     }

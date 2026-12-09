@@ -267,7 +267,7 @@ impl PassPhase {
         let carried_queue = previous.and_then(|p| p.queued()).cloned();
         match phase {
             Phase::Ready | Phase::Drifted => Self::Settled { generation },
-            Phase::Failed | Phase::CompileBlocked => Self::Failed {
+            Phase::Failed | Phase::CompileBlocked | Phase::Refused => Self::Failed {
                 generation,
                 reason: error
                     .map(str::to_string)
@@ -1108,6 +1108,7 @@ mod tests {
             (Phase::Drifted, PassKind::Settled),
             (Phase::Failed, PassKind::Failed),
             (Phase::CompileBlocked, PassKind::Failed),
+            (Phase::Refused, PassKind::Failed),
             (Phase::Planning, PassKind::Planning),
             (Phase::Compiling, PassKind::Planning),
             (Phase::Initializing, PassKind::Planning),
