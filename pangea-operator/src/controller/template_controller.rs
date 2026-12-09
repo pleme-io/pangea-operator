@@ -1206,7 +1206,7 @@ fn workspace_scope(template: &InfrastructureTemplate) -> String {
 /// pure resolution lives in `controller::template_dependency`; this is just the
 /// kube fetch around it. Returns the resolution; the caller injects
 /// `all_variables()` and gates on `unresolved_templates` (the run-all wait).
-async fn resolve_template_dependencies(
+pub(crate) async fn resolve_template_dependencies(
     refs: &std::collections::BTreeMap<String, crate::crd::infrastructure_template::VariableRef>,
     template: &InfrastructureTemplate,
     state: &ControllerState,
@@ -1514,6 +1514,19 @@ async fn handle_compiling(
     // anything else is sent as a `source` string.
     let terraform_json = match compile_front_end(template, &content) {
         ResolvedDialect::Json => {
+            if let Some(crate::controller::template::secret_variables::DependencyGate::Wait(
+                unresolved,
+            )) = crate::controller::template::secret_variables::template_dependency_gate(
+                template, state,
+            )
+            .await
+            {
+                info!(
+                    ?unresolved,
+                    "dialect json: waiting on upstream template outputs (no value yet, no mock) — requeueing"
+                );
+                return Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL));
+            }
             let inputs = crate::controller::template::secret_variables::resolve_input_variables(
                 template, state,
             )
