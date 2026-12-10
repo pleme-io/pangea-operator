@@ -51,7 +51,8 @@ pub use packer::{
 pub use plan::{ChangeType, Plan, PlanSummary, ResourceChange};
 pub use plan_change::{PlanAction, PlannedChange, ResourceKindClass};
 pub use policy::{
-    evaluate as evaluate_policy, is_configured as policy_is_configured, PolicyOutcome,
+    evaluate as evaluate_policy, evaluate_posture, is_configured as policy_is_configured,
+    PolicyOutcome,
 };
 pub use recording::{RecordedCall, RecordingExecutor};
 pub use tofu::{FailedChangeRecord, ImportEvidence, TofuCommand, TofuExecutor, TofuResult};

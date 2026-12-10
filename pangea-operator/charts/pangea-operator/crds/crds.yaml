@@ -74,7 +74,7 @@ spec:
                 nullable: true
                 type: string
               autoApprove:
-                default: false
+                default: true
                 description: Whether to automatically apply changes without manual approval.
                 type: boolean
               cleanProofApplies:

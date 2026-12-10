@@ -79,6 +79,10 @@ const fn default_destroy_protection() -> bool {
     true
 }
 
+const fn default_auto_approve() -> bool {
+    true
+}
+
 /// The import half of the same rule: `import → plan → apply, never destroy`
 /// must be what SILENCE means, not what an opt-in buys.
 ///
@@ -144,7 +148,7 @@ pub struct InfrastructureTemplateSpec {
     pub variables: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Whether to automatically apply changes without manual approval.
-    #[serde(default)]
+    #[serde(default = "default_auto_approve")]
     pub auto_approve: bool,
 
     /// GitOps-native approval: commit the plan hash the operator reported

@@ -6,7 +6,7 @@ use crate::crd::{
     PangeaNamespace, Phase, PolicyDecision, ResolvedDialect, ResourceSummary,
 };
 use crate::error::{Error, Result};
-use crate::executor::{evaluate_policy, policy_is_configured, Plan, PlanAction, PlannedChange};
+use crate::executor::{policy_is_configured, Plan, PlanAction, PlannedChange};
 
 use chrono::Utc;
 use futures::StreamExt;
@@ -3310,7 +3310,7 @@ async fn handle_planning(
     // documented default). The engine annotates each drift entry with
     // its resolved decision and emits an aggregate that drives the
     // plan→apply gate below.
-    let policy_outcome = evaluate_policy(&template.spec.policies, effective_default, &raw_drifts);
+    let policy_outcome = plan_policy_outcome(&template.spec, effective_default, &raw_drifts);
     let policy_was_configured = policy_is_configured(&template.spec.policies, effective_default);
 
     let resource_summary = summary.as_ref().map(|s| ResourceSummary {
@@ -6923,6 +6923,19 @@ pub(crate) fn destructive_refusals(drifts: &[DriftDetail]) -> Vec<(String, Strin
         .filter(|d| matches!(d.action.as_str(), "delete" | "replace"))
         .map(|d| (d.address.clone(), d.action.clone()))
         .collect()
+}
+
+pub(crate) fn plan_policy_outcome(
+    spec: &InfrastructureTemplateSpec,
+    effective_default: Option<PolicyDecision>,
+    drifts: &[DriftDetail],
+) -> crate::executor::PolicyOutcome {
+    crate::executor::evaluate_posture(
+        &spec.policies,
+        effective_default,
+        spec.destroy_protection,
+        drifts,
+    )
 }
 
 pub(crate) fn refusal_route(destroy_protection: bool, drifts: &[DriftDetail]) -> RefusalRoute {
@@ -11630,5 +11643,56 @@ mod destroy_refused_tests {
             crate::controller::reconciler::SourceFreshState::NotApplicable,
         );
         assert!(failed.iter().all(|c| c.r#type != "DestroyRefused"));
+    }
+
+    fn bare_spec() -> InfrastructureTemplateSpec {
+        serde_json::from_value(serde_json::json!({
+            "source": {"inline": "{}"},
+            "pangeaNamespace": "estate",
+        }))
+        .expect("spec")
+    }
+
+    #[test]
+    fn a_template_with_no_posture_auto_applies_a_create_and_refuses_a_replace() {
+        let spec = bare_spec();
+        assert!(spec.auto_approve);
+
+        let create = super::plan_policy_outcome(&spec, None, &[drift("github_repository.r", "create")]);
+        assert_eq!(create.aggregate, PolicyDecision::AutoApply);
+        assert_eq!(
+            refusal_route(spec.destroy_protection, &create.annotated_drifts),
+            RefusalRoute::PolicyRefused
+        );
+
+        for (address, action) in [
+            ("github_repository.r", "replace"),
+            ("github_repository.r", "delete"),
+            ("aws_eks_cluster.primary", "replace"),
+        ] {
+            let outcome = super::plan_policy_outcome(&spec, None, &[drift(address, action)]);
+            assert_eq!(outcome.aggregate, PolicyDecision::Refuse, "{action} {address}");
+            assert_eq!(
+                refusal_route(spec.destroy_protection, &outcome.annotated_drifts),
+                RefusalRoute::DestroyRefused(vec![(address.to_string(), action.to_string())])
+            );
+        }
+        assert_eq!(
+            Phase::Planning.advance(Trigger::DestroyRefused).unwrap(),
+            Phase::Refused
+        );
+
+        let declared = super::plan_policy_outcome(
+            &spec,
+            Some(PolicyDecision::RequireApproval),
+            &[drift("github_repository.r", "replace")],
+        );
+        assert_eq!(declared.aggregate, PolicyDecision::RequireApproval);
+
+        let mut unprotected = bare_spec();
+        unprotected.destroy_protection = false;
+        let opted_out =
+            super::plan_policy_outcome(&unprotected, None, &[drift("github_repository.r", "delete")]);
+        assert_eq!(opted_out.aggregate, PolicyDecision::AutoApply);
     }
 }

@@ -135,6 +135,15 @@ pub fn evaluate(
     default_decision: Option<PolicyDecision>,
     drifts: &[DriftDetail],
 ) -> PolicyOutcome {
+    evaluate_posture(rules, default_decision, false, drifts)
+}
+
+pub fn evaluate_posture(
+    rules: &[PolicyRule],
+    default_decision: Option<PolicyDecision>,
+    house_refuses_destroys: bool,
+    drifts: &[DriftDetail],
+) -> PolicyOutcome {
     // Pre-compile address regexes once per rule. Invalid regexes are
     // logged and dropped — we never want a typo to silently match
     // nothing AND silently let the change through, so a bad regex
@@ -162,7 +171,12 @@ pub fn evaluate(
                     // configured — the floor only ever raises, never
                     // lowers, the operator's own explicit stance.
                     let resource_type = d.address.split('.').next().unwrap_or(d.address.as_str());
-                    if fallback == PolicyDecision::AutoApply
+                    if default_decision.is_none()
+                        && house_refuses_destroys
+                        && is_destructive_action(&d.action)
+                    {
+                        (PolicyDecision::Refuse, "<house-refuse-destroy>".to_string())
+                    } else if fallback == PolicyDecision::AutoApply
                         && is_protected_resource_type(resource_type)
                         && is_destructive_action(&d.action)
                     {
