@@ -4,6 +4,7 @@
 //! InfrastructureTemplate, PangeaNamespace, InfrastructureFlow, PackerBuild,
 //! AmiTest, and ImagePipeline.
 
+pub mod adopt;
 pub mod anomaly;
 pub mod anomaly_emitter;
 pub mod anomaly_tracker;

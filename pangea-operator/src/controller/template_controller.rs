@@ -4222,6 +4222,15 @@ async fn handle_applying(
     let prepass =
         run_import_prepass(template, state, &workspace.path, &plan_path, &prior_drifts).await;
     let mut imported_addresses = prepass.imported.clone();
+    if let Some(action) = adoption_disposition(
+        template,
+        state,
+        crate::controller::adopt::before_apply(template, state, &executor, &workspace.path).await?,
+    )
+    .await?
+    {
+        return Ok(action);
+    }
 
     // Use plan file if it exists, otherwise apply directly. If we
     // imported anything, drop the cached plan file — the new state
@@ -4452,6 +4461,23 @@ async fn handle_applying(
     // `spec.conflictPolicy.enabled`), so it fires on the existing
     // pleme-io-opensource CR with no spec change. This is the convergence
     // guarantee that does NOT depend on the prepass succeeding.
+    if let Some(action) = adoption_disposition(
+        template,
+        state,
+        crate::controller::adopt::after_failed_apply(
+            template,
+            state,
+            &executor,
+            &workspace.path,
+            &result,
+        )
+        .await?,
+    )
+    .await?
+    {
+        return Ok(action);
+    }
+
     if !result.success {
         if let Some(outcome) = crate::controller::conflict::resolve_conflicts_post_apply(
             template,
@@ -6944,6 +6970,22 @@ pub(crate) fn refused_exit(
         RefusedExit::SourceMoved
     } else {
         RefusedExit::Hold
+    }
+}
+
+async fn adoption_disposition(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    disposition: crate::controller::adopt::Disposition,
+) -> Result<Option<ReconcileAction>> {
+    use crate::controller::adopt::Disposition;
+    match disposition {
+        Disposition::Continue => Ok(None),
+        Disposition::Refused => Ok(Some(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL))),
+        Disposition::Replan => {
+            update_phase(template, Phase::Planning, state).await?;
+            Ok(Some(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL)))
+        }
     }
 }
 

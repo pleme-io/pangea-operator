@@ -2949,6 +2949,104 @@ where
         work_dir: &Path,
         imports: &[(String, String)],
     ) -> Result<Option<ProofPlan>> {
+        let scratch = self.scratch_import_and_plan(work_dir, imports).await?;
+        Ok(Some(ProofPlan {
+            artifact: crate::executor::cycle_artifact::CycleArtifact::from_magma_plan(
+                &scratch.plan,
+            ),
+            imported: scratch.imported,
+            not_imported: scratch.not_imported,
+        }))
+    }
+
+    async fn adoption_probe(
+        &self,
+        work_dir: &Path,
+        imports: &[(String, String)],
+    ) -> Result<Option<crate::executor::AdoptionProbe>> {
+        let scratch = self.scratch_import_and_plan(work_dir, imports).await?;
+        Ok(Some(adoption_probe_from(&scratch, imports)))
+    }
+}
+
+struct ScratchPlan {
+    state: magma_types::State,
+    plan: magma_types::Plan,
+    imported: Vec<String>,
+    not_imported: Vec<String>,
+}
+
+fn adoption_probe_from(
+    scratch: &ScratchPlan,
+    imports: &[(String, String)],
+) -> crate::executor::AdoptionProbe {
+    let artifact = crate::executor::cycle_artifact::CycleArtifact::from_magma_plan(&scratch.plan);
+    let entries = imports
+        .iter()
+        .map(|(address, _)| {
+            let imported = scratch.imported.contains(address);
+            let action = artifact
+                .resource_changes
+                .iter()
+                .find(|c| &c.address == address)
+                .map(|c| c.action.clone())
+                .unwrap_or(crate::executor::cycle_artifact::PlanAction::NoOp);
+            let differing = scratch
+                .plan
+                .resource_changes
+                .iter()
+                .find(|rc| &rc.address.to_string() == address)
+                .map(differing_attributes)
+                .unwrap_or_default();
+            let attributes = scratch
+                .state
+                .resources
+                .iter()
+                .find(|r| &format!("{}.{}", r.address.type_id.0, r.address.name) == address)
+                .and_then(|r| r.instances.first())
+                .map(|i| i.attributes.clone());
+            crate::executor::ProbedAdoption {
+                address: address.clone(),
+                imported,
+                action,
+                differing,
+                attributes,
+            }
+        })
+        .collect();
+    crate::executor::AdoptionProbe { entries }
+}
+
+fn differing_attributes(rc: &magma_types::ResourceChange) -> Vec<String> {
+    if matches!(rc.action, magma_types::Action::NoOp) {
+        return Vec::new();
+    }
+    let empty = serde_json::Map::new();
+    let before = rc
+        .before
+        .as_ref()
+        .and_then(serde_json::Value::as_object)
+        .unwrap_or(&empty);
+    let after = rc
+        .after
+        .as_ref()
+        .and_then(serde_json::Value::as_object)
+        .unwrap_or(&empty);
+    let mut keys: Vec<String> = after
+        .iter()
+        .filter(|(k, v)| !v.is_null() && before.get(*k) != Some(*v))
+        .map(|(k, _)| k.clone())
+        .collect();
+    keys.sort();
+    keys
+}
+
+impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
+    async fn scratch_import_and_plan(
+        &self,
+        work_dir: &Path,
+        imports: &[(String, String)],
+    ) -> Result<ScratchPlan> {
         let cfg = self.load_config_routed(work_dir).await?;
         self.preflight(&cfg)?;
         self.ensure_state_table().await?;
@@ -2985,11 +3083,12 @@ where
         let (plan, _) = self
             .supervised_refresh_then_plan(&cfg, &mut state, refresh_ctx.as_ref())
             .await?;
-        Ok(Some(ProofPlan {
-            artifact: crate::executor::cycle_artifact::CycleArtifact::from_magma_plan(&plan),
+        Ok(ScratchPlan {
+            state,
+            plan,
             imported,
             not_imported,
-        }))
+        })
     }
 }
 

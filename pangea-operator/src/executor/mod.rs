@@ -43,7 +43,7 @@ pub mod cycle_artifact;
 pub mod workspace_runner;
 
 pub use backend_select::ExecutorBackend;
-pub use iac_executor::{IacExecutor, ProofPlan};
+pub use iac_executor::{AdoptionProbe, IacExecutor, ProbedAdoption, ProofPlan};
 pub use packer::{
     parse_packer_manifest, parse_packer_manifest_region, PackerCommand, PackerExecutor,
     PackerResult,

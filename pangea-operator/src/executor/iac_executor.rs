@@ -176,6 +176,41 @@ pub trait IacExecutor: ExecutorInfo {
     ) -> Result<Option<ProofPlan>> {
         Ok(None)
     }
+
+    async fn adoption_probe(
+        &self,
+        _work_dir: &Path,
+        _imports: &[(String, String)],
+    ) -> Result<Option<AdoptionProbe>> {
+        Ok(None)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProbedAdoption {
+    pub address: String,
+    pub imported: bool,
+    pub action: crate::executor::cycle_artifact::PlanAction,
+    pub differing: Vec<String>,
+    pub attributes: Option<serde_json::Value>,
+}
+
+impl ProbedAdoption {
+    pub fn is_clean(&self) -> bool {
+        matches!(self.action, crate::executor::cycle_artifact::PlanAction::NoOp)
+            && self.differing.is_empty()
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AdoptionProbe {
+    pub entries: Vec<ProbedAdoption>,
+}
+
+impl AdoptionProbe {
+    pub fn entry(&self, address: &str) -> Option<&ProbedAdoption> {
+        self.entries.iter().find(|e| e.address == address)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

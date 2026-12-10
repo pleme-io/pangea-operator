@@ -1605,6 +1605,12 @@ pub struct ImportPolicy {
     /// Empty map = fall through to operator-bundled defaults.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub natural_ids: BTreeMap<String, String>,
+
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(
+        description = "Off by default. When true (magma only), a create that fails because the object already exists (AlreadyExistsException, EntityAlreadyExists, an existing KMS alias, 409 or 422 already exists) becomes an adoption: the operator imports the object by its import hint, natural id or catalog id into a scratch copy of state and plans. Only a plan that proves 0 change for that address imports it into the real state; the leaf then re-plans. An object that differs from its declaration is never imported, destroyed or replaced: the leaf parks in phase Refused with an AdoptionConflict condition naming the address and the differing attributes. Before an apply, a planned aws_kms_alias whose existing alias targets a key in PendingDeletion with the description and tags the referenced aws_kms_key declares cancels that deletion (kms:CancelKeyDeletion, then kms:EnableKey unless is_enabled is false) and adopts the key and the alias the same way."
+    )]
+    pub adopt_on_already_exists: bool,
 }
 
 impl ImportPolicy {

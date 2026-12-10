@@ -108,7 +108,7 @@ fn resource_type_of(address: &str) -> &str {
 }
 
 /// Classify a single tofu diagnostic block's text into a [`ConflictKind`].
-fn classify_kind(error_text: &str) -> ConflictKind {
+pub(crate) fn classify_kind(error_text: &str) -> ConflictKind {
     let t = error_text.to_ascii_lowercase();
     if t.contains("already protected") || t.contains("protection already exists") {
         ConflictKind::AlreadyProtected
@@ -131,6 +131,8 @@ fn classify_kind(error_text: &str) -> ConflictKind {
         // and the whole 872-repo workspace stopped converging on a phrasing
         // mismatch.
         || t.contains("must be unique")
+        || t.contains("alreadyexistsexception")
+        || t.contains("entityalreadyexists")
     {
         ConflictKind::AlreadyExists
     } else {

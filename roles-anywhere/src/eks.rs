@@ -126,18 +126,51 @@ pub fn sign_describe_cluster(
     region: &str,
     now: DateTime<Utc>,
 ) -> SignedRequest {
-    let host = format!("eks.{region}.amazonaws.com");
-    let path = format!("/clusters/{}", uri_encode(cluster_name));
+    sign_header_request(
+        creds,
+        &HeaderRequest {
+            method: "GET",
+            host: &format!("eks.{region}.amazonaws.com"),
+            path: &format!("/clusters/{}", uri_encode(cluster_name)),
+            headers: Vec::new(),
+            body: "",
+        },
+        region,
+        "eks",
+        now,
+    )
+}
+
+pub struct HeaderRequest<'a> {
+    pub method: &'a str,
+    pub host: &'a str,
+    pub path: &'a str,
+    pub headers: Vec<(String, String)>,
+    pub body: &'a str,
+}
+
+pub fn sign_header_request(
+    creds: &StaticCredentials,
+    req: &HeaderRequest<'_>,
+    region: &str,
+    service: &str,
+    now: DateTime<Utc>,
+) -> SignedRequest {
     let amz_date = now.format("%Y%m%dT%H%M%SZ").to_string();
     let date = now.format("%Y%m%d").to_string();
-    let scope = format!("{date}/{region}/eks/aws4_request");
-    let payload_hash = sha256_hex(b"");
+    let scope = format!("{date}/{region}/{service}/aws4_request");
+    let payload_hash = sha256_hex(req.body.as_bytes());
 
     let mut headers: Vec<(String, String)> = vec![
-        ("host".into(), host.clone()),
+        ("host".into(), req.host.to_string()),
         ("x-amz-content-sha256".into(), payload_hash.clone()),
         ("x-amz-date".into(), amz_date.clone()),
     ];
+    headers.extend(
+        req.headers
+            .iter()
+            .map(|(k, v)| (k.to_ascii_lowercase(), v.clone())),
+    );
     if let Some(t) = &creds.session_token {
         headers.push(("x-amz-security-token".into(), t.clone()));
     }
@@ -151,13 +184,15 @@ pub fn sign_describe_cluster(
         .map(|(k, _)| k.as_str())
         .collect::<Vec<_>>()
         .join(";");
-    let canonical_request =
-        format!("GET\n{path}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}");
+    let canonical_request = format!(
+        "{}\n{}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}",
+        req.method, req.path
+    );
     let string_to_sign = format!(
         "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
         sha256_hex(canonical_request.as_bytes())
     );
-    let key = signing_key(&creds.secret_access_key, &date, region, "eks");
+    let key = signing_key(&creds.secret_access_key, &date, region, service);
     let signature = hmac::sign(
         &hmac::Key::new(hmac::HMAC_SHA256, &key),
         string_to_sign.as_bytes(),
@@ -173,9 +208,9 @@ pub fn sign_describe_cluster(
         ),
     ));
     SignedRequest {
-        url: format!("https://{host}{path}"),
+        url: format!("https://{}{}", req.host, req.path),
         headers,
-        body: String::new(),
+        body: req.body.to_string(),
         string_to_sign,
         signature,
     }

@@ -1,4 +1,5 @@
 pub mod eks;
+pub mod kms;
 
 use base64::Engine;
 use chrono::{DateTime, Utc};

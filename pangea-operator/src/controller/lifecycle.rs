@@ -263,6 +263,7 @@ pub enum Trigger {
     DestroyFailed,
     DestroyRefused,
     RefusalApproved,
+    ExistingAdopted,
 }
 
 impl fmt::Display for Trigger {
@@ -438,6 +439,12 @@ pub static EXPLICIT_TRANSITIONS: &[Transition] = &[
         Trigger::RefusalApproved,
         Phase::Planning,
         EdgeKind::OperatorRework,
+    ),
+    t(
+        Phase::Applying,
+        Trigger::ExistingAdopted,
+        Phase::Planning,
+        EdgeKind::Remediation,
     ),
     t(
         Phase::Refused,

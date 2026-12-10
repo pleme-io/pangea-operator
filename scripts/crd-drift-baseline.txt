@@ -41,4 +41,6 @@
 # Until helmworks regenerates the chart CRD the apiserver prunes it, so every leaf stays stateRow.
 # 2026-12-10: infrastructuretemplates gains spec.lifecycle (ephemeral|persistent). Additive.
 # Until helmworks regenerates the chart CRD the apiserver prunes it, so every leaf stays ephemeral.
+# 2026-12-10: infrastructuretemplates gains spec.importPolicy.adoptOnAlreadyExists (bool, off). Additive.
+# Until helmworks regenerates the chart CRD the apiserver prunes it, so no leaf adopts on already-exists.
 infrastructuretemplates.pangea.pleme.io
