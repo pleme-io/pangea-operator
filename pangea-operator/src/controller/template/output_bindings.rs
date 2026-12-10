@@ -148,7 +148,7 @@ async fn apply_single_binding(
     match api
         .patch(
             &binding.secret_ref.name,
-            &PatchParams::apply("pangea-operator").force(),
+            &PatchParams::apply(&binding_field_manager(template, binding)).force(),
             &Patch::Apply(&secret),
         )
         .await
@@ -183,6 +183,21 @@ async fn apply_single_binding(
 /// declared `sensitive: true`. Doesn't change K8s storage behavior;
 /// surfaces author intent for downstream tooling (mounted-as-env
 /// policies, audit dashboards).
+#[must_use]
+pub fn binding_field_manager(template: &InfrastructureTemplate, binding: &OutputBinding) -> String {
+    let manager = format!(
+        "pangea-operator/{}/{}/{}",
+        template.metadata.namespace.as_deref().unwrap_or(""),
+        template.metadata.name.as_deref().unwrap_or(""),
+        binding.secret_ref.key
+    );
+    if manager.len() <= 128 {
+        return manager;
+    }
+    let digest = blake3::hash(manager.as_bytes()).to_hex();
+    format!("pangea-operator/{}", &digest[..32])
+}
+
 pub fn build_secret_manifest(
     template: &InfrastructureTemplate,
     binding: &OutputBinding,
@@ -370,6 +385,41 @@ mod tests {
                 sensitive,
             },
         }
+    }
+
+    #[test]
+    fn bindings_into_one_secret_each_own_their_key() {
+        let t = fake_template("cluster", "default", "uid-1");
+        let host = binding("cluster_endpoint", "pangea-system", "target", "host", false);
+        let ca = binding("cluster_ca_data", "pangea-system", "target", "cluster_ca_data", false);
+        assert_ne!(binding_field_manager(&t, &host), binding_field_manager(&t, &ca));
+        assert_eq!(
+            binding_field_manager(&t, &host),
+            binding_field_manager(&t, &host.clone())
+        );
+    }
+
+    #[test]
+    fn two_templates_binding_one_key_are_different_managers() {
+        let b = binding("token", "pangea-system", "target", "token", true);
+        assert_ne!(
+            binding_field_manager(&fake_template("a", "default", "u1"), &b),
+            binding_field_manager(&fake_template("b", "default", "u2"), &b)
+        );
+    }
+
+    #[test]
+    fn a_field_manager_fits_the_apiserver_limit() {
+        let long = "x".repeat(200);
+        let b = binding("o", "ns", "s", &long, false);
+        let m = binding_field_manager(&fake_template("t", "default", "u"), &b);
+        assert!(m.len() <= 128, "{}", m.len());
+        assert!(m.starts_with("pangea-operator/"));
+        let short = binding_field_manager(
+            &fake_template("t", "default", "u"),
+            &binding("o", "ns", "s", "k", false),
+        );
+        assert_eq!(short, "pangea-operator/default/t/k");
     }
 
     #[test]

@@ -58,6 +58,17 @@ pub async fn publish_on_clean_plan(
     let Some(next) = read_declared_outputs(executor, work_dir).await else {
         return;
     };
+    if binds_on_clean_plan(template) {
+        let results = crate::controller::template::output_bindings::apply_output_bindings(
+            template,
+            &next,
+            &state.client,
+        )
+        .await;
+        let (published, missing, errored) =
+            crate::controller::template::output_bindings::summarize(&results);
+        debug!(published, missing, errored, "output_bindings: clean plan");
+    }
     let previous = template.status.as_ref().and_then(|s| s.outputs.as_ref());
     let Some(patch) = outputs_patch(previous, &next) else {
         return;
@@ -67,6 +78,11 @@ pub async fn publish_on_clean_plan(
     {
         warn!(error = %e, "status.outputs patch failed");
     }
+}
+
+#[must_use]
+pub fn binds_on_clean_plan(template: &InfrastructureTemplate) -> bool {
+    publishes_declared(template) && !template.spec.output_bindings.is_empty()
 }
 
 #[cfg(test)]
@@ -107,5 +123,23 @@ mod tests {
         assert!(!publishes_declared(&t));
         t.spec.output_publication = crate::crd::OutputPublication::Declared;
         assert!(publishes_declared(&t));
+    }
+
+    #[test]
+    fn a_declared_publisher_with_bindings_binds_on_a_clean_plan() {
+        let mut t = InfrastructureTemplate::new(
+            "t",
+            serde_json::from_value(json!({
+                "source": {"inline": "{}"},
+                "pangeaNamespace": "p",
+                "outputBindings": [{"output": "host", "secretRef": {"name": "s", "namespace": "n", "key": "host"}}],
+            }))
+            .unwrap(),
+        );
+        assert!(!binds_on_clean_plan(&t), "stateRow keeps the behaviour before");
+        t.spec.output_publication = crate::crd::OutputPublication::Declared;
+        assert!(binds_on_clean_plan(&t));
+        t.spec.output_bindings.clear();
+        assert!(!binds_on_clean_plan(&t));
     }
 }
