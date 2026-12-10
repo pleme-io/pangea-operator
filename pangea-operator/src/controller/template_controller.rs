@@ -1672,12 +1672,15 @@ async fn handle_compiling(
                 }
             }
 
-            for (k, v) in crate::controller::template::secret_variables::resolve_secret_variables(
-                template, state,
-            )
-            .await?
-            {
-                variables.insert(k, v);
+            if crate::controller::template::secret_variables::binds_at_compile(template) {
+                for (k, v) in
+                    crate::controller::template::secret_variables::resolve_secret_variables(
+                        template, state,
+                    )
+                    .await?
+                {
+                    variables.insert(k, v);
+                }
             }
 
             let compile_request = if let Some(path) = content.strip_prefix(GIT_SOURCE_SENTINEL) {
@@ -1725,7 +1728,20 @@ async fn handle_compiling(
                 }
             };
 
-            compile_result.terraform_json
+            if crate::controller::template::secret_variables::binds_at_compile(template) {
+                compile_result.terraform_json
+            } else {
+                let mut value: serde_json::Value =
+                    serde_json::from_str(&compile_result.terraform_json).map_err(|e| {
+                        Error::Compilation(format!("rendered terraform JSON is not valid JSON: {e}"))
+                    })?;
+                crate::controller::template::secret_variables::declare_secret_variables(
+                    &mut value, template,
+                )?;
+                serde_json::to_string_pretty(&value).map_err(|e| {
+                    Error::Compilation(format!("serialize terraform json: {e}"))
+                })?
+            }
         }
     };
 
@@ -11694,5 +11710,33 @@ mod destroy_refused_tests {
         let opted_out =
             super::plan_policy_outcome(&unprotected, None, &[drift("github_repository.r", "delete")]);
         assert_eq!(opted_out.aggregate, PolicyDecision::AutoApply);
+    }
+
+    #[test]
+    fn a_leaf_creates_an_actions_secret_and_refuses_to_delete_a_removed_one() {
+        let spec: InfrastructureTemplateSpec = serde_json::from_value(serde_json::json!({
+            "source": {},
+            "templateName": "github-org-repos",
+            "dialect": "lava",
+            "pangeaNamespace": "pleme-io-github",
+            "autoApprove": true,
+            "destroyProtection": true,
+            "secretVariables": [{
+                "name": "charts_DEPLOY_KEY",
+                "valueFrom": {"secretKeyRef": {"name": "actions-secrets", "key": "charts_DEPLOY_KEY"}}
+            }]
+        }))
+        .expect("leaf spec");
+        let address = "github_actions_secret.charts_secret_DEPLOY_KEY";
+        let create = super::plan_policy_outcome(&spec, None, &[drift(address, "create")]);
+        assert_eq!(create.aggregate, PolicyDecision::AutoApply);
+        for action in ["delete", "replace"] {
+            let outcome = super::plan_policy_outcome(&spec, None, &[drift(address, action)]);
+            assert_eq!(outcome.aggregate, PolicyDecision::Refuse, "{action}");
+            assert_eq!(
+                refusal_route(spec.destroy_protection, &outcome.annotated_drifts),
+                RefusalRoute::DestroyRefused(vec![(address.to_string(), action.to_string())])
+            );
+        }
     }
 }

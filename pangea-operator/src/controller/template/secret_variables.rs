@@ -66,16 +66,61 @@ pub async fn template_dependency_gate(
     Some(dependency_gate(&resolution))
 }
 
+#[must_use]
+pub fn binds_at_compile(template: &InfrastructureTemplate) -> bool {
+    template.spec.dialect != crate::crd::Dialect::Lava
+}
+
+pub fn declare_secret_variables(
+    rendered: &mut serde_json::Value,
+    template: &InfrastructureTemplate,
+) -> Result<()> {
+    if template.spec.secret_variables.is_empty() {
+        return Ok(());
+    }
+    let root = rendered.as_object_mut().ok_or_else(|| {
+        crate::error::Error::Compilation("rendered config is not a JSON object".to_string())
+    })?;
+    let block = root
+        .entry("variable")
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()))
+        .as_object_mut()
+        .ok_or_else(|| {
+            crate::error::Error::Compilation("rendered `variable` is not an object".to_string())
+        })?;
+    for v in &template.spec.secret_variables {
+        if block.contains_key(&v.name) {
+            return Err(crate::error::Error::Compilation(format!(
+                "secretVariables[{}] is already declared by the rendered body",
+                v.name
+            )));
+        }
+        block.insert(
+            v.name.clone(),
+            serde_json::json!({"type": "string", "sensitive": true}),
+        );
+    }
+    Ok(())
+}
+
 pub async fn resolve_input_variables(
     template: &InfrastructureTemplate,
     state: &ControllerState,
 ) -> Result<InputVariables> {
     let mut inputs = InputVariables {
-        values: template.spec.variables.clone().unwrap_or_default(),
+        values: if binds_at_compile(template) {
+            template.spec.variables.clone().unwrap_or_default()
+        } else {
+            Default::default()
+        },
         sensitive: Default::default(),
     };
-    if let Some(DependencyGate::Inputs(dependencies)) = template_dependency_gate(template, state).await {
-        merge_dependency_inputs(&mut inputs, dependencies);
+    if binds_at_compile(template) {
+        if let Some(DependencyGate::Inputs(dependencies)) =
+            template_dependency_gate(template, state).await
+        {
+            merge_dependency_inputs(&mut inputs, dependencies);
+        }
     }
     for (name, value) in resolve_secret_variables(template, state).await? {
         inputs.sensitive.insert(name.clone());
@@ -202,5 +247,72 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("wifi_psk_1"), "{msg}");
         assert!(!msg.contains("secret-value"), "{msg}");
+    }
+
+    fn lava_leaf(secrets: &[&str]) -> InfrastructureTemplate {
+        let vars: Vec<serde_json::Value> = secrets
+            .iter()
+            .map(|n| json!({"name": n, "valueFrom": {"secretKeyRef": {"name": "s", "key": n}}}))
+            .collect();
+        serde_json::from_value(json!({
+            "apiVersion": "pangea.pleme.io/v1alpha1",
+            "kind": "InfrastructureTemplate",
+            "metadata": {"name": "leaf", "namespace": "default"},
+            "spec": {
+                "source": {},
+                "templateName": "github-org-repos",
+                "dialect": "lava",
+                "pangeaNamespace": "pleme-io-github",
+                "variables": {"repo_count": "1"},
+                "secretVariables": vars
+            }
+        }))
+        .unwrap()
+    }
+
+    fn lava_body() -> serde_json::Value {
+        json!({
+            "resource": {"github_actions_secret": {"r_secret_K": {
+                "repository": "${github_repository.r.name}",
+                "secret_name": "K",
+                "plaintext_value": "${var.r_K}"
+            }}}
+        })
+    }
+
+    #[test]
+    fn a_lava_leaf_binds_its_secrets_at_plan_time_not_at_compile() {
+        assert!(!binds_at_compile(&lava_leaf(&["r_K"])));
+        let mut ruby = lava_leaf(&["r_K"]);
+        ruby.spec.dialect = crate::crd::Dialect::Ruby;
+        assert!(binds_at_compile(&ruby));
+    }
+
+    #[test]
+    fn a_lava_leaf_declares_each_secret_variable_sensitive_and_binds_only_secrets() {
+        let mut body = lava_body();
+        declare_secret_variables(&mut body, &lava_leaf(&["r_K"])).unwrap();
+        assert_eq!(body["variable"]["r_K"], json!({"type": "string", "sensitive": true}));
+        let text = body.to_string();
+        check_json_variables(&text, &inputs(&[("r_K", "deploy-key-value")])).unwrap();
+        let mut with_plain = inputs(&[("r_K", "deploy-key-value")]);
+        with_plain.values.insert("repo_count".into(), json!("1"));
+        check_json_variables(&text, &with_plain).unwrap_err();
+        assert!(!text.contains("deploy-key-value"));
+    }
+
+    #[test]
+    fn a_lava_leaf_with_no_secrets_renders_unchanged() {
+        let mut body = lava_body();
+        declare_secret_variables(&mut body, &lava_leaf(&[])).unwrap();
+        assert_eq!(body, lava_body());
+    }
+
+    #[test]
+    fn a_secret_variable_the_body_already_declares_is_refused() {
+        let mut body = lava_body();
+        body["variable"] = json!({"r_K": {"type": "string"}});
+        let err = declare_secret_variables(&mut body, &lava_leaf(&["r_K"])).unwrap_err();
+        assert!(err.to_string().contains("r_K"), "{err}");
     }
 }
