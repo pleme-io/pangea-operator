@@ -468,6 +468,7 @@ pub struct MagmaExecutorConfig<S: StateBackend + ?Sized> {
     pub provider_guard: crate::executor::provider_guard::ProviderGuardConfig,
     pub provider_factory: Option<Arc<dyn magma_apply::engine::ProviderFactory>>,
     pub input_variables: crate::executor::input_variables::InputVariables,
+    pub declared_outputs: bool,
 }
 
 impl<S: StateBackend + ?Sized> Default for MagmaExecutorConfig<S>
@@ -492,6 +493,7 @@ where
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
             input_variables: Default::default(),
+            declared_outputs: false,
         }
     }
 }
@@ -515,6 +517,7 @@ impl<S: StateBackend + ?Sized> Clone for MagmaExecutorConfig<S> {
             provider_guard: self.provider_guard,
             provider_factory: self.provider_factory.clone(),
             input_variables: self.input_variables.clone(),
+            declared_outputs: self.declared_outputs,
         }
     }
 }
@@ -1781,6 +1784,43 @@ pub(crate) fn planned_changes_from_magma_plan(
         .collect()
 }
 
+pub(crate) fn declared_outputs(
+    cfg: &magma_config::Config,
+    state: &magma_types::State,
+) -> std::result::Result<serde_json::Map<String, serde_json::Value>, Vec<String>> {
+    let mut map = magma_config::state_resolution_map(state);
+    if let Ok(values) = cfg.variable_values() {
+        magma_config::insert_variables_into_resolution_map(&mut map, &values);
+    }
+    let mut names: Vec<&String> = cfg.outputs.keys().collect();
+    names.sort();
+    let mut outputs = serde_json::Map::new();
+    let mut unresolved = Vec::new();
+    for name in names {
+        let decl = &cfg.outputs[name];
+        match magma_config::resolve_config(&decl.value, &map) {
+            Ok(_) if decl.sensitive => {
+                outputs.insert(
+                    name.clone(),
+                    serde_json::json!({ "value": null, "sensitive": true }),
+                );
+            }
+            Ok(value) => {
+                outputs.insert(
+                    name.clone(),
+                    serde_json::json!({ "value": value, "sensitive": false }),
+                );
+            }
+            Err(_) => unresolved.push(name.clone()),
+        }
+    }
+    if unresolved.is_empty() {
+        Ok(outputs)
+    } else {
+        Err(unresolved)
+    }
+}
+
 /// An empty state — the fallback when the pre-apply state read fails.
 ///
 /// `magma_types::State` has no `Default` (a lineage is a real identity, not
@@ -2664,13 +2704,30 @@ where
         Ok(ok_tofu_result(stdout, started))
     }
 
-    async fn output(&self, _work_dir: &Path) -> Result<TofuResult> {
+    async fn output(&self, work_dir: &Path) -> Result<TofuResult> {
         let started = Instant::now();
         let backend = self.make_backend();
         self.ensure_state_table().await?;
         let state = magma_backend::Backend::read_state(&backend)
             .await
             .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
+        if self.cfg.declared_outputs {
+            let cfg = self.load_config_routed(work_dir).await?;
+            return Ok(match declared_outputs(&cfg, &state) {
+                Ok(outputs) => ok_tofu_result(
+                    serde_json::to_string_pretty(&serde_json::Value::Object(outputs))
+                        .map_err(|e| Error::MagmaExecution(format!("encode outputs: {e}")))?,
+                    started,
+                ),
+                Err(unresolved) => err_tofu_result(
+                    format!(
+                        "declared outputs do not resolve against state: {}\n",
+                        unresolved.join(", ")
+                    ),
+                    started,
+                ),
+            });
+        }
         let outputs: serde_json::Map<String, serde_json::Value> = state
             .outputs
             .iter()
@@ -3413,6 +3470,7 @@ mod tests {
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
             input_variables: Default::default(),
+            declared_outputs: false,
         }
     }
 
@@ -3469,6 +3527,115 @@ mod tests {
         let plan2 = exec.plan(tmp.path(), None, &[]).await.unwrap();
         assert!(plan2.success);
         assert_eq!(plan2.exit_code, 0, "second plan should be a no-op");
+    }
+
+    fn outputs_workspace(outputs: serde_json::Value) -> serde_json::Value {
+        json!({
+            "provider": { "aws": { "region": "us-east-1" } },
+            "resource": { "aws_iam_role": { "node": { "name": "mexec" } } },
+            "output": outputs,
+        })
+    }
+
+    async fn applied_then_clean(
+        exec: &MagmaExecutor<InMemoryStateBackend>,
+        dir: &Path,
+    ) {
+        assert_eq!(exec.plan(dir, None, &[]).await.unwrap().exit_code, 2);
+        assert!(exec.apply(dir, None, true).await.unwrap().success);
+        assert_eq!(
+            exec.plan(dir, None, &[]).await.unwrap().exit_code,
+            0,
+            "the second plan must be a no-op"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_clean_plan_publishes_declared_outputs_from_state() {
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            declared_outputs: true,
+            ..fixture_config()
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        render_workspace(
+            tmp.path(),
+            &outputs_workspace(json!({
+                "role_name": { "value": "${aws_iam_role.node.name}" },
+                "role_label": { "value": "role-${aws_iam_role.node.name}" },
+            })),
+        )
+        .await;
+        applied_then_clean(&exec, tmp.path()).await;
+
+        let out = exec.output(tmp.path()).await.unwrap();
+        assert!(out.success, "{}", out.stderr);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["role_name"]["value"], json!("mexec"));
+        assert_eq!(v["role_label"]["value"], json!("role-mexec"));
+        assert_eq!(v["role_name"]["sensitive"], json!(false));
+    }
+
+    #[tokio::test]
+    async fn declared_outputs_publish_nothing_while_a_referenced_resource_is_absent() {
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            declared_outputs: true,
+            ..fixture_config()
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        render_workspace(
+            tmp.path(),
+            &outputs_workspace(json!({
+                "role_name": { "value": "${aws_iam_role.node.name}" },
+            })),
+        )
+        .await;
+        exec.plan(tmp.path(), None, &[]).await.unwrap();
+
+        let out = exec.output(tmp.path()).await.unwrap();
+        assert!(!out.success, "an unresolved output must not publish");
+        assert!(out.stderr.contains("role_name"), "{}", out.stderr);
+    }
+
+    #[tokio::test]
+    async fn a_sensitive_declared_output_publishes_no_value() {
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            declared_outputs: true,
+            ..fixture_config()
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        render_workspace(
+            tmp.path(),
+            &outputs_workspace(json!({
+                "role_name": { "value": "${aws_iam_role.node.name}", "sensitive": true },
+            })),
+        )
+        .await;
+        applied_then_clean(&exec, tmp.path()).await;
+
+        let out = exec.output(tmp.path()).await.unwrap();
+        assert!(out.success, "{}", out.stderr);
+        assert!(!out.stdout.contains("mexec"), "{}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["role_name"]["sensitive"], json!(true));
+    }
+
+    #[tokio::test]
+    async fn without_declared_publication_output_reads_only_the_state_row() {
+        let exec = MagmaExecutor::new(fixture_config());
+        let tmp = tempfile::tempdir().unwrap();
+        render_workspace(
+            tmp.path(),
+            &outputs_workspace(json!({
+                "role_name": { "value": "${aws_iam_role.node.name}" },
+            })),
+        )
+        .await;
+        applied_then_clean(&exec, tmp.path()).await;
+
+        let out = exec.output(tmp.path()).await.unwrap();
+        assert!(out.success);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v, json!({}), "off is the behaviour before outputPublication existed");
     }
 
     #[tokio::test]
@@ -4461,6 +4628,7 @@ mod tests {
                 provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
                 provider_factory: None,
                 input_variables: Default::default(),
+                declared_outputs: false,
             })
         };
 
@@ -4534,6 +4702,7 @@ mod tests {
                 provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
                 provider_factory: None,
                 input_variables: Default::default(),
+                declared_outputs: false,
             })
         };
 
@@ -4651,6 +4820,7 @@ mod tests {
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
             input_variables: Default::default(),
+            declared_outputs: false,
         };
         let exec = MagmaExecutor::new(cfg.clone());
         let tmp = tempfile::tempdir().unwrap();
@@ -4713,6 +4883,7 @@ mod tests {
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: None,
             input_variables: Default::default(),
+            declared_outputs: false,
         };
         let exec = MagmaExecutor::new(cfg);
         let tmp = tempfile::tempdir().unwrap();
@@ -5415,6 +5586,7 @@ mod provider_guard_tests {
             provider_guard,
             provider_factory: Some(factory),
             input_variables: Default::default(),
+            declared_outputs: false,
         });
         seed_state(&exec, names).await;
         let dir = tempfile::tempdir().unwrap();
@@ -5849,6 +6021,7 @@ mod input_variable_tests {
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: Some(Arc::new(factory)),
             input_variables: inputs,
+            declared_outputs: false,
         });
         let dir = tempfile::tempdir().unwrap();
         tokio::fs::write(dir.path().join("main.tf.json"), body.to_string())
@@ -6110,6 +6283,7 @@ mod proof_tests {
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             provider_factory: Some(Arc::new(factory)),
             input_variables: Default::default(),
+            declared_outputs: false,
         });
         let dir = tempfile::tempdir().unwrap();
         tokio::fs::write(

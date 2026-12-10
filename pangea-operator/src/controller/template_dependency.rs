@@ -103,6 +103,22 @@ pub fn resolve_dependency_vars(
     out
 }
 
+#[must_use]
+pub fn published_values(outputs: &VariableMap) -> VariableMap {
+    outputs
+        .iter()
+        .map(|(k, v)| {
+            let value = match v {
+                Value::Object(envelope) if envelope.contains_key("value") => {
+                    envelope["value"].clone()
+                }
+                other => other.clone(),
+            };
+            (k.clone(), value)
+        })
+        .collect()
+}
+
 /// The distinct set of upstream templates a ref-map depends on — the edges the
 /// cross-template run-all DAG (P3) is built from.
 #[must_use]
@@ -145,6 +161,23 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn a_declared_publication_resolves_to_the_value_not_the_envelope() {
+        let r = refs(&[("vpc_id", "net", "vpc_id", None)]);
+        let published: VariableMap = [(
+            "vpc_id".to_string(),
+            json!({"value": "vpc-123", "sensitive": false}),
+        )]
+        .into_iter()
+        .collect();
+        let up: UpstreamOutputs = [("net".to_string(), published_values(&published))]
+            .into_iter()
+            .collect();
+        let res = resolve_dependency_vars(&r, &up);
+        assert_eq!(res.resolved["vpc_id"], json!("vpc-123"));
+        assert!(res.fully_satisfied());
     }
 
     #[test]

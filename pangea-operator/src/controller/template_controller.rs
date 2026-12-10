@@ -1233,6 +1233,11 @@ pub(crate) async fn resolve_template_dependencies(
                 kube::Api::namespaced(state.client.clone(), up_ns);
             if let Ok(Some(up)) = up_api.get_opt(&up_name).await {
                 if let Some(outs) = up.status.as_ref().and_then(|s| s.outputs.clone()) {
+                    let outs = if crate::controller::template::outputs::publishes_declared(&up) {
+                        crate::controller::template_dependency::published_values(&outs)
+                    } else {
+                        outs
+                    };
                     upstream.insert(up_name, outs);
                 }
             }
@@ -3379,6 +3384,13 @@ async fn handle_planning(
 
     if !has_changes {
         info!("No changes detected");
+        crate::controller::template::outputs::publish_on_clean_plan(
+            template,
+            &runner.iac_executor(),
+            &workspace.path,
+            state,
+        )
+        .await;
         update_phase(template, Phase::Ready, state).await?;
         record_reconcile_cycle(
             template,
@@ -4499,6 +4511,11 @@ async fn handle_applying(
                 serde_json::from_str(&output_result.stdout).ok()
             }
             _ => None,
+        };
+        let outputs = if crate::controller::template::outputs::publishes_declared(template) {
+            outputs.or_else(|| template.status.as_ref().and_then(|s| s.outputs.clone()))
+        } else {
+            outputs
         };
 
         // The apply realized whatever the last compile produced —
@@ -6187,6 +6204,15 @@ async fn handle_ready(
     match action {
         SettlingAction::AcceptSettled => {
             debug!("No drift detected — system has settled");
+            if !plan_result.has_changes {
+                crate::controller::template::outputs::publish_on_clean_plan(
+                    template,
+                    &runner.iac_executor(),
+                    &workspace.path,
+                    state,
+                )
+                .await;
+            }
             Ok(ReconcileAction::Requeue(
                 crate::controller::template::leaf::drift_requeue_after_check(
                     state, template, interval,
@@ -8496,6 +8522,7 @@ mod is_plan_approved_tests {
             auto_approve: false,
             spec_approved_plan_hash: approved.map(str::to_string),
             plan_posture: Default::default(),
+            output_publication: Default::default(),
             clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
@@ -9814,6 +9841,7 @@ mod state_continuity_breach_tests {
             auto_approve: true,
             spec_approved_plan_hash: None,
             plan_posture: Default::default(),
+            output_publication: Default::default(),
             clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
@@ -10861,6 +10889,7 @@ mod compile_front_end_tests {
                 variables: None,
                 spec_approved_plan_hash: None,
                 plan_posture: Default::default(),
+                output_publication: Default::default(),
                 clean_proof_applies: None,
                 auto_approve: false,
                 refresh_interval: "5m".to_string(),

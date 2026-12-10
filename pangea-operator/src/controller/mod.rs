@@ -744,6 +744,7 @@ impl ControllerState {
             provider_guard: crate::executor::provider_guard::settings(),
             provider_factory: None,
             input_variables,
+            declared_outputs: !template.spec.output_publication.is_state_row(),
         };
 
         Arc::new(MagmaExecutor::new(cfg)) as Arc<dyn IacExecutor>

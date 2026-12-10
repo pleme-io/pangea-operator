@@ -313,6 +313,12 @@ spec:
                   - secretRef
                   type: object
                 type: array
+              outputPublication:
+                description: '`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply. `declared` (magma only) evaluates every `output` the rendered config declares against the state of the leaf and publishes the result to `status.outputs`: after an apply, and on a plan with no changes when the state already holds every resource an output references. The publication is all or nothing: if one declared output does not resolve, nothing is published and `status.outputs` keeps its last value. A sensitive output is published with a null value. Downstream `variableRefs` read these outputs, so a leaf with `declared` lets its dependents plan without `mockOutput`.'
+                enum:
+                - stateRow
+                - declared
+                type: string
               pangeaNamespace:
                 description: Pangea namespace for state isolation. This determines the PostgreSQL schema used for state storage.
                 type: string

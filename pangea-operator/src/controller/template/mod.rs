@@ -18,6 +18,7 @@ pub mod inputs;
 pub mod leaf;
 pub mod leaf_gate;
 pub mod output_bindings;
+pub mod outputs;
 pub mod pass;
 pub mod pass_driver;
 pub mod pass_registry;

@@ -186,6 +186,12 @@ pub struct InfrastructureTemplateSpec {
     )]
     pub clean_proof_applies: Option<bool>,
 
+    #[serde(default, skip_serializing_if = "OutputPublication::is_state_row")]
+    #[schemars(
+        description = "`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply. `declared` (magma only) evaluates every `output` the rendered config declares against the state of the leaf and publishes the result to `status.outputs`: after an apply, and on a plan with no changes when the state already holds every resource an output references. The publication is all or nothing: if one declared output does not resolve, nothing is published and `status.outputs` keeps its last value. A sensitive output is published with a null value. Downstream `variableRefs` read these outputs, so a leaf with `declared` lets its dependents plan without `mockOutput`."
+    )]
+    pub output_publication: OutputPublication,
+
     /// Interval for drift detection checks.
     /// Defaults to "5m" (5 minutes).
     #[serde(default = "default_refresh_interval")]
@@ -2738,6 +2744,20 @@ pub enum PolicyDecision {
     RequireApproval,
     /// Mark the template Failed; never apply this plan. Strongest gate.
     Refuse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum OutputPublication {
+    #[default]
+    StateRow,
+    Declared,
+}
+
+impl OutputPublication {
+    pub fn is_state_row(&self) -> bool {
+        matches!(self, OutputPublication::StateRow)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
