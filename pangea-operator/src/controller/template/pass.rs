@@ -697,6 +697,21 @@ pub fn parked_is_alive(pass: PassPhase, parked: bool, now: DateTime<Utc>) -> Pas
     }
 }
 
+#[must_use]
+pub fn awaiting_is_alive(pass: PassPhase, awaiting: bool, now: DateTime<Utc>) -> PassPhase {
+    match pass {
+        PassPhase::Planning {
+            generation, queued, ..
+        } if awaiting => PassPhase::Planning {
+            generation,
+            started_at: now,
+            heartbeat: now,
+            queued,
+        },
+        other => other,
+    }
+}
+
 pub fn project_status_parked(
     status: &InfrastructureTemplateStatus,
     live_generation: i64,
@@ -704,7 +719,22 @@ pub fn project_status_parked(
     deadlines: &Deadlines,
     parked: bool,
 ) -> StatusProjection {
-    let stored = parked_is_alive(stored_pass(status, now), parked, now);
+    project_status_held(status, live_generation, now, deadlines, parked, false)
+}
+
+pub fn project_status_held(
+    status: &InfrastructureTemplateStatus,
+    live_generation: i64,
+    now: DateTime<Utc>,
+    deadlines: &Deadlines,
+    parked: bool,
+    awaiting: bool,
+) -> StatusProjection {
+    let stored = awaiting_is_alive(
+        parked_is_alive(stored_pass(status, now), parked, now),
+        awaiting,
+        now,
+    );
     let pass = named_stall(status, stored, now, deadlines)
         .observe(live_generation, now)
         .watchdog(now, deadlines);
@@ -1219,6 +1249,38 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn receipt_2026_12_10_a_pass_awaiting_approval_meets_neither_the_heartbeat_nor_the_backstop() {
+        let mut status = stale_ready_status();
+        status.pass = Some(sample(PassKind::Planning, 20).to_status());
+        let d = Deadlines::default();
+        let requeued = at(d.heartbeat.num_seconds() + 30);
+        let lost = project_status_held(&status, 20, requeued, &d, false, false);
+        assert_eq!(stall_of(&lost), Some(StallState::HeartbeatLost));
+        let waiting = project_status_held(&status, 20, requeued, &d, false, true);
+        assert_eq!(waiting.pass.kind(), PassKind::Planning);
+        assert_eq!(status_of(&waiting.conditions, "Stalled"), "False");
+        assert!(projection_patch(&status, &waiting)
+            .and_then(|p| p.get("pass").cloned())
+            .is_none());
+        let overnight = at(d.backstop.num_seconds() + 3600);
+        let backstop = project_status_held(&status, 20, overnight, &d, true, false);
+        assert_eq!(stall_of(&backstop), Some(StallState::Unnamed));
+        let still = project_status_held(&status, 20, overnight, &d, true, true);
+        assert_eq!(still.pass.kind(), PassKind::Planning);
+    }
+
+    #[test]
+    fn awaiting_is_alive_touches_only_a_planning_pass() {
+        let applying = sample(PassKind::Applying, 20);
+        assert_eq!(awaiting_is_alive(applying.clone(), true, at(900)), applying);
+        let planning = sample(PassKind::Planning, 20);
+        assert_eq!(
+            awaiting_is_alive(planning.clone(), false, at(900)),
+            planning
+        );
     }
 
     #[test]

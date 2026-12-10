@@ -429,6 +429,8 @@ pub struct ReactiveConfig {
     #[serde(default = "default_on")]
     pub held_pass_beats: bool,
     #[serde(default = "default_on")]
+    pub approval_wait_alive: bool,
+    #[serde(default = "default_on")]
     pub watchdog_fresh_view: bool,
     #[serde(default = "default_on")]
     pub settled_check_restores_ready: bool,
@@ -454,6 +456,7 @@ impl Default for ReactiveConfig {
             parked_pass_alive: true,
             watchdog_from_store: true,
             held_pass_beats: true,
+            approval_wait_alive: true,
             watchdog_fresh_view: true,
             settled_check_restores_ready: true,
             watchdog_width: default_watchdog_width(),
@@ -921,6 +924,8 @@ struct ReactiveOverlay {
     #[serde(skip_serializing_if = "Option::is_none")]
     held_pass_beats: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    approval_wait_alive: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     watchdog_fresh_view: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     settled_check_restores_ready: Option<bool>,
@@ -1073,6 +1078,7 @@ impl EnvOverlay {
                 parked_pass_alive: env_parse::<bool>("PANGEA_PARKED_PASS_ALIVE"),
                 watchdog_from_store: env_parse::<bool>("PANGEA_WATCHDOG_FROM_STORE"),
                 held_pass_beats: env_parse::<bool>("PANGEA_HELD_PASS_BEATS"),
+                approval_wait_alive: env_parse::<bool>("PANGEA_APPROVAL_WAIT_ALIVE"),
                 watchdog_fresh_view: env_parse::<bool>("PANGEA_WATCHDOG_FRESH_VIEW"),
                 settled_check_restores_ready: env_parse::<bool>(
                     "PANGEA_SETTLED_CHECK_RESTORES_READY",
@@ -1249,6 +1255,7 @@ impl TieredConfig for OperatorConfig {
                 parked_pass_alive: false,
                 watchdog_from_store: false,
                 held_pass_beats: false,
+                approval_wait_alive: false,
                 watchdog_fresh_view: false,
                 settled_check_restores_ready: false,
                 watchdog_width: 1,
@@ -2086,6 +2093,26 @@ mod tests {
         let v = OperatorConfig::resolve().into_value();
         std::env::remove_var("PANGEA_HELD_PASS_BEATS");
         assert!(!v.reactive.held_pass_beats);
+    }
+
+    #[test]
+    fn approval_wait_alive_defaults_on_and_turns_off_by_file_and_env() {
+        let _g = ENV_GUARD.lock().unwrap();
+        assert!(
+            OperatorConfig::prescribed_default()
+                .reactive
+                .approval_wait_alive
+        );
+        assert!(!OperatorConfig::bare().reactive.approval_wait_alive);
+        let path = scratch_file("approval-wait", "reactive:\n  approval_wait_alive: false\n");
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        assert!(!r.resolution.into_value().reactive.approval_wait_alive);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var("PANGEA_APPROVAL_WAIT_ALIVE", "false");
+        let v = OperatorConfig::resolve().into_value();
+        std::env::remove_var("PANGEA_APPROVAL_WAIT_ALIVE");
+        assert!(!v.reactive.approval_wait_alive);
     }
 
     #[test]

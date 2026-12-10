@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 use tracing::{debug, info, warn};
 
 use super::events::record_event;
-use super::pass::{project_status_parked, projection_patch, stored_pass, Deadlines, PassPhase};
+use super::pass::{projection_patch, stored_pass, Deadlines, PassPhase};
 use super::pass_registry::{pass_key, PassRegistry};
 use crate::controller::ControllerState;
 use crate::crd::{InfrastructureTemplate, PassKind, PassStatus, Phase, StallState};
@@ -316,6 +316,27 @@ pub fn held_pass_beats() -> bool {
     HELD_PASS_BEATS.load(Ordering::Relaxed)
 }
 
+static APPROVAL_WAIT_ALIVE: AtomicBool = AtomicBool::new(true);
+
+pub fn set_approval_wait_alive(on: bool) {
+    APPROVAL_WAIT_ALIVE.store(on, Ordering::Relaxed);
+}
+
+#[must_use]
+pub fn approval_wait_alive() -> bool {
+    APPROVAL_WAIT_ALIVE.load(Ordering::Relaxed)
+}
+
+#[must_use]
+pub fn approval_wait_holds(template: &InfrastructureTemplate, running: bool, on: bool) -> bool {
+    on && !running
+        && template
+            .status
+            .as_ref()
+            .and_then(|s| s.phase)
+            .is_some_and(|phase| super::reactive_policy::is_awaiting_plan_approval(template, phase))
+}
+
 static WATCHDOG_FRESH_VIEW: AtomicBool = AtomicBool::new(true);
 static WATCHDOG_WIDTH: AtomicUsize = AtomicUsize::new(16);
 
@@ -405,7 +426,21 @@ pub fn watch_patch(
     held: bool,
     on: bool,
 ) -> (super::pass::StatusProjection, Option<serde_json::Value>) {
-    let projection = project_status_parked(status, live, now, d, held);
+    watch_patch_held(status, live, now, d, held, false, on)
+}
+
+#[must_use]
+pub fn watch_patch_held(
+    status: &crate::crd::InfrastructureTemplateStatus,
+    live: i64,
+    now: chrono::DateTime<Utc>,
+    d: &Deadlines,
+    held: bool,
+    awaiting: bool,
+    on: bool,
+) -> (super::pass::StatusProjection, Option<serde_json::Value>) {
+    let held = held || awaiting;
+    let projection = super::pass::project_status_held(status, live, now, d, held, awaiting);
     let mut patch = projection_patch(status, &projection);
     let same_kind = status
         .pass
@@ -655,7 +690,12 @@ async fn watch_one(
             d.heartbeat,
             beats,
         );
-    let (projection, watched_patch) = watch_patch(status, live, now, d, held, beats);
+    let awaiting = approval_wait_holds(
+        template,
+        state.passes.holds(&pass_key(&namespace, &name)),
+        approval_wait_alive(),
+    );
+    let (projection, watched_patch) = watch_patch_held(status, live, now, d, held, awaiting, beats);
     let labels = [name.as_str(), namespace.as_str()];
     state.metrics.live.publish_parked(&name, &namespace, parked);
     let was_stalled = status
@@ -1454,6 +1494,106 @@ mod tests {
             PassPhase::Stalled { state, .. } => Some(*state),
             _ => None,
         }
+    }
+
+    fn awaiting_template(
+        phase: &str,
+        pending: Option<&str>,
+        approved: Option<&str>,
+        status: crate::crd::InfrastructureTemplateStatus,
+    ) -> InfrastructureTemplate {
+        let mut spec = serde_json::json!({
+            "source": { "inline": "ignored" },
+            "pangeaNamespace": "test",
+        });
+        if let Some(h) = approved {
+            spec["approvedPlanHash"] = serde_json::json!(h);
+        }
+        let mut t: InfrastructureTemplate = serde_json::from_value(serde_json::json!({
+            "apiVersion": "pangea.pleme.io/v1alpha1",
+            "kind": "InfrastructureTemplate",
+            "metadata": { "name": "eks-kms", "namespace": "default", "generation": 3 },
+            "spec": spec,
+        }))
+        .unwrap();
+        let mut status = status;
+        status.phase = Some(serde_json::from_value(serde_json::json!(phase)).unwrap());
+        status.pending_plan_hash = pending.map(str::to_string);
+        t.status = Some(status);
+        t
+    }
+
+    #[test]
+    fn receipt_2026_12_10_a_pass_awaiting_approval_is_not_heartbeat_lost_between_its_requeues() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let status = planning_since(now, 1830, 331);
+        let waiting = awaiting_template("Planning", Some("37a08a335bc1"), None, status.clone());
+        assert!(approval_wait_holds(&waiting, false, true));
+        let (alive, patch) = watch_patch_held(&status, 3, now, &d, false, true, true);
+        assert_eq!(alive.pass.kind(), PassKind::Planning);
+        let patch = patch.expect("an approval wait with an old stored beat writes it");
+        assert_eq!(
+            patch["status"]["pass"]["heartbeatAt"],
+            serde_json::json!(now)
+        );
+        assert!(
+            patch["status"]["pass"]["kind"].is_null(),
+            "only the beat: {patch}"
+        );
+        let off = approval_wait_holds(&waiting, false, false);
+        let (old, _) = watch_patch_held(&status, 3, now, &d, false, off, true);
+        assert_eq!(stall_of(&old.pass), Some(StallState::HeartbeatLost));
+    }
+
+    #[test]
+    fn an_approval_wait_holds_only_a_planning_template_no_reconcile_owns_on_an_unapproved_hash() {
+        let status = crate::crd::InfrastructureTemplateStatus::default;
+        let pending = Some("37a08a335bc1");
+        assert!(!approval_wait_holds(
+            &awaiting_template("Planning", pending, None, status()),
+            true,
+            true
+        ));
+        assert!(!approval_wait_holds(
+            &awaiting_template("Planning", pending, pending, status()),
+            false,
+            true
+        ));
+        assert!(!approval_wait_holds(
+            &awaiting_template("Ready", pending, None, status()),
+            false,
+            true
+        ));
+        assert!(!approval_wait_holds(
+            &awaiting_template("Planning", None, None, status()),
+            false,
+            true
+        ));
+    }
+
+    #[test]
+    fn an_auto_apply_leaf_is_judged_as_before_by_default() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let status = planning_since(now, 400, 331);
+        let leaf = awaiting_template("Planning", None, None, status.clone());
+        let awaiting = approval_wait_holds(&leaf, false, approval_wait_alive());
+        assert!(!awaiting);
+        let (held, _) = watch_patch_held(&status, 3, now, &d, false, awaiting, true);
+        let (before, _) = watch_patch(&status, 3, now, &d, false, true);
+        assert_eq!(held.pass, before.pass);
+        assert_eq!(stall_of(&held.pass), Some(StallState::HeartbeatLost));
+    }
+
+    #[test]
+    fn approval_wait_alive_defaults_on_and_its_setter_turns_it_off() {
+        assert!(approval_wait_alive());
+        set_approval_wait_alive(false);
+        let off = approval_wait_alive();
+        set_approval_wait_alive(true);
+        assert!(!off);
+        assert!(approval_wait_alive());
     }
 
     #[test]
