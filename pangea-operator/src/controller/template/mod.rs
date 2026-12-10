@@ -30,3 +30,4 @@ pub mod secret_files;
 pub mod secret_value;
 pub mod secret_variables;
 pub mod status;
+pub mod teardown;

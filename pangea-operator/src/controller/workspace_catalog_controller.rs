@@ -158,7 +158,12 @@ async fn reconcile(wsc: Arc<WorkspaceCatalog>, ctx: Arc<Context>) -> Result<Acti
     let lp = ListParams::default().labels(&label_selector);
     let mut templates = tmpl_api.list(&lp).await?;
     if crate::controller::template::leaf::settings().adopt {
-        let patches = crate::controller::template::leaf::adoption_patches(&wsc, &templates.items);
+        let mut patches =
+            crate::controller::template::leaf::adoption_patches(&wsc, &templates.items);
+        patches.extend(crate::controller::template::leaf::release_patches(
+            &wsc,
+            &templates.items,
+        ));
         if !patches.is_empty() {
             for (ns, leaf, patch) in &patches {
                 let api: Api<InfrastructureTemplate> = Api::namespaced(ctx.client.clone(), ns);
@@ -166,10 +171,10 @@ async fn reconcile(wsc: Arc<WorkspaceCatalog>, ctx: Arc<Context>) -> Result<Acti
                     .patch(leaf, &PatchParams::default(), &Patch::Merge(patch))
                     .await
                 {
-                    warn!(workspace = %name, leaf = %leaf, error = %e, "adopting a declared leaf failed");
+                    warn!(workspace = %name, leaf = %leaf, error = %e, "reconciling a declared leaf's catalog ownership failed");
                 }
             }
-            info!(workspace = %name, adopted = patches.len(), "adopted declared leaves");
+            info!(workspace = %name, patched = patches.len(), "reconciled declared leaves' catalog ownership");
             templates = tmpl_api.list(&lp).await?;
         }
     }

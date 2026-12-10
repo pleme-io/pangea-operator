@@ -274,6 +274,12 @@ spec:
                       Empty map = fall through to operator-bundled defaults.
                     type: object
                 type: object
+              lifecycle:
+                description: '`ephemeral` (default) is the behaviour before this field existed: the WorkspaceCatalog of the leaf owns it, so deleting the catalog deletes the leaf, and a deletion of the leaf follows destroyProtection and destroyAuthorization. `persistent` keeps the leaf out of every environment teardown: the catalog never owns it and removes an ownerReference it already holds, so deleting the catalog does not delete it, and a deletion of the leaf itself never destroys, whatever destroyProtection and destroyAuthorization say. Its state row, its infrastructure and its status.outputs stay, and a rebuilt environment reads them through variableRefs. Use it for objects whose deletion is slow or lossy, such as KMS keys and their aliases. Set it back to `ephemeral` before a deliberate destroy.'
+                enum:
+                - ephemeral
+                - persistent
+                type: string
               outputBindings:
                 description: |-
                   Publish selected `status.outputs` to user-defined K8s Secrets after every successful apply. Each binding picks a single output address and writes it to a named Secret/key in any namespace the operator has reach to.

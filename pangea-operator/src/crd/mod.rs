@@ -41,7 +41,7 @@ pub use infrastructure_template::{
     ConflictResolution, ConflictResolutionPolicy, ConflictRule, CycleSummary, Dialect, DriftAction,
     DriftDetail, GitHubCredentials, GitRepositoryRef, ImportPolicy, InfrastructureTemplate,
     InfrastructureTemplateSpec, InfrastructureTemplateStatus, KubernetesCredentialSource,
-    KubernetesCredentials, KubernetesEks, Outcome, OutputBinding, OutputPublication, OutputSecretRef,
+    KubernetesCredentials, KubernetesEks, LeafLifecycle, Outcome, OutputBinding, OutputPublication, OutputSecretRef,
     Phase,
     PlanPosture, PolicyDecision, PolicyEvaluation, PolicyMatch, PolicyRule, PorkbunCredentials,
     ProfileResult, ProofReceipt, ProviderCredentials, ProviderKind, ReconcileCycle,

@@ -39,4 +39,6 @@
 # a082e0b --generate-crds; 15/15 match. EMPTY again.
 # 2026-12-10: infrastructuretemplates gains spec.outputPublication (stateRow|declared). Additive.
 # Until helmworks regenerates the chart CRD the apiserver prunes it, so every leaf stays stateRow.
+# 2026-12-10: infrastructuretemplates gains spec.lifecycle (ephemeral|persistent). Additive.
+# Until helmworks regenerates the chart CRD the apiserver prunes it, so every leaf stays ephemeral.
 infrastructuretemplates.pangea.pleme.io

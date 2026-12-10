@@ -283,6 +283,7 @@ async fn reconcile_flow(
                             spec_approved_plan_hash: None,
                             plan_posture: Default::default(),
                             output_publication: Default::default(),
+                            lifecycle: Default::default(),
                             clean_proof_applies: None,
                             refresh_interval: step
                                 .refresh_interval

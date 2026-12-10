@@ -244,6 +244,14 @@ pub const fn deletion_decision(
     }
 }
 
+#[must_use]
+pub const fn effective_destroy_protection(
+    destroy_protection: bool,
+    lifecycle: crate::crd::LeafLifecycle,
+) -> bool {
+    destroy_protection || matches!(lifecycle, crate::crd::LeafLifecycle::Persistent)
+}
+
 /// Is this namespace terminating?
 ///
 /// Exists for exactly one decision: whether a CR's deletion was driven by its

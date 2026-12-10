@@ -192,6 +192,12 @@ pub struct InfrastructureTemplateSpec {
     )]
     pub output_publication: OutputPublication,
 
+    #[serde(default, skip_serializing_if = "LeafLifecycle::is_ephemeral")]
+    #[schemars(
+        description = "`ephemeral` (default) is the behaviour before this field existed: the WorkspaceCatalog of the leaf owns it, so deleting the catalog deletes the leaf, and a deletion of the leaf follows destroyProtection and destroyAuthorization. `persistent` keeps the leaf out of every environment teardown: the catalog never owns it and removes an ownerReference it already holds, so deleting the catalog does not delete it, and a deletion of the leaf itself never destroys, whatever destroyProtection and destroyAuthorization say. Its state row, its infrastructure and its status.outputs stay, and a rebuilt environment reads them through variableRefs. Use it for objects whose deletion is slow or lossy, such as KMS keys and their aliases. Set it back to `ephemeral` before a deliberate destroy."
+    )]
+    pub lifecycle: LeafLifecycle,
+
     /// Interval for drift detection checks.
     /// Defaults to "5m" (5 minutes).
     #[serde(default = "default_refresh_interval")]
@@ -2744,6 +2750,24 @@ pub enum PolicyDecision {
     RequireApproval,
     /// Mark the template Failed; never apply this plan. Strongest gate.
     Refuse,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum LeafLifecycle {
+    #[default]
+    Ephemeral,
+    Persistent,
+}
+
+impl LeafLifecycle {
+    pub fn is_ephemeral(&self) -> bool {
+        matches!(self, LeafLifecycle::Ephemeral)
+    }
+
+    pub fn is_persistent(&self) -> bool {
+        matches!(self, LeafLifecycle::Persistent)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]

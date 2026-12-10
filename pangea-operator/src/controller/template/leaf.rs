@@ -498,7 +498,7 @@ pub fn membership(template: &InfrastructureTemplate, catalog_found: bool) -> Mem
             o.iter()
                 .any(|r| r.kind == "WorkspaceCatalog" && &r.name == catalog)
         });
-    if !owned {
+    if !owned && !(template.spec.lifecycle.is_persistent() && catalog_found) {
         return Membership::Standalone;
     }
     if catalog_found {
@@ -675,6 +675,37 @@ pub fn adoption_patches(
                 t.name_any(),
                 serde_json::json!({"metadata": {"ownerReferences": owners}}),
             )
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn release_patches(
+    catalog: &WorkspaceCatalog,
+    templates: &[InfrastructureTemplate],
+) -> Vec<(String, String, serde_json::Value)> {
+    let name = catalog.name_any();
+    templates
+        .iter()
+        .filter(|t| t.spec.lifecycle.is_persistent())
+        .filter_map(|t| {
+            let owners = t.metadata.owner_references.as_ref()?;
+            let held = owners
+                .iter()
+                .any(|o| o.kind == "WorkspaceCatalog" && o.name == name);
+            if !held {
+                return None;
+            }
+            let kept: Vec<serde_json::Value> = owners
+                .iter()
+                .filter(|o| !(o.kind == "WorkspaceCatalog" && o.name == name))
+                .map(|o| serde_json::to_value(o).unwrap_or_default())
+                .collect();
+            Some((
+                t.namespace().unwrap_or_default(),
+                t.name_any(),
+                serde_json::json!({"metadata": {"ownerReferences": kept}}),
+            ))
         })
         .collect()
 }
@@ -1785,6 +1816,29 @@ mod tests {
         let mut uidless = catalog(Some("org"), false);
         uidless.metadata.uid = None;
         assert!(adoption_patches(&uidless, &[rendered_leaf("org-a", "a", "x")]).is_empty());
+    }
+
+    #[test]
+    fn a_persistent_leaf_is_never_adopted_and_its_catalog_ownership_is_released() {
+        let mut c = catalog(Some("org"), false);
+        c.metadata.uid = Some("cat-uid".into());
+        let mut unowned = rendered_leaf("org-kms", "kms", "aws_kms_key.main");
+        unowned.spec.lifecycle = crate::crd::LeafLifecycle::Persistent;
+        assert!(adoption_patches(&c, &[unowned.clone()]).is_empty());
+        assert!(matches!(membership(&unowned, true), Membership::Leaf { .. }));
+        assert_eq!(membership(&unowned, false), Membership::Standalone);
+
+        let mut owned = declared_leaf("org-kms", "org", "kms");
+        owned.spec.lifecycle = crate::crd::LeafLifecycle::Persistent;
+        let patches = release_patches(&c, &[owned]);
+        assert_eq!(patches.len(), 1);
+        assert_eq!(
+            patches[0].2["metadata"]["ownerReferences"],
+            serde_json::json!([])
+        );
+
+        let ephemeral = declared_leaf("org-a", "org", "a");
+        assert!(release_patches(&c, &[ephemeral]).is_empty());
     }
 
     fn drift_sweep(to_slot: bool) -> Vec<u32> {

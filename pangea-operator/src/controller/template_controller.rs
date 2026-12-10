@@ -402,6 +402,10 @@ async fn reconcile_template(
     // Handle deletion via finalizer
     if template.metadata.deletion_timestamp.is_some() {
         if has_finalizer(&template) {
+            let protected = crate::controller::effective_destroy_protection(
+                template.spec.destroy_protection,
+                template.spec.lifecycle,
+            );
             // ── TWO KEYS, EVALUATED BEFORE ANY BRANCH ─────────────────────
             //
             // The authority check is hoisted above `destroy_protection` on
@@ -422,13 +426,13 @@ async fn reconcile_template(
             let namespace_terminating_now =
                 crate::controller::namespace_is_terminating(&state.client, &namespace).await;
             let gate = crate::controller::deletion_decision(
-                template.spec.destroy_protection,
+                protected,
                 namespace_terminating_now,
                 authority,
             );
 
             if matches!(authority, crate::controller::DestroyAuthority::Absent)
-                && !template.spec.destroy_protection
+                && !protected
             {
                 warn!(
                     namespace = %namespace,
@@ -446,7 +450,7 @@ async fn reconcile_template(
 
             // Destroy protection: refuse to destroy infrastructure that the
             // operator itself depends on (VPC, EKS, RDS, etc.)
-            if template.spec.destroy_protection {
+            if protected {
                 // ── THE NAMESPACE-TERMINATION DEADLOCK ────────────────────────
                 //
                 // Holding the finalizer forever is correct when a HUMAN deleted
@@ -484,7 +488,7 @@ async fn reconcile_template(
                 // than re-deciding inline — the original bug was an inline
                 // branch on a destructive path that no test could reach.
                 let decision = crate::controller::deletion_decision(
-                    template.spec.destroy_protection,
+                    protected,
                     namespace_terminating,
                     authority,
                 );
@@ -7104,7 +7108,10 @@ async fn handle_destroying(
     state: &ControllerState,
 ) -> Result<ReconcileAction> {
     // Double-check destroy protection (belt-and-suspenders)
-    if template.spec.destroy_protection {
+    if crate::controller::effective_destroy_protection(
+        template.spec.destroy_protection,
+        template.spec.lifecycle,
+    ) {
         warn!("Destroy protection active — blocking destroy");
         return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
     }
@@ -8523,6 +8530,7 @@ mod is_plan_approved_tests {
             spec_approved_plan_hash: approved.map(str::to_string),
             plan_posture: Default::default(),
             output_publication: Default::default(),
+            lifecycle: Default::default(),
             clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
@@ -9842,6 +9850,7 @@ mod state_continuity_breach_tests {
             spec_approved_plan_hash: None,
             plan_posture: Default::default(),
             output_publication: Default::default(),
+            lifecycle: Default::default(),
             clean_proof_applies: None,
             refresh_interval: "10m".to_string(),
             suspend: false,
@@ -10890,6 +10899,7 @@ mod compile_front_end_tests {
                 spec_approved_plan_hash: None,
                 plan_posture: Default::default(),
                 output_publication: Default::default(),
+                lifecycle: Default::default(),
                 clean_proof_applies: None,
                 auto_approve: false,
                 refresh_interval: "5m".to_string(),
