@@ -556,11 +556,111 @@ pub struct MagmaExecutor<S: StateBackend + ?Sized> {
 /// The debounce sets *granularity*, not durability of the final answer: the
 /// apply loop writes the cursor exactly at each yield boundary regardless of
 /// this throttle, so a cycle that ends always records its true frontier.
-struct StoreCheckpointSink {
-    store: Arc<crate::backend::ArtifactStore>,
+struct StoreCheckpointSink<B: magma_backend::Backend, F: FrontierStore + ?Sized> {
+    store: Arc<F>,
+    backend: B,
     schema: String,
     template: String,
     debounce: Debounce,
+}
+
+#[async_trait]
+trait FrontierStore: Send + Sync {
+    async fn put_cursor(
+        &self,
+        schema: &str,
+        template: &str,
+        cursor: &magma_apply::cursor::ApplyCursor,
+    ) -> Result<()>;
+}
+
+#[async_trait]
+impl FrontierStore for crate::backend::ArtifactStore {
+    async fn put_cursor(
+        &self,
+        schema: &str,
+        template: &str,
+        cursor: &magma_apply::cursor::ApplyCursor,
+    ) -> Result<()> {
+        self.put_apply_cursor(schema, template, cursor)
+            .await
+            .map(|_| ())
+    }
+}
+
+async fn persist_frontier<B, F>(
+    backend: &B,
+    store: &F,
+    schema: &str,
+    template: &str,
+    state: &magma_types::State,
+    cursor: &magma_apply::cursor::ApplyCursor,
+) -> Result<()>
+where
+    B: magma_backend::Backend + ?Sized,
+    F: FrontierStore + ?Sized,
+{
+    backend.write_state(state).await.map_err(|e| {
+        Error::MagmaExecution(format!(
+            "write frontier state ({schema}/{template}): {e}"
+        ))
+    })?;
+    store.put_cursor(schema, template, cursor).await
+}
+
+enum Settled {
+    Done(magma_apply::ApplyOutcome),
+    Continue(magma_apply::cursor::ApplyCursor),
+}
+
+async fn settle_cycle<B, F>(
+    outcome: magma_apply::cursor::CycleOutcome,
+    state: &magma_types::State,
+    backend: &B,
+    store: &F,
+    schema: &str,
+    template: &str,
+    cycles: u32,
+) -> Result<Settled>
+where
+    B: magma_backend::Backend + ?Sized,
+    F: FrontierStore + ?Sized,
+{
+    use magma_apply::cursor::CycleOutcome;
+    match outcome {
+        CycleOutcome::Completed { outcome, stats } => {
+            tracing::info!(schema, template, cycles, ?stats, "magma apply: completed");
+            Ok(Settled::Done(outcome))
+        }
+        CycleOutcome::Yielded {
+            cursor,
+            progress,
+            stats,
+            ..
+        } => {
+            persist_frontier(backend, store, schema, template, state, &cursor).await?;
+            tracing::info!(
+                schema,
+                template,
+                cycles,
+                ?progress,
+                ?stats,
+                "magma apply: yielded — frontier persisted, continuing"
+            );
+            Ok(Settled::Continue(cursor))
+        }
+        CycleOutcome::Stalled {
+            cursor,
+            stats,
+            partial,
+        } => {
+            persist_frontier(backend, store, schema, template, state, &cursor).await?;
+            Err(Error::MagmaExecution(format!(
+                "apply stalled after {cycles} cycle(s): {}. stats={stats:?}",
+                diagnose_stall(&stats, &partial.failed)
+            )))
+        }
+    }
 }
 
 /// Rate-limits an event to at most one per interval.
@@ -611,7 +711,7 @@ impl Debounce {
     }
 }
 
-impl StoreCheckpointSink {
+impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> StoreCheckpointSink<B, F> {
     /// Minimum wall-clock gap between persisted checkpoints.
     ///
     /// The quantity this trades is "how much work an interruption re-does":
@@ -620,9 +720,10 @@ impl StoreCheckpointSink {
     /// workspace holds 10 resources or 10,000.
     const MIN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 
-    fn new(store: Arc<crate::backend::ArtifactStore>, schema: String, template: String) -> Self {
+    fn new(store: Arc<F>, backend: B, schema: String, template: String) -> Self {
         Self {
             store,
+            backend,
             schema,
             template,
             debounce: Debounce::new(Self::MIN_INTERVAL),
@@ -631,19 +732,26 @@ impl StoreCheckpointSink {
 }
 
 #[async_trait]
-impl magma_apply::checkpoint::CheckpointSink for StoreCheckpointSink {
+impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> magma_apply::checkpoint::CheckpointSink
+    for StoreCheckpointSink<B, F>
+{
     async fn checkpoint(
         &self,
-        _state: &magma_types::State,
+        state: &magma_types::State,
         cursor: &magma_apply::cursor::ApplyCursor,
     ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
         if !self.debounce.allow() {
             return Ok(());
         }
-        self.store
-            .put_apply_cursor(&self.schema, &self.template, cursor)
-            .await
-            .map(|_| ())
+        persist_frontier(
+            &self.backend,
+            self.store.as_ref(),
+            &self.schema,
+            &self.template,
+            state,
+            cursor,
+        )
+        .await
             // A failed checkpoint stops the apply by contract — the engine
             // will not continue growing the set of undurable work. Surface
             // the cause; do not swallow it into a skip.
@@ -813,7 +921,7 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         state: &mut magma_types::State,
         ctx: &magma_apply::engine::ApplyContext,
     ) -> Result<magma_apply::ApplyOutcome> {
-        use magma_apply::cursor::{CycleOutcome, Quantum};
+        use magma_apply::cursor::Quantum;
 
         // `None`/0 ⇒ no quantum ⇒ no yield point ⇒ exactly the pre-M0.16
         // run-to-completion path, byte-for-byte. Resumption is opt-out.
@@ -831,9 +939,11 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
 
         let sink = StoreCheckpointSink::new(
             store.clone(),
+            self.make_backend(),
             self.cfg.schema_name.clone(),
             self.cfg.template_name.clone(),
         );
+        let frontier_backend = self.make_backend();
 
         // Resume from a durable frontier if one exists AND belongs to THIS
         // plan. `ApplyCursor::resume` compares the cursor's BLAKE3 `PlanId`
@@ -867,57 +977,19 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             )
             .await;
 
-            match outcome {
-                CycleOutcome::Completed { outcome, stats } => {
-                    tracing::info!(
-                        schema = %self.cfg.schema_name,
-                        template = %self.cfg.template_name,
-                        cycles,
-                        ?stats,
-                        "magma apply: completed"
-                    );
-                    return Ok(outcome);
-                }
-                CycleOutcome::Yielded {
-                    cursor,
-                    progress,
-                    stats,
-                    ..
-                } => {
-                    // Persist the frontier before continuing. The sink has
-                    // already been writing it mid-cycle (debounced); this is
-                    // the exact-at-the-boundary write, so an interruption
-                    // between cycles resumes from the true frontier rather
-                    // than the last debounced one.
-                    store
-                        .put_apply_cursor(&self.cfg.schema_name, &self.cfg.template_name, &cursor)
-                        .await?;
-                    tracing::info!(
-                        schema = %self.cfg.schema_name,
-                        template = %self.cfg.template_name,
-                        cycles,
-                        ?progress,
-                        ?stats,
-                        "magma apply: yielded — frontier persisted, continuing"
-                    );
-                    carried = Some(cursor);
-                }
-                CycleOutcome::Stalled {
-                    cursor,
-                    stats,
-                    partial,
-                } => {
-                    // Persist even here: the frontier is real work, and the
-                    // operator should resume from it once the prologue or the
-                    // quantum changes.
-                    store
-                        .put_apply_cursor(&self.cfg.schema_name, &self.cfg.template_name, &cursor)
-                        .await?;
-                    return Err(Error::MagmaExecution(format!(
-                        "apply stalled after {cycles} cycle(s): {}. stats={stats:?}",
-                        diagnose_stall(&stats, &partial.failed)
-                    )));
-                }
+            match settle_cycle(
+                outcome,
+                state,
+                &frontier_backend,
+                store.as_ref(),
+                &self.cfg.schema_name,
+                &self.cfg.template_name,
+                cycles,
+            )
+            .await?
+            {
+                Settled::Done(outcome) => return Ok(outcome),
+                Settled::Continue(cursor) => carried = Some(cursor),
             }
         }
     }
@@ -6157,5 +6229,167 @@ mod proof_tests {
         assert!(state.resources.is_empty(), "{:?}", state.resources);
         assert!(!dir.path().join("magma-plan.json").exists());
         assert!(!dir.path().join("magma-bundle.json").exists());
+    }
+}
+
+#[cfg(test)]
+mod frontier_persistence_tests {
+    use super::*;
+    use crate::backend::state_backend::InMemoryStateBackend;
+    use magma_apply::cursor::{ApplyCursor, CycleOutcome};
+    use magma_apply::{ApplyOutcome, CycleStats, FailedChange};
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    fn resource(name: &str) -> magma_types::StateResource {
+        magma_types::StateResource {
+            address: magma_types::ResourceAddress {
+                module: magma_types::ModulePath::root(),
+                kind: magma_types::ResourceKind::Managed,
+                type_id: magma_types::ResourceTypeId("aws_vpc".into()),
+                name: name.into(),
+                key: None,
+            },
+            provider: magma_types::ProviderReference {
+                source: "registry.terraform.io/hashicorp/aws".into(),
+                name: "aws".into(),
+                alias: None,
+            },
+            instances: vec![magma_types::StateInstance {
+                index_key: None,
+                attributes: json!({ "id": format!("vpc-{name}") }),
+                schema_version: 0,
+                sensitive_attribute_paths: vec![],
+                private: vec![],
+                dependencies: vec![],
+                status: magma_types::InstanceStatus::Ready,
+            }],
+        }
+    }
+
+    fn state_of(n: usize) -> magma_types::State {
+        let mut st = empty_state();
+        for i in 0..n {
+            st.resources.push(resource(&format!("r{i}")));
+        }
+        st
+    }
+
+    fn backend_over(
+        mem: &Arc<InMemoryStateBackend>,
+    ) -> OperatorBackend<StateBackendAsync<InMemoryStateBackend>> {
+        OperatorBackend::with_shape(
+            Arc::new(StateBackendAsync::new(Arc::clone(mem), "pangea_x", "tpl", "default")),
+            BackendShape::Magma,
+        )
+    }
+
+    struct RecordingStore {
+        mem: Arc<InMemoryStateBackend>,
+        state_sizes_at_cursor_write: Mutex<Vec<usize>>,
+    }
+
+    #[async_trait]
+    impl FrontierStore for RecordingStore {
+        async fn put_cursor(&self, _schema: &str, _template: &str, _cursor: &ApplyCursor) -> Result<()> {
+            let persisted = magma_backend::Backend::read_state(&backend_over(&self.mem))
+                .await
+                .map(|s| s.resources.len())
+                .unwrap_or(0);
+            self.state_sizes_at_cursor_write.lock().unwrap().push(persisted);
+            Ok(())
+        }
+    }
+
+    fn recording(mem: &Arc<InMemoryStateBackend>) -> RecordingStore {
+        RecordingStore {
+            mem: Arc::clone(mem),
+            state_sizes_at_cursor_write: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn partial(state: &magma_types::State) -> ApplyOutcome {
+        ApplyOutcome {
+            plan_id: magma_types::PlanId([7u8; 32]),
+            state: state.clone(),
+            applied: vec![],
+            failed: vec![FailedChange {
+                address: resource("failed").address,
+                action: magma_types::Action::Create,
+                reason: "AlreadyExistsException".into(),
+            }],
+            started_at: chrono::Utc::now(),
+            finished_at: chrono::Utc::now(),
+        }
+    }
+
+    async fn persisted(mem: &Arc<InMemoryStateBackend>) -> magma_types::State {
+        magma_backend::Backend::read_state(&backend_over(mem)).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_stalled_cycle_keeps_the_state_of_every_completed_resource() {
+        let mem = Arc::new(InMemoryStateBackend::new());
+        let backend = backend_over(&mem);
+        let store = recording(&mem);
+        let state = state_of(52);
+        let outcome = CycleOutcome::Stalled {
+            partial: partial(&state),
+            cursor: ApplyCursor::empty(magma_types::PlanId([7u8; 32])),
+            stats: CycleStats::default(),
+        };
+
+        let result = settle_cycle(outcome, &state, &backend, &store, "pangea_x", "tpl", 3).await;
+
+        assert!(result.is_err(), "a stall is still an error");
+        let kept = persisted(&mem).await;
+        assert_eq!(kept.resources.len(), 52);
+        assert_eq!(
+            kept.resources.iter().map(|r| r.address.name.clone()).collect::<Vec<_>>(),
+            (0..52).map(|i| format!("r{i}")).collect::<Vec<_>>()
+        );
+        assert_eq!(*store.state_sizes_at_cursor_write.lock().unwrap(), vec![52]);
+    }
+
+    #[tokio::test]
+    async fn a_yielded_cycle_writes_state_before_the_cursor() {
+        let mem = Arc::new(InMemoryStateBackend::new());
+        let backend = backend_over(&mem);
+        let store = recording(&mem);
+        let state = state_of(3);
+        let outcome = CycleOutcome::Yielded {
+            partial: partial(&state),
+            cursor: ApplyCursor::empty(magma_types::PlanId([7u8; 32])),
+            progress: magma_apply::Progress::new(vec![resource("r2").address]).unwrap(),
+            stats: CycleStats::default(),
+        };
+
+        let settled = settle_cycle(outcome, &state, &backend, &store, "pangea_x", "tpl", 1)
+            .await
+            .unwrap();
+
+        assert!(matches!(settled, Settled::Continue(_)));
+        assert_eq!(persisted(&mem).await.resources.len(), 3);
+        assert_eq!(*store.state_sizes_at_cursor_write.lock().unwrap(), vec![3]);
+    }
+
+    #[tokio::test]
+    async fn a_checkpoint_writes_the_state_it_is_handed() {
+        use magma_apply::checkpoint::CheckpointSink;
+        let mem = Arc::new(InMemoryStateBackend::new());
+        let store = Arc::new(recording(&mem));
+        let sink = StoreCheckpointSink::new(
+            Arc::clone(&store),
+            backend_over(&mem),
+            "pangea_x".into(),
+            "tpl".into(),
+        );
+
+        sink.checkpoint(&state_of(5), &ApplyCursor::empty(magma_types::PlanId([7u8; 32])))
+            .await
+            .unwrap();
+
+        assert_eq!(persisted(&mem).await.resources.len(), 5);
+        assert_eq!(*store.state_sizes_at_cursor_write.lock().unwrap(), vec![5]);
     }
 }
