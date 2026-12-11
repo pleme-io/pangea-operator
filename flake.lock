@@ -3,11 +3,11 @@
     "bidama-shiryou": {
       "flake": false,
       "locked": {
-        "lastModified": 1796117286,
-        "narHash": "sha256-ZMAaDwFOm02+oGxjLlKhPlnmb0fNQt+es29dT6hKLwY=",
+        "lastModified": 1797002485,
+        "narHash": "sha256-dQTRSQlQEHoBgAK28qoyk61ZlPBR0TOygl/BLYRdahc=",
         "owner": "pleme-io",
         "repo": "bidama-shiryou",
-        "rev": "e10c64b202969588642c1f2bacb154ccb8a428c3",
+        "rev": "b9a3f958561226cea0eaabb866d8f96829b0da64",
         "type": "github"
       },
       "original": {

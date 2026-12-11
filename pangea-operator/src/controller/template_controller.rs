@@ -3407,6 +3407,9 @@ async fn handle_planning(
 
     if !has_changes {
         info!("No changes detected");
+        if records_baseline(&CycleResult::NoChanges) {
+            record_applied_declaration(template, state, &workspace.main_tf_path()).await;
+        }
         crate::controller::template::outputs::publish_on_clean_plan(
             template,
             &runner.iac_executor(),
@@ -7119,6 +7122,13 @@ async fn persist_destroy_refusals(
             .await?;
     }
     Ok(())
+}
+
+pub(crate) fn records_baseline(result: &CycleResult) -> bool {
+    matches!(
+        result,
+        CycleResult::NoChanges | CycleResult::AppliedSuccess { .. }
+    )
 }
 
 async fn record_applied_declaration(
@@ -11624,6 +11634,7 @@ mod destroy_refused_tests {
         siblings_proceed, unwithheld_refusals, DestroyContext, RefusedExit,
     };
     use crate::controller::lifecycle::Trigger;
+    use crate::controller::template::cycle_receipts::CycleResult;
     use crate::crd::{
         DriftDetail, InfrastructureTemplate, InfrastructureTemplateSpec,
         InfrastructureTemplateStatus, Outcome, Phase, PolicyDecision, PolicyMatch, PolicyRule,
@@ -11784,17 +11795,31 @@ mod destroy_refused_tests {
     }
 
     #[test]
+    fn a_clean_plan_records_the_declaration_baseline_so_a_later_removal_is_attributed() {
+        assert!(super::records_baseline(&CycleResult::NoChanges));
+        assert!(super::records_baseline(&CycleResult::AppliedSuccess {
+            imported_addresses: Vec::new()
+        }));
+        assert!(!super::records_baseline(&CycleResult::AppliedFailure(String::new())));
+    }
+
+    #[test]
     fn a_replace_with_no_declaration_change_applies_with_no_approval() {
         let decl = declaration("rev-a", repos(&["r"]));
-        let outcome = plan_policy_outcome(
-            &spec(None),
-            Some(PolicyDecision::RequireApproval),
-            &ctx(Some(decl.clone()), decl),
-            &[drift("github_repository.r", "replace")],
-        );
-        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
-        assert!(outcome.destroy_refusals.is_empty());
-        assert!(explicit_destroy_refusals(true, &outcome.annotated_drifts).is_empty());
+        let mut unconfigured = spec(None);
+        unconfigured.policies.clear();
+        unconfigured.default_decision = None;
+        for s in [spec(None), unconfigured] {
+            let outcome = plan_policy_outcome(
+                &s,
+                s.default_decision,
+                &ctx(Some(decl.clone()), decl.clone()),
+                &[drift("github_repository.r", "replace")],
+            );
+            assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+            assert!(outcome.destroy_refusals.is_empty());
+            assert!(explicit_destroy_refusals(true, &outcome.annotated_drifts).is_empty());
+        }
     }
 
     #[test]

@@ -1967,8 +1967,10 @@ end
 test "the rendered policy refuses no replace and names no delete"
   s = plain_leaf({})[:spec]
   assert filter((r) -> r[:decision] == "refuse", s[:policies]) == []
-  assert filter((r) -> member?("delete", r[:match][:actions]), s[:policies]) == []
-  assert filter((r) -> member?("replace", r[:match][:actions]), s[:policies]) != []
+  assert filter((r) -> member?("delete", r[:match][:actions]), s[:policies]) ==
+    []
+  assert filter((r) -> member?("replace", r[:match][:actions]), s[:policies]) !=
+    []
 end
 
 test "variable_refs read each input from an upstream's output, a mock rides along, and a half edge is refused"
