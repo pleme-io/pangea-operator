@@ -337,6 +337,23 @@ pub fn approval_wait_holds(template: &InfrastructureTemplate, running: bool, on:
             .is_some_and(|phase| super::reactive_policy::is_awaiting_plan_approval(template, phase))
 }
 
+#[must_use]
+pub fn approval_wait_holds_at(
+    template: &InfrastructureTemplate,
+    running: bool,
+    on: bool,
+    now: chrono::DateTime<Utc>,
+    no_progress: chrono::Duration,
+) -> bool {
+    approval_wait_holds(template, false, on)
+        && (!running
+            || template
+                .status
+                .as_ref()
+                .and_then(|s| s.last_planned_at)
+                .is_some_and(|planned| now - planned <= no_progress))
+}
+
 static WATCHDOG_FRESH_VIEW: AtomicBool = AtomicBool::new(true);
 static WATCHDOG_WIDTH: AtomicUsize = AtomicUsize::new(16);
 
@@ -690,10 +707,12 @@ async fn watch_one(
             d.heartbeat,
             beats,
         );
-    let awaiting = approval_wait_holds(
+    let awaiting = approval_wait_holds_at(
         template,
         state.passes.holds(&pass_key(&namespace, &name)),
         approval_wait_alive(),
+        now,
+        d.no_progress,
     );
     let (projection, watched_patch) = watch_patch_held(status, live, now, d, held, awaiting, beats);
     let labels = [name.as_str(), namespace.as_str()];
@@ -1570,6 +1589,32 @@ mod tests {
             false,
             true
         ));
+    }
+
+    #[test]
+    fn receipt_2026_12_11_a_proof_leaf_replanning_on_an_unapproved_hash_is_not_an_unnamed_stall() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let mut status = planning_since(now, 7202, 20);
+        status.last_planned_at = Some(now - chrono::Duration::seconds(95));
+        let waiting = awaiting_template("Planning", Some("a5d755a0384a4b03"), None, status.clone());
+        assert!(approval_wait_holds_at(&waiting, true, true, now, d.no_progress));
+        let (alive, _) = watch_patch_held(&status, 3, now, &d, true, true, true);
+        assert_eq!(alive.pass.kind(), PassKind::Planning);
+        let (before, _) = watch_patch_held(&status, 3, now, &d, true, false, true);
+        assert_eq!(stall_of(&before.pass), Some(StallState::Unnamed));
+    }
+
+    #[test]
+    fn a_running_replan_that_stopped_finishing_plans_is_not_held_by_the_approval_wait() {
+        let d = Deadlines::default();
+        let now = Utc::now();
+        let mut status = planning_since(now, 7202, 20);
+        status.last_planned_at = Some(now - d.no_progress - chrono::Duration::seconds(1));
+        let waiting = awaiting_template("Planning", Some("a5d755a0384a4b03"), None, status.clone());
+        assert!(!approval_wait_holds_at(&waiting, true, true, now, d.no_progress));
+        assert!(approval_wait_holds_at(&waiting, false, true, now, d.no_progress));
+        assert!(!approval_wait_holds_at(&waiting, true, false, now, d.no_progress));
     }
 
     #[test]

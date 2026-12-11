@@ -158,7 +158,7 @@ pub fn evaluate(
         triggers.push(t);
     }
     if let Some(t) = check_phase_timeout(status, &policy.phase_timeout, now) {
-        triggers.push(t);
+        triggers.push(name_approval_hold(template, &policy.phase_timeout, now, t));
     }
     if let Some(t) = check_verified_blocked(status, &policy.verified_blocked, now) {
         triggers.push(t);
@@ -301,6 +301,67 @@ fn check_phase_timeout(
         ),
         routing: policy.routing.clone(),
     })
+}
+
+fn name_approval_hold(
+    template: &InfrastructureTemplate,
+    policy: &PhaseTimeoutPolicy,
+    now: DateTime<Utc>,
+    timeout: Trigger,
+) -> Trigger {
+    let Some(status) = template.status.as_ref() else {
+        return timeout;
+    };
+    if status.phase != Some(Phase::Planning)
+        || !crate::controller::template::reactive_policy::is_awaiting_plan_approval(
+            template,
+            Phase::Planning,
+        )
+    {
+        return timeout;
+    }
+    let fresh = parse_duration(&policy.planning)
+        .and_then(|d| ChronoDuration::from_std(d).ok())
+        .zip(status.last_planned_at)
+        .is_some_and(|(bound, planned)| now.signed_duration_since(planned) < bound);
+    if !fresh {
+        return timeout;
+    }
+    let hash = status.pending_plan_hash.as_deref().unwrap_or("(none)");
+    let changes = status
+        .drift_details
+        .iter()
+        .filter(|d| d.action != "noop" && d.action != "no-op")
+        .map(|d| {
+            if d.attributes.is_empty() {
+                format!("{} {}", d.action, d.address)
+            } else {
+                format!("{} {} [{}]", d.action, d.address, d.attributes.join(","))
+            }
+        })
+        .collect::<Vec<_>>();
+    let entered = status
+        .phase_entered_at
+        .map_or(0, |e| now.signed_duration_since(e).num_seconds());
+    let planned = status
+        .last_planned_at
+        .map_or(0, |p| now.signed_duration_since(p).num_seconds());
+    Trigger {
+        action: timeout.action,
+        reason: "AwaitingPlanApproval".into(),
+        message: format!(
+            "plan {hash} ({}) finished {planned}s ago and waits for approval for {entered}s; \
+             pending changes: {}; approve with spec.approvedPlanHash: {hash}, or undo the \
+             out-of-band change",
+            status.plan_summary.as_deref().unwrap_or("no summary"),
+            if changes.is_empty() {
+                "(none recorded)".to_string()
+            } else {
+                changes.join("; ")
+            },
+        ),
+        routing: timeout.routing,
+    }
 }
 
 /// Fold a freshly-observed apply frontier size into the tracked
@@ -966,5 +1027,69 @@ mod apply_progress_tests {
             track_apply_progress(None, None, Some(7), now()),
             (Some(7), Some(now())),
         );
+    }
+
+    fn router_firewall_hold(planned_mins_ago: i64, approved: Option<&str>) -> InfrastructureTemplate {
+        let s = InfrastructureTemplateStatus {
+            phase: Some(Phase::Planning),
+            phase_entered_at: Some(now() - ChronoDuration::minutes(127)),
+            last_planned_at: Some(now() - ChronoDuration::minutes(planned_mins_ago)),
+            pending_plan_hash: Some("a5d755a0384a4b03".into()),
+            approved_plan_hash: approved.map(str::to_string),
+            plan_summary: Some("+0 ~1 -0".into()),
+            drift_details: vec![serde_json::from_value(serde_json::json!({
+                "address": "openwrt_uci_section.firewall_guest_drop_leaked_adgdns",
+                "action": "update",
+                "risk": "modify",
+                "attributes": ["values"],
+            }))
+            .unwrap()],
+            ..Default::default()
+        };
+        let mut t: InfrastructureTemplate = serde_json::from_value(serde_json::json!({
+            "apiVersion": "pangea.pleme.io/v1alpha1",
+            "kind": "InfrastructureTemplate",
+            "metadata": { "name": "roteador-lab-firewall", "namespace": "default" },
+            "spec": { "source": { "inline": "ignored" }, "pangeaNamespace": "roteador", "planPosture": "proof" }
+        }))
+        .unwrap();
+        t.status = Some(s);
+        t
+    }
+
+    #[test]
+    fn receipt_2026_12_11_a_proven_plan_waiting_for_approval_is_named_with_its_cause() {
+        let t = router_firewall_hold(2, None);
+        match evaluate(&t, &EffectiveReactivePolicy::default(), now()) {
+            Escalation::Triggered {
+                reason, message, ..
+            } => {
+                assert_eq!(reason, "AwaitingPlanApproval");
+                assert!(message.contains("openwrt_uci_section.firewall_guest_drop_leaked_adgdns"), "{message}");
+                assert!(message.contains("update"), "{message}");
+                assert!(message.contains("[values]"), "{message}");
+                assert!(message.contains("spec.approvedPlanHash: a5d755a0384a4b03"), "{message}");
+                assert!(message.contains("+0 ~1 -0"), "{message}");
+            }
+            other => panic!("a held plan past the planning bound must still be reported; got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_held_plan_whose_replan_stopped_finishing_still_times_out() {
+        let t = router_firewall_hold(45, None);
+        match evaluate(&t, &EffectiveReactivePolicy::default(), now()) {
+            Escalation::Triggered { reason, .. } => assert_eq!(reason, "PhaseTimeout:Planning"),
+            other => panic!("a re-plan that stopped finishing is a wedge; got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_approved_plan_still_in_planning_is_a_phase_timeout() {
+        let t = router_firewall_hold(2, Some("a5d755a0384a4b03"));
+        match evaluate(&t, &EffectiveReactivePolicy::default(), now()) {
+            Escalation::Triggered { reason, .. } => assert_eq!(reason, "PhaseTimeout:Planning"),
+            other => panic!("an approved plan that does not move is not waiting on anyone; got {other:?}"),
+        }
     }
 }
