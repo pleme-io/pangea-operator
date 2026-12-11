@@ -861,6 +861,8 @@
               let
                 embedded = {
                   "pangea-operator/blue/shiryou/happa/happa.b" = "bidamas/shiryou/happa/happa.b";
+                  "pangea-operator/blue/shiryou/happa/kinds/kinds.b" = "bidamas/shiryou/happa/kinds/kinds.b";
+                  "pangea-operator/blue/shiryou/happa/sekkeizu/sekkeizu.b" = "bidamas/shiryou/happa/sekkeizu/sekkeizu.b";
                   "pangea-operator/blue/shiryou/Bluefile" = "bidamas/shiryou/Bluefile";
                 };
                 stale = lib.filterAttrs (

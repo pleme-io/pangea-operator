@@ -4606,7 +4606,7 @@ mod tests {
 
     #[test]
     fn a_prevent_destroy_declaration_loads_with_the_operator_holding_the_guard() {
-        let cfg = MagmaExecutor::load_config_from_value(json!({
+        let cfg = MagmaExecutor::<InMemoryStateBackend>::load_config_from_value(json!({
             "resource": { "github_repository": { "vault": {
                 "name": "vault",
                 "lifecycle": { "prevent_destroy": true }

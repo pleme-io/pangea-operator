@@ -401,6 +401,10 @@ A template is one state, plan and apply. `pangea leaf plan --template cr.yaml --
 
 - **Admission:** a never-reconciled fat template goes `Failed` (`FatTemplateRefused`) unless it carries `pangea.pleme.io/skip-leaf: <reason>` (reasons in `pangea-leaf/src/admission.rs`); a reconciled one is grandfathered. Off: `leaf.admission: off` / `PANGEA_LEAF_ADMISSION=off`.
 - **A refusal means split, not `skip-leaf`; proof is the operator's magma plan (`spec.planPosture: proof`, `spec.cleanProofApplies`), never a local `tofu plan`; `destroyProtection` yields only to policy consent (`spec.destroyProtectionPolicyConsent`):** [docs/LEAVES.md §19](docs/LEAVES.md#19-admission-refusal-proof-posture-and-destroy-consent).
+
+## Destroy posture
+
+With `destroyProtection` on (the default), creates, updates and replaces auto-apply; a replace of a resource whose declaration sets `lifecycle.prevent_destroy = true` is withheld. A delete applies only when the declaration caused it: declared at the last successfully applied revision (`pangea_meta.artifacts` kind `applied_declaration`), absent now; the cycle receipt names `rev A -> rev B`. Every other delete is withheld for that entry only (kind `destroy_refusals`, filtered out of the plan magma applies), siblings apply, and the template reports `Refused` (`DestroyRefused` condition, Warning event, `pangea_template_destroy_refused`), re-planning every `refreshInterval`. `approvedPlanHash` never authorizes a withheld change; only a code change does. Code: `executor/destroy_posture.rs`, `executor::policy::evaluate_destroy_posture`, `withhold_refused` in `executor/magma.rs`. Table: [docs/AUTHORING.md](docs/AUTHORING.md#destroy-posture-destroyprotection-true-the-default).
 - **Ratchet:** `status.leaf`; tuning `leaf.ratchet_tolerance_percent`, `leaf.cycle_budget_secs`.
 - **Concurrency:** `WorkspaceCatalog.spec.maxConcurrentLeaves`; a leaf without its upstream output waits. Trigger by diff: `reactive.honor_reconcile_requests`.
 - **CRD sync:** both leaf fields stay in `scripts/crd-drift-baseline.txt` until helmworks regenerates.
@@ -414,6 +418,7 @@ Pending → Verifying → Verified → Compiling → Initializing → Planning
    └─ Drifted ← Ready ← Applying ←─────────────────────────────┘
                   ↓
                 Destroying (on CR delete; protected by spec.destroyProtection)
+   Planning/Applying → Refused (a withheld delete or replace) → Planning every refreshInterval
                   ↓
                 Failed   (on apply error or settling exhaustion)
 ```

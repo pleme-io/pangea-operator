@@ -100,7 +100,7 @@ spec:
       ref: main
       path: workspaces/my-workspace/worker.rb
   pangeaNamespace: my-infra
-  destroyProtection: true                         # don't auto-destroy
+  destroyProtection: true                         # destroy posture: deletes only when the declaration caused them
   refreshInterval: 10m
   variables:
     cf_account_id: "0123abcd"
@@ -314,6 +314,33 @@ spec:
 Aggregation: any `refuse` → operator marks plan Failed; else any
 `requireApproval` → wait for `approvedPlanHash`; else apply.
 
+## Destroy posture (`destroyProtection: true`, the default)
+
+```
+plan entry ──► create / update ──────────────────────────► policies decide
+          ├──► replace ── declaration sets prevent_destroy? ── yes ► withheld
+          │                                               └─ no ──► applies
+          └──► delete ─── declared at last applied rev AND absent now?
+                                       ├─ yes ► applies, receipt names rev A -> rev B
+                                       └─ no ─► withheld (this entry only)
+```
+
+| Change | Outcome | Approvable |
+|---|---|---|
+| create, update | the policies decide | per policy |
+| replace | applies | no approval needed |
+| replace of a resource with `lifecycle.prevent_destroy = true` | withheld | ❌ never |
+| delete of an address the declaration removed since the last successful apply | applies; the cycle receipt names `attributed delete: declaration change <rev A> -> <rev B>` | no approval needed |
+| any other delete (drift, provider-side, import, no recorded baseline) | withheld | ❌ never |
+
+- A withheld entry is removed from the plan the apply executes; every sibling change still applies.
+- The template then sits in `Refused`: a `DestroyRefused` condition, a Warning event and `pangea_template_destroy_refused` name each address and why. It re-plans every `refreshInterval`, so later sibling changes keep applying.
+- `approvedPlanHash` never authorizes a withheld change. The only exit is a code change: remove the address from the declaration so the delete is attributed, or drop its `prevent_destroy`.
+- The baseline is the declared address set recorded after each successful apply (`pangea_meta.artifacts`, kind `applied_declaration`). With no baseline, a delete is unattributed; the first successful apply records it.
+- Per-entry withholding needs the DB-backed magma path. Elsewhere a refusal holds the whole plan.
+- An explicit `refuse` rule still refuses what it names. An anchored `autoApply` rule naming a delete still consents to it (`destroyProtectionPolicyConsent`).
+- `lifecycle.prevent_destroy` is honoured with `destroyProtection: false` too; magma never sees the key.
+
 ## Approving a pending plan
 
 When a policy requires approval, the operator computes a plan hash and
@@ -386,6 +413,7 @@ Author writes YAML  →  kubectl apply  →  Operator reconciles
                                               ├── (policy evaluation)
                                               │       ↓
                                               │     Refuse → Failed
+                                              │     unattributed delete → withheld; siblings apply → Refused
                                               │     RequireApproval → wait for approvedPlanHash
                                               │     AutoApply → continue
                                               │

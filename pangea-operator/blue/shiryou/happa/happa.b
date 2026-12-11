@@ -12,22 +12,56 @@ the leaf states come in as values, so the operator embeds this bidama with
 every host effect refused. Records meant for a status field carry its
 camelCase names.
 
-A workspace declares its leaves with the same words: `resource`, `data` and
-`output` parts gathered by `body` into Terraform JSON, each carried inline by
-`leaf` as a `dialect: json` InfrastructureTemplate, the state by `state`, and
-the whole committed as `manifests`.
+A workspace declares its leaves with the same words: a body built by the
+`happa/sekkeizu` level (parts, typed references and `body`, the Terraform
+JSON), carried inline by `leaf` as a `dialect: json` InfrastructureTemplate,
+the state by `state`, and the whole committed as `manifests`. The
+operator's kinds are records in the `happa/kinds` level, generated from its
+CustomResourceDefinitions; `leaf` and `state` still write maps, and the tests
+hold every spec key a leaf writes to a field of those records.
 
     key("github_repository.repos[\"acude\"]") #=> {kind: :keyed, value: "acude"}
 """
 
 use("gurafu")
+use("jisho", [:keys])
 use("kousei", %i[entry field off one_of required text])
-use("kyohi", %i[raised refusal standing])
+use("kyohi", [:raised])
 use("moji", %i[checked text_of])
 use("retsu", %i[first is_empty last size])
+
+use(
+  "shiryou/happa/kinds",
+  %i[
+    catalog
+    infrastructure_template
+    infrastructure_template?
+    infrastructure_template_spec
+    infrastructure_template_spec?
+    infrastructure_template_spec_source
+    unset
+    wire_names
+  ]
+)
+
+use("shiryou/happa/sekkeizu", %i[body resource])
 use("tesuto")
 
-legacy_names("0.1.1", [["text_of", "moji::text_of", ""]])
+legacy_names(
+  "0.1.1",
+  [
+    ["text_of", "moji::text_of", ""],
+    %w[resource shiryou::happa::sekkeizu::resource],
+    %w[data shiryou::happa::sekkeizu::data],
+    %w[output shiryou::happa::sekkeizu::output],
+    %w[ref shiryou::happa::sekkeizu::ref],
+    %w[body shiryou::happa::sekkeizu::body],
+    %w[provider_sources shiryou::happa::sekkeizu::provider_sources],
+    %w[provider_of shiryou::happa::sekkeizu::provider_of],
+    %w[placed shiryou::happa::sekkeizu::placed],
+    %w[part_whys shiryou::happa::sekkeizu::part_whys]
+  ]
+)
 
 @doc """
 name_end: the first index at or after i that holds a dot or an opening bracket, or the end.
@@ -1442,162 +1476,6 @@ def as_key(k)
 end
 
 @doc """
-resource: one Terraform resource as a part of a body.
-
-    resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"})[:address] #=> "aws_vpc.main"
-"""
-def resource(type, name, attrs)
-  {block: "resource", type:, name:, attrs:, address: "#{type}.#{name}"}
-end
-
-@doc """
-data: one Terraform data source as a part of a body.
-
-    data("aws_vpc", "net", {})[:address] #=> "data.aws_vpc.net"
-"""
-def data(type, name, attrs)
-  r = resource(type, name, attrs)
-  assoc(assoc(r, :block, "data"), :address, "data.#{r[:address]}")
-end
-
-@doc """
-output: one Terraform output as a part of a body.
-
-    output("vpc_id", "x")[:attrs] #=> {value: "x"}
-"""
-def output(name, value)
-  {
-    block: "output",
-    type: nil,
-    name:,
-    attrs: {value:},
-    address: "output.#{name}"
-  }
-end
-
-@doc """
-ref: an interpolation that reads one attribute of a resource; a data source's type starts with `data.`.
-
-    ref("aws_vpc", "main", "id") #=> "${aws_vpc.main.id}"
-"""
-def ref(type, name, attr)
-  "${#{type}.#{name}.#{attr}}"
-end
-
-@doc """
-provider_sources: each provider's local name and its registry source, the table pangea-operator's `ruby/provider_registry.rs` holds, so a JSON body declares what it uses.
-
-    provider_sources["aws"] #=> "hashicorp/aws"
-"""
-def provider_sources()
-  {
-    "aws" => "hashicorp/aws",
-    "azurerm" => "hashicorp/azurerm",
-    "google" => "hashicorp/google",
-    "gcp" => "hashicorp/google",
-    "kubernetes" => "hashicorp/kubernetes",
-    "helm" => "hashicorp/helm",
-    "null" => "hashicorp/null",
-    "random" => "hashicorp/random",
-    "tls" => "hashicorp/tls",
-    "local" => "hashicorp/local",
-    "external" => "hashicorp/external",
-    "archive" => "hashicorp/archive",
-    "time" => "hashicorp/time",
-    "cloudflare" => "cloudflare/cloudflare",
-    "github" => "integrations/github",
-    "datadog" => "DataDog/datadog",
-    "akeyless" => "akeyless-community/akeyless",
-    "hcloud" => "hetznercloud/hcloud",
-    "splunk" => "splunk/splunk",
-    "porkbun" => "marcfrederick/porkbun"
-  }
-end
-
-@doc """
-provider_of: the provider local name a resource type belongs to: everything before its first underscore.
-
-    provider_of("aws_iam_role") #=> "aws"
-"""
-def provider_of(type)
-  first(blue::split(type, "_"))
-end
-
-@doc """
-part_whys: why a part cannot stand in a body: its provider has no known source.
-
-    part_whys(resource("nope_thing", "x", {})) #=> ["provider nope has no known source"]
-"""
-def part_whys(p)
-  if p[:type].nil? or get(provider_sources, provider_of(p[:type])) != nil
-    []
-  else
-    ["provider #{provider_of(p[:type])} has no known source"]
-  end
-end
-
-@doc """
-placed: a block map with one more part in it, under its type when it has one.
-
-    placed({}, output("a", 1)) #=> {"a" => {value: 1}}
-"""
-def placed(block, p)
-  if p[:type].nil?
-    assoc(block, p[:name], p[:attrs])
-  else
-    assoc(
-      block,
-      p[:type],
-      assoc(get(block, p[:type]) or {}, p[:name], p[:attrs])
-    )
-  end
-end
-
-@doc """
-body: the Terraform JSON of a list of parts, with `terraform.required_providers` derived from the types it uses; a duplicate address or an unknown provider is a refusal of that part alone, and the rest stands.
-
-    body([])[:config] #=> {}
-"""
-def body(parts)
-  addresses = map((p) -> p[:address], parts)
-  marks = map(
-    fn(i)
-      p = parts[i]
-      dup = if position(p[:address], addresses) < i
-        ["#{p[:address]} declared twice; the first stands"]
-      else
-        []
-      end
-      map(
-        (w) -> refusal(:invalid, "#{p[:address]}: #{w}"),
-        append(dup, part_whys(p))
-      )
-    end,
-    range(0, size(parts))
-  )
-  sound = standing(parts, marks)
-  blocks = reduce(
-    (acc, p) -> assoc(acc, p[:block], placed(get(acc, p[:block]) or {}, p)),
-    {},
-    sound
-  )
-  used = distinct(
-    map(provider_of, filter((t) -> t != nil, map((p) -> p[:type], sound)))
-  )
-  required = reduce(
-    (acc, n) -> assoc(acc, n, {source: get(provider_sources, n)}),
-    {},
-    used
-  )
-  config = if is_empty(used)
-    blocks
-  else
-    assoc(blocks, "terraform", {required_providers: required})
-  end
-  {config:, refusals: retsu::flat_map(marks, (r) -> r)}
-end
-
-@doc """
 aws_credentials: a leaf's AWS credentials: the bootstrap session Secret until the Roles Anywhere trust anchor and profile ARNs exist, then a Roles Anywhere session; one ARN without the other is refused.
 
     aws_credentials({region: "sa-east-1", bootstrap: {name: "b", namespace: "n"}})[:secretRef] #=> {name: "b", namespace: "n"}
@@ -1629,6 +1507,131 @@ def aws_credentials(account)
 end
 
 @doc """
+kubernetes_credentials: a leaf's Kubernetes credentials, from exactly one source: `eks` (a cluster name, its region and the Secret holding the AWS session that mints the token) or `secret` (a Secret holding a kubeconfig). Both or neither is refused.
+
+    kubernetes_credentials({secret: {name: "k", namespace: "n"}}) #=> {secretRef: {name: "k", namespace: "n"}}
+"""
+def kubernetes_credentials(source)
+  checked(source, %i[eks secret])
+  if source[:eks].nil? == source[:secret].nil?
+    raise(
+      :bad_option,
+      "kubernetes credentials need exactly one of eks or secret"
+    )
+  elsif source[:secret].nil?
+    e = checked(source[:eks], %i[aws_secret cluster_name region])
+    if (e[:cluster_name] or "") == "" or (e[:region] or "") == ""
+      raise(:bad_option, "eks credentials need cluster_name and region")
+    end
+    base = {clusterName: e[:cluster_name], region: e[:region]}
+    {
+      eks: if e[:aws_secret].nil?
+        base
+      else
+        assoc(base, :awsSecretRef, e[:aws_secret])
+      end
+    }
+  else
+    {secretRef: source[:secret]}
+  end
+end
+
+@doc """
+variable_edges: a leaf's `variableRefs`: each input variable read from an output another template publishes, keyed by the variable; `mock` gives a plan-time value for an upstream that has published nothing yet.
+
+    variable_edges({x: {template: "up", output: "y"}}) #=> {x: {templateRef: {name: "up"}, outputKey: "y"}}
+"""
+def variable_edges(edges)
+  reduce(
+    fn(acc, e)
+      v = checked(e[1], %i[mock output template])
+      if (v[:template] or "") == "" or (v[:output] or "") == ""
+        raise(:bad_option, "variable #{e[0]} needs template and output")
+      end
+      edge = {templateRef: {name: v[:template]}, outputKey: v[:output]}
+      assoc(
+        acc,
+        e[0],
+        if v[:mock].nil?
+          edge
+        else
+          assoc(edge, :mockOutput, v[:mock])
+        end
+      )
+    end,
+    {},
+    map_entries(edges)
+  )
+end
+
+@doc """
+secret_bindings: a leaf's `outputBindings`: each output copied into one key of a Secret, named by `secret` (name, namespace, key).
+
+    first(secret_bindings([{output: "t", secret: {name: "s", namespace: "n", key: "k"}}]))[:secretRef][:key] #=> "k"
+"""
+def secret_bindings(bindings)
+  map(
+    fn(b)
+      checked(b, %i[output secret])
+      s = checked(b[:secret], %i[key name namespace])
+      if (b[:output] or "") == "" or
+          (s[:name] or "") == "" or
+          (s[:namespace] or "") == "" or
+          (s[:key] or "") == ""
+        raise(
+          :bad_option,
+          "an output binding needs output and a secret name, namespace and key"
+        )
+      end
+      {output: b[:output], secretRef: s}
+    end,
+    bindings
+  )
+end
+
+@doc """
+import_settings: a leaf's `importPolicy`: import on conflict unless `auto_on_conflict` is false, and adopt an object a create finds already there when `adopt_on_already_exists` is true.
+
+    import_settings({auto_on_conflict: false}) #=> {autoOnConflict: false}
+"""
+def import_settings(opts)
+  checked(opts, %i[adopt_on_already_exists auto_on_conflict])
+  base = {autoOnConflict: opts[:auto_on_conflict] != false}
+  if opts[:adopt_on_already_exists].nil?
+    base
+  else
+    assoc(base, :adoptOnAlreadyExists, opts[:adopt_on_already_exists] == true)
+  end
+end
+
+@doc """
+publications: the `outputPublication` values a leaf takes, by option value; `:state_row` is the operator's default and renders no field.
+
+    publications[:declared] #=> "declared"
+"""
+def publications()
+  {state_row: nil, declared: "declared"}
+end
+
+@doc """
+lifecycles: the `lifecycle` values a leaf takes, by option value; `:ephemeral` is the operator's default and renders no field.
+
+    lifecycles[:persistent] #=> "persistent"
+"""
+def lifecycles()
+  {ephemeral: nil, persistent: "persistent"}
+end
+
+@doc """
+leaf_key_annotation: the annotation that names the leaf key a template holds.
+
+    leaf_key_annotation #=> "pangea.pleme.io/leaf-key"
+"""
+def leaf_key_annotation()
+  "pangea.pleme.io/leaf-key"
+end
+
+@doc """
 leaf_options: the options `leaf` takes.
 
     member?(:disposable, leaf_options) #=> true
@@ -1639,15 +1642,119 @@ def leaf_options()
     destroy_authorization
     disposable
     executor
+    import_hints
+    import_policy
+    kubernetes
+    labels
+    leaf_key
+    lifecycle
     namespace
+    output_bindings
+    output_publication
     pangea_namespace
     refresh_interval
     skip_leaf
+    variable_refs
   ]
 end
 
+def chosen(table, value, option, name)
+  if not member?(value, keys(table))
+    raise(
+      :bad_option,
+      "leaf #{name}: #{option} #{value} is not one of #{join(map(to_s, keys(table)), ", ")}"
+    )
+  end
+  get(table, value)
+end
+
+def with_field(m, k, v)
+  if v.nil?
+    m
+  else
+    assoc(m, k, v)
+  end
+end
+
+def credentials_of(opts)
+  both = with_field(
+    with_field({}, :aws, opts[:aws]),
+    :kubernetes,
+    opts[:kubernetes]
+  )
+  if both == {}
+    nil
+  else
+    both
+  end
+end
+
+def extended(spec, opts, name)
+  edges = if (opts[:variable_refs] or {}) == {}
+    nil
+  else
+    variable_edges(opts[:variable_refs])
+  end
+  bindings = if (opts[:output_bindings] or []) == []
+    nil
+  else
+    secret_bindings(opts[:output_bindings])
+  end
+  imports = if opts[:import_policy].nil?
+    spec
+  else
+    assoc(spec, :importPolicy, import_settings(opts[:import_policy]))
+  end
+  with_field(
+    with_field(
+      with_field(
+        with_field(
+          imports,
+          :outputPublication,
+          chosen(
+            publications,
+            opts[:output_publication] or :state_row,
+            "output_publication",
+            name
+          )
+        ),
+        :lifecycle,
+        chosen(lifecycles, opts[:lifecycle] or :ephemeral, "lifecycle", name)
+      ),
+      :variableRefs,
+      edges
+    ),
+    :outputBindings,
+    bindings
+  )
+end
+
+def annotations_of(opts, name)
+  skip = if opts[:skip_leaf].nil?
+    nil
+  else
+    reason = skip_reason(opts[:skip_leaf])
+    if reason.nil?
+      raise(:bad_option, "leaf #{name}: bad skip_leaf #{opts[:skip_leaf]}")
+    end
+    reason
+  end
+  marks = with_field(
+    with_field({}, leaf_key_annotation, opts[:leaf_key]),
+    skip_annotation,
+    skip
+  )
+  if marks == {}
+    nil
+  else
+    marks
+  end
+end
+
 @doc """
-leaf: an InfrastructureTemplate whose Terraform JSON rides inline (`dialect: json`) under the house defaults: magma, auto-approve, destroy protection, import on conflict, delete and replace refused; `disposable: true` lifts the protection and the refusal for a leaf whose resources come and go.
+leaf: an InfrastructureTemplate whose Terraform JSON rides inline (`dialect: json`) under the house posture, with no approval gate: magma, auto-approve, default decision autoApply, creates, updates and replaces auto-applied, destroy protection (the operator applies a delete only when the declaration caused it), import on conflict; `disposable: true` lifts the protection for a leaf whose resources come and go.
+
+Every other option is off until set and renders no field while off: `variable_refs` (`variable_edges`), `output_publication` (`publications`), `lifecycle` (`lifecycles`), `output_bindings` (`secret_bindings`), `import_policy` (`import_settings`), `kubernetes` (`kubernetes_credentials`, beside `aws`), `labels`, and `leaf_key` (the leaf-key annotation, beside `skip_leaf`).
 
     leaf("x", body([]), {pangea_namespace: "p"})[:spec][:dialect] #=> "json"
 """
@@ -1663,6 +1770,7 @@ def leaf(name, b, opts)
     executor: opts[:executor] or "magma",
     pangeaNamespace: opts[:pangea_namespace],
     autoApprove: true,
+    defaultDecision: "autoApply",
     destroyProtection: not disposable,
     refreshInterval: opts[:refresh_interval] or "60m",
     importPolicy: {autoOnConflict: true},
@@ -1671,37 +1779,41 @@ def leaf(name, b, opts)
     else
       [
         {
-          name: "destruction-is-never-automatic",
-          decision: "refuse",
-          match: {actions: %w[delete replace]}
+          name: "converge-create-update-replace",
+          decision: "autoApply",
+          match: {actions: %w[create update replace]}
         }
       ]
     end
   }
-  with_aws = if opts[:aws].nil?
+  with_hints = if (opts[:import_hints] or {}) == {}
     spec
   else
-    assoc(spec, :providerCredentials, {aws: opts[:aws]})
+    assoc(spec, :importHints, opts[:import_hints])
   end
-  base_meta = {name:, namespace: opts[:namespace] or "default"}
-  meta = if opts[:skip_leaf].nil?
-    base_meta
-  else
-    reason = skip_reason(opts[:skip_leaf])
-    if reason.nil?
-      raise(:bad_option, "leaf #{name}: bad skip_leaf #{opts[:skip_leaf]}")
-    end
-    assoc(base_meta, :annotations, {skip_annotation => reason})
-  end
+  with_aws = with_field(with_hints, :providerCredentials, credentials_of(opts))
+  meta = with_field(
+    with_field(
+      {name:, namespace: opts[:namespace] or "default"},
+      :labels,
+      if (opts[:labels] or {}) == {}
+        nil
+      else
+        opts[:labels]
+      end
+    ),
+    :annotations,
+    annotations_of(opts, name)
+  )
   {
     apiVersion: "pangea.pleme.io/v1alpha1",
     kind: "InfrastructureTemplate",
     metadata: meta,
-    spec: if opts[:destroy_authorization].nil?
-      with_aws
-    else
-      assoc(with_aws, :destroyAuthorization, opts[:destroy_authorization])
-    end
+    spec: extended(
+      with_field(with_aws, :destroyAuthorization, opts[:destroy_authorization]),
+      opts,
+      name
+    )
   }
 end
 
@@ -1746,43 +1858,8 @@ def manifests(objects)
   concat(join(map(json_stringify, objects), unlines(["", "---"])), line_break)
 end
 
-test "an empty body declares nothing and needs no provider"
-  assert body([]) == {config: {}, refusals: []}
+test "an empty manifest set is one line break"
   assert manifests([]) == line_break
-end
-
-test "a body places each part by block and type and declares the providers it uses"
-  b = body(
-    [
-      resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"}),
-      resource("aws_subnet", "a", {vpc_id: ref("aws_vpc", "main", "id")}),
-      data("aws_caller_identity", "me", {}),
-      output("vpc_id", ref("aws_vpc", "main", "id"))
-    ]
-  )
-  assert b[:refusals] == []
-  assert b[:config]["resource"]["aws_subnet"]["a"][:vpc_id] ==
-    "${aws_vpc.main.id}"
-  assert b[:config]["data"]["aws_caller_identity"]["me"] == {}
-  assert b[:config]["output"]["vpc_id"] == {value: "${aws_vpc.main.id}"}
-  assert b[:config]["terraform"] ==
-    {required_providers: {"aws" => {source: "hashicorp/aws"}}}
-  assert ref("data.aws_vpc", "net", "id") == "${data.aws_vpc.net.id}"
-end
-
-test "a duplicate address or an unknown provider is refused alone and the rest stands"
-  b = body(
-    [
-      resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"}),
-      resource("aws_vpc", "main", {cidr_block: "10.9.0.0/16"}),
-      resource("nope_thing", "x", {}),
-      output("o", 1)
-    ]
-  )
-  assert kyohi::kinds(b[:refusals]) == %i[invalid invalid]
-  assert b[:config]["resource"] ==
-    {"aws_vpc" => {"main" => {cidr_block: "10.0.0.0/16"}}}
-  assert b[:config]["output"] == {"o" => {value: 1}}
 end
 
 test "credentials run on the bootstrap Secret until both ARNs exist, and half is refused"
@@ -1804,14 +1881,14 @@ test "credentials run on the bootstrap Secret until both ARNs exist, and half is
   ) == :bad_option
 end
 
-test "a leaf carries its body inline as json under the house defaults, and disposable lifts the refusal"
+test "a leaf carries its body inline as json under the house defaults, and disposable lifts the protection"
   b = body([resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"})])
   l = leaf("net", b, {pangea_namespace: "p"})
   assert json_read(l[:spec][:source][:inline]) ==
     json_read(json_stringify(b[:config]))
   assert l[:spec][:destroyProtection]
   assert l[:spec][:executor] == "magma"
-  assert first(l[:spec][:policies])[:decision] == "refuse"
+  assert first(l[:spec][:policies])[:decision] == "autoApply"
   assert l[:spec][:providerCredentials].nil?
   d = leaf("box", b, {pangea_namespace: "p", disposable: true})
   assert d[:spec][:policies] == []
@@ -1819,6 +1896,21 @@ test "a leaf carries its body inline as json under the house defaults, and dispo
   assert raised(() -> leaf("x", b, {})) == :bad_option
   assert raised(() -> leaf("x", b, {pangea_namespace: "p", colour: 1})) ==
     :bad_option
+end
+
+test "import_hints adopt what exists instead of creating it, and none renders no field"
+  b = body([resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"})])
+  hinted = leaf(
+    "net",
+    b,
+    {pangea_namespace: "p", import_hints: {"aws_vpc.main" => "vpc-1"}}
+  )
+  assert hinted[:spec][:importHints] == {"aws_vpc.main" => "vpc-1"}
+  assert leaf("net", b, {pangea_namespace: "p"})[:spec][:importHints].nil?
+  assert get(
+    leaf("net", b, {pangea_namespace: "p", import_hints: {}})[:spec],
+    :importHints
+  ).nil?
 end
 
 test "skip_leaf stamps the typed world-fact annotation, and a bad reason is refused"
@@ -1833,9 +1925,306 @@ test "skip_leaf stamps the typed world-fact annotation, and a bad reason is refu
   ) == :bad_option
 end
 
+def plain_leaf(opts)
+  leaf(
+    "net",
+    body([resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"})]),
+    assoc(opts, :pangea_namespace, "p")
+  )
+end
+
+test "with no new option set a leaf renders none of their fields"
+  l = plain_leaf({})
+  assert keys(l[:metadata]) == %i[name namespace]
+  assert keys(l[:spec]) ==
+    %i[
+      autoApprove
+      defaultDecision
+      destroyProtection
+      dialect
+      executor
+      importPolicy
+      pangeaNamespace
+      policies
+      refreshInterval
+      source
+    ]
+  assert l[:spec][:importPolicy] == {autoOnConflict: true}
+end
+
+test "a leaf that declares no posture has no approval gate: creates, updates and replaces apply, and destroy protection owns deletes"
+  s = plain_leaf({})[:spec]
+  assert s[:autoApprove] == true
+  assert s[:defaultDecision] == "autoApply"
+  assert s[:planPosture].nil?
+  assert s[:approvedPlanHash].nil?
+  assert s[:destroyProtection]
+  assert map((r) -> [r[:decision], r[:match][:actions]], s[:policies]) ==
+    [["autoApply", %w[create update replace]]]
+  assert filter((r) -> r[:decision] == "requireApproval", s[:policies]) == []
+end
+
+test "the rendered policy refuses no replace and names no delete"
+  s = plain_leaf({})[:spec]
+  assert filter((r) -> r[:decision] == "refuse", s[:policies]) == []
+  assert filter((r) -> member?("delete", r[:match][:actions]), s[:policies]) == []
+  assert filter((r) -> member?("replace", r[:match][:actions]), s[:policies]) != []
+end
+
+test "variable_refs read each input from an upstream's output, a mock rides along, and a half edge is refused"
+  l = plain_leaf(
+    {
+      variable_refs: {
+        cluster_name: {template: "up", output: "name"},
+        ca: {template: "up", output: "ca", mock: "x"}
+      }
+    }
+  )
+  assert l[:spec][:variableRefs][:cluster_name] ==
+    {templateRef: {name: "up"}, outputKey: "name"}
+  assert l[:spec][:variableRefs][:ca][:mockOutput] == "x"
+  assert plain_leaf({variable_refs: {}})[:spec][:variableRefs].nil?
+  assert raised(() -> plain_leaf({variable_refs: {a: {template: "up"}}})) ==
+    :bad_option
+  assert raised(
+    () -> plain_leaf({variable_refs: {a: {template: "up", output: "o", x: 1}}})
+  ) == :bad_option
+end
+
+test "output_publication declared renders the field, state_row renders none, and another value is refused"
+  assert get(
+    plain_leaf({output_publication: :declared})[:spec],
+    :outputPublication
+  ) == "declared"
+  assert get(
+    plain_leaf({output_publication: :state_row})[:spec],
+    :outputPublication
+  ).nil?
+  assert raised(() -> plain_leaf({output_publication: :loud})) == :bad_option
+end
+
+test "lifecycle persistent renders the field, ephemeral renders none, and another value is refused"
+  assert plain_leaf({lifecycle: :persistent})[:spec][:lifecycle] == "persistent"
+  assert plain_leaf({lifecycle: :ephemeral})[:spec][:lifecycle].nil?
+  assert raised(() -> plain_leaf({lifecycle: :forever})) == :bad_option
+end
+
+test "output_bindings copy an output into one Secret key, and a binding missing a part is refused"
+  s = {name: "target", namespace: "sys", key: "token"}
+  l = plain_leaf({output_bindings: [{output: "token", secret: s}]})
+  assert l[:spec][:outputBindings] == [{output: "token", secretRef: s}]
+  assert plain_leaf({output_bindings: []})[:spec][:outputBindings].nil?
+  assert raised(
+    fn()
+      plain_leaf(
+        {output_bindings: [{output: "t", secret: {name: "s", namespace: "n"}}]}
+      )
+    end
+  ) == :bad_option
+end
+
+test "import_policy can adopt what a create finds and stop importing on conflict"
+  l = plain_leaf(
+    {import_policy: {auto_on_conflict: false, adopt_on_already_exists: true}}
+  )
+  assert l[:spec][:importPolicy] ==
+    {autoOnConflict: false, adoptOnAlreadyExists: true}
+  assert plain_leaf({import_policy: {}})[:spec][:importPolicy] ==
+    {autoOnConflict: true}
+  assert raised(() -> plain_leaf({import_policy: {natural: 1}})) == :bad_option
+end
+
+test "kubernetes credentials come from eks or a Secret, never both or neither, and sit beside aws"
+  eks = kubernetes_credentials(
+    {
+      eks: {
+        cluster_name: "c",
+        region: "r",
+        aws_secret: {name: "a", namespace: "n"}
+      }
+    }
+  )
+  assert eks ==
+    {
+      eks: {
+        clusterName: "c",
+        region: "r",
+        awsSecretRef: {name: "a", namespace: "n"}
+      }
+    }
+  assert kubernetes_credentials({eks: {cluster_name: "c", region: "r"}}) ==
+    {eks: {clusterName: "c", region: "r"}}
+  assert raised(() -> kubernetes_credentials({})) == :bad_option
+  assert raised(
+    fn()
+      kubernetes_credentials(
+        {secret: {name: "k"}, eks: {cluster_name: "c", region: "r"}}
+      )
+    end
+  ) == :bad_option
+  assert raised(() -> kubernetes_credentials({eks: {cluster_name: "c"}})) ==
+    :bad_option
+  aws = aws_credentials({region: "r", bootstrap: {name: "b", namespace: "n"}})
+  both = plain_leaf({aws:, kubernetes: eks})[:spec][:providerCredentials]
+  assert both == {aws:, kubernetes: eks}
+  alone = plain_leaf(
+    {kubernetes: kubernetes_credentials({secret: {name: "k"}})}
+  )
+  assert alone[:spec][:providerCredentials] ==
+    {kubernetes: {secretRef: {name: "k"}}}
+end
+
+test "labels and leaf_key stamp the metadata beside skip_leaf, and none renders no field"
+  l = plain_leaf(
+    {
+      labels: {"pangea.pleme.io/workspace" => "w"},
+      leaf_key: "nodes",
+      skip_leaf: "shared-lifecycle"
+    }
+  )
+  assert l[:metadata][:labels] == {"pangea.pleme.io/workspace" => "w"}
+  assert l[:metadata][:annotations] ==
+    {
+      "pangea.pleme.io/leaf-key" => "nodes",
+      "pangea.pleme.io/skip-leaf" => "shared-lifecycle"
+    }
+  assert plain_leaf({labels: {}})[:metadata][:labels].nil?
+  assert plain_leaf({leaf_key: "k"})[:metadata][:annotations] ==
+    {"pangea.pleme.io/leaf-key" => "k"}
+end
+
 test "manifests are one JSON document per object"
   assert manifests([state("s"), {a: 1}]) ==
     "#{json_stringify(state("s"))}#{unlines(["", "---"])}{\"a\":1}#{line_break}"
+end
+
+test "a template spec holding only what the CRD requires builds, and every other field is empty"
+  source = infrastructure_template_spec_source(
+    **unset.infrastructure_template_spec_source,
+    inline: "{}"
+  )
+  spec = infrastructure_template_spec(
+    **unset.infrastructure_template_spec,
+    pangea_namespace: "p",
+    source:
+  )
+  assert infrastructure_template_spec?(spec)
+  assert spec.compliance_profiles == []
+  assert spec.import_hints == {}
+  assert spec.plan_posture.nil?
+  assert infrastructure_template?(
+    infrastructure_template(**unset.infrastructure_template, spec:)
+  )
+end
+
+test "the records name the kinds happa emits, and every spec key a leaf emits is a field of the CRD"
+  b = body([resource("aws_vpc", "main", {cidr_block: "10.0.0.0/16"})])
+  aws = aws_credentials(
+    {region: "sa-east-1", bootstrap: {name: "b", namespace: "n"}}
+  )
+  grant = {authorized_by: "a", expires_at: "t", reason: "r", template: "net"}
+  l = leaf(
+    "net",
+    b,
+    {pangea_namespace: "p", aws:, destroy_authorization: grant}
+  )
+  assert l[:apiVersion] == catalog.infrastructure_template.api_version
+  assert l[:kind] == catalog.infrastructure_template.kind
+  assert state("s")[:apiVersion] == catalog.pangea_namespace.api_version
+  assert state("s")[:kind] == catalog.pangea_namespace.kind
+  wire = wire_names
+  fields = map(
+    (f) -> get(wire, f) or to_s(f),
+    append(
+      keys(unset.infrastructure_template_spec),
+      %i[pangea_namespace source]
+    )
+  )
+  emitted = map(to_s, keys(l[:spec]))
+  assert size(emitted) == 12
+  assert filter((k) -> not member?(k, fields), emitted) == []
+end
+
+test "a leaf with every option set emits only fields the CRD declares, down to its credentials and import policy"
+  full = plain_leaf(
+    {
+      aws: aws_credentials(
+        {region: "r", bootstrap: {name: "b", namespace: "n"}}
+      ),
+      kubernetes: kubernetes_credentials(
+        {
+          eks: {
+            cluster_name: "c",
+            region: "r",
+            aws_secret: {name: "a", namespace: "n"}
+          }
+        }
+      ),
+      import_policy: {auto_on_conflict: false, adopt_on_already_exists: true},
+      variable_refs: {x: {template: "up", output: "y", mock: "m"}},
+      output_bindings: [
+        {output: "t", secret: {name: "s", namespace: "n", key: "k"}}
+      ],
+      output_publication: :declared,
+      lifecycle: :persistent,
+      import_hints: {"aws_vpc.main" => "vpc-1"}
+    }
+  )
+  wire = wire_names
+  named = (rec) -> map((f) -> get(wire, f) or to_s(f), keys(rec))
+  spec_fields = append(
+    named(unset.infrastructure_template_spec),
+    %w[pangeaNamespace source]
+  )
+  s = full[:spec]
+  assert filter((k) -> not member?(k, spec_fields), map(to_s, keys(s))) == []
+  assert filter(
+    (k) -> not member?(k, named(unset.import_policy)),
+    map(to_s, keys(s[:importPolicy]))
+  ) == []
+  assert filter(
+    (k) -> not member?(k, named(unset.provider_credentials)),
+    map(to_s, keys(s[:providerCredentials]))
+  ) == []
+  assert filter(
+    (k) -> not member?(k, append(named(unset.eks), %w[clusterName region])),
+    map(to_s, keys(s[:providerCredentials][:kubernetes][:eks]))
+  ) == []
+  assert size(keys(s)) == 16
+end
+
+test "the template spec requires what the CRD requires"
+  optional = keys(unset.infrastructure_template_spec)
+  assert not member?(:pangea_namespace, optional)
+  assert not member?(:source, optional)
+  e = begin
+    make = infrastructure_template_spec
+    make({**unset.infrastructure_template_spec, pangea_namespace: "p"})
+  rescue :record as err
+    err
+  end
+  assert e.kind == :record
+end
+
+test "a template spec refuses a field the CRD does not declare, and names it"
+  source = infrastructure_template_spec_source(
+    **unset.infrastructure_template_spec_source,
+    inline: "{}"
+  )
+  e = begin
+    make = infrastructure_template_spec
+    make(
+      {
+        **unset.infrastructure_template_spec,
+        pangea_namespace: "p",
+        source:,
+        colour: 1
+      }
+    )
+  rescue :record as err
+    err
+  end
+  assert e.data.unknown == [:colour]
 end
 
 test "the empty state has no leaves, keys or work"

@@ -134,10 +134,25 @@ pub const ADAPTER: &str = include_str!("../blue/leaf_engine.b");
 
 pub const SHIRYOU_BLUEFILE: &str = include_str!("../blue/shiryou/Bluefile");
 
+pub const HAPPA_KINDS: &str = include_str!("../blue/shiryou/happa/kinds/kinds.b");
+
+pub const HAPPA_SEKKEIZU: &str = include_str!("../blue/shiryou/happa/sekkeizu/sekkeizu.b");
+
 const SHIRYOU_HAPPA: Embedded<'static> = Embedded {
     name: "shiryou/happa",
     files: &[("shiryou/happa/happa.b", HAPPA)],
 };
+
+const SHIRYOU_LEVELS: [Embedded<'static>; 2] = [
+    Embedded {
+        name: "shiryou/happa/kinds",
+        files: &[("shiryou/happa/kinds/kinds.b", HAPPA_KINDS)],
+    },
+    Embedded {
+        name: "shiryou/happa/sekkeizu",
+        files: &[("shiryou/happa/sekkeizu/sekkeizu.b", HAPPA_SEKKEIZU)],
+    },
+];
 
 #[must_use]
 pub fn shiryou_version() -> Option<&'static str> {
@@ -151,7 +166,10 @@ struct Shiryou;
 
 impl Loader for Shiryou {
     fn load(&self, name: &str) -> Result<Vec<(String, String)>, String> {
-        SHIRYOU_HAPPA.load(name)
+        match SHIRYOU_LEVELS.iter().find(|level| level.name == name) {
+            Some(level) => level.load(name),
+            None => SHIRYOU_HAPPA.load(name),
+        }
     }
 
     fn needs(&self, package: &str, entry_dir: Option<&Path>) -> Option<BTreeSet<String>> {
