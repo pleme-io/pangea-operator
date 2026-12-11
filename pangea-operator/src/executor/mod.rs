@@ -4,6 +4,7 @@
 //! in isolated workspaces with proper credential and state handling.
 
 pub mod backend_select;
+pub mod destroy_posture;
 pub mod iac_executor;
 pub mod input_variables;
 // Typed, executor-agnostic, disk-free import-discovery border. Not
@@ -51,8 +52,8 @@ pub use packer::{
 pub use plan::{ChangeType, Plan, PlanSummary, ResourceChange};
 pub use plan_change::{PlanAction, PlannedChange, ResourceKindClass};
 pub use policy::{
-    evaluate as evaluate_policy, evaluate_posture, is_configured as policy_is_configured,
-    PolicyOutcome,
+    evaluate as evaluate_policy, evaluate_destroy_posture, evaluate_posture,
+    is_configured as policy_is_configured, DestroyAttribution, DestroyPosture, PolicyOutcome,
 };
 pub use recording::{RecordedCall, RecordingExecutor};
 pub use tofu::{FailedChangeRecord, ImportEvidence, TofuCommand, TofuExecutor, TofuResult};

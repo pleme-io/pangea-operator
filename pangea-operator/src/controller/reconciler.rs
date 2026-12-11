@@ -330,7 +330,7 @@ pub fn conditions_for_phase(
             .into(),
         (Phase::Pending, _) => "Waiting to be processed".into(),
         (Phase::Destroying, _) => "Infrastructure is being destroyed".into(),
-        (Phase::Refused, _) => "A delete or replace was refused; nothing was applied".into(),
+        (Phase::Refused, _) => "An unattributed delete or a prevent_destroy replace was withheld".into(),
         (phase, _) => format!("{} in progress", phase),
     };
 

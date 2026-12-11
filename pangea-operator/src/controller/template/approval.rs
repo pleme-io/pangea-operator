@@ -56,8 +56,12 @@ pub fn clean_proof_applies(template: &InfrastructureTemplate) -> bool {
 
 #[must_use]
 pub fn destroy_protection_policy_consent(template: &InfrastructureTemplate) -> bool {
+    destroy_protection_policy_consent_of(&template.spec)
+}
+
+pub fn destroy_protection_policy_consent_of(spec: &crate::crd::InfrastructureTemplateSpec) -> bool {
     resolve(
-        template.spec.destroy_protection_policy_consent,
+        spec.destroy_protection_policy_consent,
         &DESTROY_PROTECTION_POLICY_CONSENT,
     )
 }

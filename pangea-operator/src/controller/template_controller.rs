@@ -3326,7 +3326,10 @@ async fn handle_planning(
     // documented default). The engine annotates each drift entry with
     // its resolved decision and emits an aggregate that drives the
     // plan→apply gate below.
-    let policy_outcome = plan_policy_outcome(&template.spec, effective_default, &raw_drifts);
+    let destroy_ctx = destroy_context(template, state, &workspace.main_tf_path()).await;
+    let policy_outcome =
+        plan_policy_outcome(&template.spec, effective_default, &destroy_ctx, &raw_drifts);
+    persist_destroy_refusals(template, state, &policy_outcome.destroy_refusals).await?;
     let policy_was_configured = policy_is_configured(&template.spec.policies, effective_default);
 
     let resource_summary = summary.as_ref().map(|s| ResourceSummary {
@@ -3434,47 +3437,23 @@ async fn handle_planning(
         ),
         None => policy_outcome.aggregate,
     };
-    if let RefusalRoute::DestroyRefused(refusals) =
-        refusal_route(template.spec.destroy_protection, &policy_outcome.annotated_drifts)
+    let explicit = explicit_destroy_refusals(
+        template.spec.destroy_protection,
+        &policy_outcome.annotated_drifts,
+    );
+    if decision == PolicyDecision::Refuse && !explicit.is_empty() {
+        let mut refusals = policy_outcome.destroy_refusals.clone();
+        refusals.extend(explicit);
+        return enter_destroy_refused(template, state, &refusals, false).await;
+    }
+    if !policy_outcome.destroy_refusals.is_empty()
+        && decision != PolicyDecision::Refuse
+        && !siblings_proceed(
+            is_durable_state_backend(template, state),
+            &policy_outcome.annotated_drifts,
+        )
     {
-        if decision == PolicyDecision::Refuse {
-            let durable = is_durable_state_backend(template, state);
-            let (schema_name, template_name) = magma_state_key(template);
-            let fingerprint = current_state_fingerprint(
-                durable,
-                state.state_backend.as_ref(),
-                &schema_name,
-                &template_name,
-                &workspace,
-            )
-            .await;
-            let plan_hash = match resolve_approval_hash_input(&fingerprint) {
-                ApprovalHashInput::Hashable(bytes) => Some(plan_approval_hash(
-                    &canonical_drift_fingerprint(&policy_outcome.annotated_drifts),
-                    bytes,
-                )),
-                ApprovalHashInput::RefuseUnreadable => None,
-            };
-            if plan_hash
-                .as_deref()
-                .is_some_and(|h| is_plan_approved(&template.status, &template.spec, h))
-            {
-                let msg = "approvedPlanHash names this refused plan; proceeding to Applying, \
-                           where the destroyProtection gates still decide every delete and replace";
-                info!(msg);
-                update_phase(template, Phase::Applying, state).await?;
-                record_event(
-                    template,
-                    state,
-                    EventType::Normal,
-                    "DestroyRefusalApproved",
-                    msg,
-                )
-                .await;
-                return Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL));
-            }
-            return enter_destroy_refused(template, state, &refusals, plan_hash.as_deref()).await;
-        }
+        return enter_destroy_refused(template, state, &policy_outcome.destroy_refusals, false).await;
     }
     match decision {
         PolicyDecision::Refuse => {
@@ -4222,11 +4201,11 @@ async fn handle_applying(
         .as_ref()
         .and_then(|s| s.plan_summary.clone());
 
-    if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-        evaluate_destroy_protection_gate_for(template, &prior_drifts)
-    {
-        warn!(template = %template_name, %address, %action, "destroyProtection refused the apply before any import");
-        return enter_destroy_refused(template, state, &[(address, action)], None).await;
+    let destroy_ctx = destroy_context(template, state, &workspace.main_tf_path()).await;
+    let blocked = unwithheld_refusals(template, &destroy_ctx, &prior_drifts);
+    if !blocked.is_empty() {
+        warn!(template = %template_name, refused = blocked.len(), "destroyProtection refused the apply before any import");
+        return enter_destroy_refused(template, state, &blocked, false).await;
     }
 
     // Import pre-pass: for every `create` action whose resource
@@ -4336,18 +4315,14 @@ async fn handle_applying(
                 return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
             }
 
-            if let Some(escalation) =
+            if template.spec.destroy_protection {
+                let blocked = unwithheld_refusals(template, &destroy_ctx, &fresh_drifts);
+                if !blocked.is_empty() {
+                    return enter_destroy_refused(template, state, &blocked, false).await;
+                }
+            } else if let Some(escalation) =
                 find_unapproved_destructive_escalation(&prior_drifts, &fresh_drifts)
             {
-                if template.spec.destroy_protection {
-                    return enter_destroy_refused(
-                        template,
-                        state,
-                        &[(escalation.address.clone(), escalation.action.clone())],
-                        None,
-                    )
-                    .await;
-                }
                 let msg = format!(
                     "Applying refused: post-import refresh discovered a new {} \
                      action on {} that was not in the approved plan. Parking at \
@@ -4625,7 +4600,14 @@ async fn handle_applying(
             );
         }
 
-        update_phase(template, Phase::Ready, state).await?;
+        record_applied_declaration(template, state, &workspace.main_tf_path()).await;
+        let settled = if destroy_ctx.withheld.is_empty() {
+            update_phase(template, Phase::Ready, state).await?;
+            Phase::Ready
+        } else {
+            enter_destroy_refused(template, state, &destroy_ctx.withheld, true).await?;
+            Phase::Refused
+        };
 
         // Slice 2c part-2: capture the post-apply state via the runner.
         // For tofu, this is a fresh `tofu plan` that should report no
@@ -4664,7 +4646,7 @@ async fn handle_applying(
             CycleResult::AppliedSuccess {
                 imported_addresses: imported_addresses.clone(),
             },
-            Phase::Ready, // just set by update_phase() above
+            settled,
         )
         .await?;
         record_event(
@@ -6926,12 +6908,6 @@ pub(crate) async fn handle_refused_internal(
     handle_refused(template, state).await
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum RefusalRoute {
-    DestroyRefused(Vec<(String, String)>),
-    PolicyRefused,
-}
-
 pub(crate) fn destructive_refusals(drifts: &[DriftDetail]) -> Vec<(String, String)> {
     drifts
         .iter()
@@ -6944,46 +6920,92 @@ pub(crate) fn destructive_refusals(drifts: &[DriftDetail]) -> Vec<(String, Strin
 pub(crate) fn plan_policy_outcome(
     spec: &InfrastructureTemplateSpec,
     effective_default: Option<PolicyDecision>,
+    ctx: &DestroyContext,
     drifts: &[DriftDetail],
 ) -> crate::executor::PolicyOutcome {
-    crate::executor::evaluate_posture(
+    crate::executor::evaluate_destroy_posture(
         &spec.policies,
         effective_default,
-        spec.destroy_protection,
+        crate::executor::DestroyPosture {
+            guard: spec.destroy_protection,
+            consent: crate::controller::template::approval::destroy_protection_policy_consent_of(
+                spec,
+            ),
+            current: ctx.current.as_ref(),
+            baseline: ctx.baseline.as_ref(),
+        },
         drifts,
     )
 }
 
-pub(crate) fn refusal_route(destroy_protection: bool, drifts: &[DriftDetail]) -> RefusalRoute {
-    let refusals = destructive_refusals(drifts);
-    if destroy_protection && !refusals.is_empty() {
-        RefusalRoute::DestroyRefused(refusals)
-    } else {
-        RefusalRoute::PolicyRefused
+pub(crate) fn explicit_destroy_refusals(
+    destroy_protection: bool,
+    drifts: &[DriftDetail],
+) -> Vec<crate::executor::destroy_posture::DestroyRefusal> {
+    if !destroy_protection {
+        return Vec::new();
     }
+    drifts
+        .iter()
+        .filter(|d| d.policy_decision.as_deref() == Some("refuse"))
+        .filter(|d| matches!(d.action.as_str(), "delete" | "replace"))
+        .filter(|d| !crate::executor::destroy_posture::is_refused_mark(d.matched_policy.as_deref()))
+        .map(|d| crate::executor::destroy_posture::DestroyRefusal {
+            address: d.address.clone(),
+            action: d.action.clone(),
+            reason: format!("policy {}", d.matched_policy.as_deref().unwrap_or("<unnamed>")),
+        })
+        .collect()
 }
 
-pub(crate) fn destroy_refused_message(refusals: &[(String, String)], plan_hash: Option<&str>) -> String {
+pub(crate) fn destroy_refused_message(
+    refusals: &[crate::executor::destroy_posture::DestroyRefusal],
+    siblings_applied: bool,
+) -> String {
     let listed = refusals
         .iter()
-        .map(|(address, action)| format!("{action} {address}"))
+        .map(|r| format!("{} {} ({})", r.action, r.address, refusal_why(&r.reason)))
         .collect::<Vec<_>>()
         .join(", ");
-    let approval = plan_hash.map_or_else(
-        || "no plan hash this cycle (state unreadable or refused at apply time)".to_string(),
-        |h| format!("spec.approvedPlanHash {h}"),
-    );
+    let rest = if siblings_applied {
+        "every other change in the plan applied"
+    } else {
+        "nothing applied"
+    };
     format!(
-        "Refused under destroyProtection: {} delete/replace change(s), nothing applied: {listed}. \
-         Clears when a new plan carries no delete or replace, or on {approval}.",
+        "Refused under destroyProtection: {} delete/replace change(s) withheld: {listed}; {rest}. \
+         Not approvable. Only a code change clears it: remove the address from the declaration \
+         so the delete is attributed, or drop its lifecycle.prevent_destroy. Re-plans every refreshInterval.",
         refusals.len()
     )
 }
 
+fn refusal_why(reason: &str) -> String {
+    use crate::executor::destroy_posture::Refusal;
+    [
+        Refusal::NoDeclaration,
+        Refusal::NoBaseline,
+        Refusal::StillDeclared,
+        Refusal::NotInBaseline,
+        Refusal::NonReplaceable,
+    ]
+    .into_iter()
+    .find(|r| r.as_str() == reason)
+    .map_or_else(|| reason.to_string(), |r| r.why().to_string())
+}
+
+pub(crate) fn siblings_proceed(per_entry: bool, drifts: &[DriftDetail]) -> bool {
+    per_entry
+        && drifts.iter().any(|d| {
+            matches!(d.action.as_str(), "create" | "update" | "delete" | "replace")
+                && !crate::executor::destroy_posture::is_refused_mark(d.matched_policy.as_deref())
+        })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RefusedExit {
-    Approved,
     SourceMoved,
+    RefreshDue,
     Hold,
 }
 
@@ -6991,15 +7013,145 @@ pub(crate) fn refused_exit(
     status: &Option<InfrastructureTemplateStatus>,
     spec: &InfrastructureTemplateSpec,
     source_behind: bool,
+    now: chrono::DateTime<chrono::Utc>,
 ) -> RefusedExit {
-    let pending = status.as_ref().and_then(|s| s.pending_plan_hash.as_deref());
-    if pending.is_some_and(|h| is_plan_approved(status, spec, h)) {
-        RefusedExit::Approved
-    } else if source_behind {
+    let interval = parse_duration(&spec.refresh_interval).unwrap_or(DEFAULT_REQUEUE_INTERVAL);
+    let entered = status.as_ref().and_then(|s| s.phase_entered_at);
+    let due = entered.map_or(true, |at| {
+        now.signed_duration_since(at)
+            .to_std()
+            .map_or(false, |elapsed| elapsed >= interval)
+    });
+    if source_behind {
         RefusedExit::SourceMoved
+    } else if due {
+        RefusedExit::RefreshDue
     } else {
         RefusedExit::Hold
     }
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct DestroyContext {
+    pub current: Option<crate::executor::destroy_posture::Declaration>,
+    pub baseline: Option<crate::executor::destroy_posture::Declaration>,
+    pub withheld: Vec<crate::executor::destroy_posture::DestroyRefusal>,
+}
+
+pub(crate) async fn destroy_context(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    main_tf: &std::path::Path,
+) -> DestroyContext {
+    use crate::executor::destroy_posture::Declaration;
+    let (schema, name) = magma_state_key(template);
+    let store = state
+        .artifact_store
+        .as_ref()
+        .filter(|_| is_durable_state_backend(template, state));
+    let Some(store) = store else {
+        let revision = template
+            .status
+            .as_ref()
+            .and_then(|s| s.compiled_revision.clone());
+        let current = tokio::fs::read(main_tf)
+            .await
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .map(|v| Declaration::from_rendered(&v, revision.as_deref()));
+        return DestroyContext {
+            current,
+            ..DestroyContext::default()
+        };
+    };
+    let current = match (
+        store.get_rendered_config(&schema, &name).await,
+        store.get_rendered_config_revision(&schema, &name).await,
+    ) {
+        (Ok(Some(value)), Ok(revision)) => Some(Declaration::from_rendered(&value, revision.as_deref())),
+        (rendered, revision) => {
+            warn!(
+                rendered_ok = rendered.is_ok(),
+                revision_ok = revision.is_ok(),
+                "destroy posture: current declaration unreadable; every delete and replace is refused"
+            );
+            None
+        }
+    };
+    let baseline = store
+        .get_applied_declaration(&schema, &name)
+        .await
+        .unwrap_or_else(|e| {
+            warn!(error = %e, "destroy posture: applied declaration unreadable; deletes are unattributed");
+            None
+        });
+    let withheld = store
+        .get_destroy_refusals(&schema, &name)
+        .await
+        .unwrap_or_else(|e| {
+            warn!(error = %e, "destroy posture: withheld set unreadable; any refused change blocks the apply");
+            Vec::new()
+        });
+    DestroyContext {
+        current,
+        baseline,
+        withheld,
+    }
+}
+
+async fn persist_destroy_refusals(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    refusals: &[crate::executor::destroy_posture::DestroyRefusal],
+) -> Result<()> {
+    if let Some(store) = state
+        .artifact_store
+        .as_ref()
+        .filter(|_| is_durable_state_backend(template, state))
+    {
+        let (schema, name) = magma_state_key(template);
+        let revision = template
+            .status
+            .as_ref()
+            .and_then(|s| s.compiled_revision.clone());
+        store
+            .put_destroy_refusals(&schema, &name, refusals, revision.as_deref())
+            .await?;
+    }
+    Ok(())
+}
+
+async fn record_applied_declaration(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    main_tf: &std::path::Path,
+) {
+    let Some(store) = state
+        .artifact_store
+        .as_ref()
+        .filter(|_| is_durable_state_backend(template, state))
+    else {
+        return;
+    };
+    let Some(current) = destroy_context(template, state, main_tf).await.current else {
+        return;
+    };
+    let (schema, name) = magma_state_key(template);
+    if let Err(e) = store.put_applied_declaration(&schema, &name, &current).await {
+        warn!(error = %e, "destroy posture: applied declaration not recorded; the next delete stays unattributed");
+    }
+}
+
+pub(crate) fn unwithheld_refusals(
+    template: &InfrastructureTemplate,
+    ctx: &DestroyContext,
+    actions: &[DriftDetail],
+) -> Vec<crate::executor::destroy_posture::DestroyRefusal> {
+    plan_policy_outcome(&template.spec, None, ctx, actions)
+        .destroy_refusals
+        .into_iter()
+        .filter(|r| !crate::executor::destroy_posture::withholds(&ctx.withheld, &r.address, true))
+        .collect()
 }
 
 async fn adoption_disposition(
@@ -7021,14 +7173,11 @@ async fn adoption_disposition(
 async fn enter_destroy_refused(
     template: &InfrastructureTemplate,
     state: &ControllerState,
-    refusals: &[(String, String)],
-    plan_hash: Option<&str>,
+    refusals: &[crate::executor::destroy_posture::DestroyRefusal],
+    siblings_applied: bool,
 ) -> Result<ReconcileAction> {
-    let msg = destroy_refused_message(refusals, plan_hash);
+    let msg = destroy_refused_message(refusals, siblings_applied);
     warn!(template = %template.name_any(), %msg, "DestroyRefused");
-    if let Some(h) = plan_hash {
-        update_pending_plan_hash(template, h, state).await?;
-    }
     update_phase_with_error(template, Phase::Refused, &msg, state).await?;
     state
         .metrics
@@ -7055,17 +7204,9 @@ async fn handle_refused(
         crate::controller::template::status::source_fresh_state(template),
         crate::controller::reconciler::SourceFreshState::Behind
     );
-    match refused_exit(&template.status, &template.spec, behind) {
-        RefusedExit::Approved => {
+    match refused_exit(&template.status, &template.spec, behind, chrono::Utc::now()) {
+        RefusedExit::RefreshDue => {
             update_phase(template, Phase::Planning, state).await?;
-            record_event(
-                template,
-                state,
-                EventType::Normal,
-                "DestroyRefusalApproved",
-                "approvedPlanHash names the refused plan; re-planning under the destroyProtection gates",
-            )
-            .await;
             Ok(ReconcileAction::Requeue(SHORT_REQUEUE_INTERVAL))
         }
         RefusedExit::SourceMoved => {
@@ -8042,19 +8183,21 @@ pub(crate) fn evaluate_destroy_protection_gate(
 
 pub(crate) fn evaluate_destroy_protection_gate_for(
     template: &InfrastructureTemplate,
+    ctx: &DestroyContext,
     actions: &[DriftDetail],
 ) -> DestroyProtectionGate {
-    let consent =
-        crate::controller::template::approval::destroy_protection_policy_consent(template);
-    let unconsented: Vec<DriftDetail> = actions
-        .iter()
-        .filter(|d| {
-            !(consent
-                && crate::executor::policy::consents_to_destruction(&template.spec.policies, d))
+    let refused: Vec<DriftDetail> = unwithheld_refusals(template, ctx, actions)
+        .into_iter()
+        .map(|r| DriftDetail {
+            address: r.address,
+            action: r.action,
+            risk: String::new(),
+            attributes: Vec::new(),
+            policy_decision: None,
+            matched_policy: None,
         })
-        .cloned()
         .collect();
-    evaluate_destroy_protection_gate(template.spec.destroy_protection, &unconsented)
+    evaluate_destroy_protection_gate(template.spec.destroy_protection, &refused)
 }
 
 /// Project a typed, executor-agnostic `PlannedChange` list — the shape
@@ -8214,11 +8357,11 @@ async fn recheck_destroy_protection_before_bare_apply(
         return Ok(None);
     }
     let fresh = fresh_action_set_before_bare_apply(executor, work_dir, plan_path).await;
-    if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-        evaluate_destroy_protection_gate_for(template, &fresh)
-    {
-        warn!(template = %template.name_any(), %address, %action, "destroyProtection refused a freshly recomputed plan");
-        return enter_destroy_refused(template, state, &[(address, action)], None)
+    let ctx = destroy_context(template, state, &work_dir.join("main.tf.json")).await;
+    let blocked = unwithheld_refusals(template, &ctx, &fresh);
+    if !blocked.is_empty() {
+        warn!(template = %template.name_any(), refused = blocked.len(), "destroyProtection refused a freshly recomputed plan");
+        return enter_destroy_refused(template, state, &blocked, false)
             .await
             .map(Some);
     }
@@ -9493,7 +9636,7 @@ mod unapproved_destructive_escalation_tests {
 
 #[cfg(test)]
 mod destroy_protection_consent_tests {
-    use super::{evaluate_destroy_protection_gate_for, DestroyProtectionGate};
+    use super::{evaluate_destroy_protection_gate_for, DestroyContext, DestroyProtectionGate};
     use crate::crd::{
         DriftDetail, InfrastructureTemplate, PolicyDecision, PolicyMatch, PolicyRule,
     };
@@ -9554,6 +9697,22 @@ mod destroy_protection_consent_tests {
         InfrastructureTemplate::new("kensa-pentest-egress", spec)
     }
 
+    fn declared() -> DestroyContext {
+        let mut addresses: std::collections::BTreeSet<String> =
+            RETIRED.iter().map(|a| a.to_string()).collect();
+        addresses.insert("aws_vpc.kensa-pentest-egress".to_string());
+        let d = crate::executor::destroy_posture::Declaration {
+            revision: Some("rev-a".to_string()),
+            addresses,
+            non_replaceable: Default::default(),
+        };
+        DestroyContext {
+            current: Some(d.clone()),
+            baseline: Some(d),
+            withheld: Vec::new(),
+        }
+    }
+
     fn anchored() -> Vec<String> {
         RETIRED
             .iter()
@@ -9573,7 +9732,7 @@ mod destroy_protection_consent_tests {
         let t = template(true, anchored());
         let plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             DestroyProtectionGate::Proceed
         );
     }
@@ -9584,18 +9743,18 @@ mod destroy_protection_consent_tests {
         let mut plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
         plan.push(drift("aws_vpc.kensa-pentest-egress", "delete"));
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             blocked("aws_vpc.kensa-pentest-egress", "delete")
         );
     }
 
     #[test]
-    fn a_replace_of_a_named_address_is_blocked_when_the_rule_lists_only_delete() {
+    fn a_replace_is_not_a_destroy_refusal_without_prevent_destroy() {
         let t = template(true, anchored());
         let plan = vec![drift(RETIRED[1], "replace")];
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
-            blocked(RETIRED[1], "replace")
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
+            DestroyProtectionGate::Proceed
         );
     }
 
@@ -9604,7 +9763,7 @@ mod destroy_protection_consent_tests {
         let t = template(true, vec!["kensa-pentest-egress".to_string()]);
         let plan = vec![drift(RETIRED[0], "delete")];
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             blocked(RETIRED[0], "delete")
         );
     }
@@ -9615,7 +9774,7 @@ mod destroy_protection_consent_tests {
         t.spec.policies.reverse();
         let plan = vec![drift(RETIRED[0], "delete")];
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             blocked(RETIRED[0], "delete")
         );
     }
@@ -9626,12 +9785,12 @@ mod destroy_protection_consent_tests {
         t.spec.destroy_protection_policy_consent = Some(false);
         let plan: Vec<DriftDetail> = RETIRED.iter().map(|a| drift(a, "delete")).collect();
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             blocked(RETIRED[0], "delete")
         );
         t.spec.destroy_protection_policy_consent = Some(true);
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             DestroyProtectionGate::Proceed
         );
     }
@@ -9641,7 +9800,7 @@ mod destroy_protection_consent_tests {
         let t = template(false, vec![]);
         let plan = vec![drift("aws_vpc.kensa-pentest-egress", "delete")];
         assert_eq!(
-            evaluate_destroy_protection_gate_for(&t, &plan),
+            evaluate_destroy_protection_gate_for(&t, &declared(), &plan),
             DestroyProtectionGate::Proceed
         );
     }
@@ -11461,15 +11620,15 @@ mod drift_detail_series_tests {
 #[cfg(test)]
 mod destroy_refused_tests {
     use super::{
-        destroy_refused_message, destructive_refusals, refusal_route, refused_exit, RefusalRoute,
-        RefusedExit,
+        destroy_refused_message, explicit_destroy_refusals, plan_policy_outcome, refused_exit,
+        siblings_proceed, unwithheld_refusals, DestroyContext, RefusedExit,
     };
     use crate::controller::lifecycle::Trigger;
     use crate::crd::{
-        DriftDetail, InfrastructureTemplateSpec, InfrastructureTemplateStatus, Phase,
-        PolicyDecision, PolicyMatch, PolicyRule,
+        DriftDetail, InfrastructureTemplate, InfrastructureTemplateSpec,
+        InfrastructureTemplateStatus, Outcome, Phase, PolicyDecision, PolicyMatch, PolicyRule,
     };
-    use crate::executor::evaluate_policy;
+    use crate::executor::destroy_posture::{Declaration, DestroyRefusal, Refusal};
 
     fn drift(address: &str, action: &str) -> DriftDetail {
         serde_json::from_value(serde_json::json!({
@@ -11480,27 +11639,18 @@ mod destroy_refused_tests {
         .expect("drift")
     }
 
-    fn protective_policies() -> Vec<PolicyRule> {
-        let rule = |name: &str, actions: &[&str], decision| PolicyRule {
-            name: name.to_string(),
+    fn happa_policies() -> Vec<PolicyRule> {
+        vec![PolicyRule {
+            name: "converge-create-update-replace".to_string(),
             match_: PolicyMatch {
-                actions: actions.iter().map(|a| a.to_string()).collect(),
+                actions: ["create", "update", "replace"]
+                    .iter()
+                    .map(|a| a.to_string())
+                    .collect(),
                 ..PolicyMatch::default()
             },
-            decision,
-        };
-        vec![
-            rule(
-                "destruction-is-never-automatic",
-                &["delete", "replace"],
-                PolicyDecision::Refuse,
-            ),
-            rule(
-                "additive-and-in-place-converge",
-                &["create", "update"],
-                PolicyDecision::AutoApply,
-            ),
-        ]
+            decision: PolicyDecision::AutoApply,
+        }]
     }
 
     fn spec(approved: Option<&str>) -> InfrastructureTemplateSpec {
@@ -11508,116 +11658,224 @@ mod destroy_refused_tests {
             "source": {"inline": "{}"},
             "pangeaNamespace": "estate",
             "destroyProtection": true,
+            "refreshInterval": "30m",
         }))
         .expect("spec");
         s.spec_approved_plan_hash = approved.map(str::to_string);
+        s.policies = happa_policies();
+        s.default_decision = Some(PolicyDecision::RequireApproval);
         s
     }
 
-    fn status_pending(hash: &str) -> Option<InfrastructureTemplateStatus> {
-        let mut st = InfrastructureTemplateStatus::default();
-        st.pending_plan_hash = Some(hash.to_string());
-        Some(st)
+    fn declaration(revision: &str, resources: serde_json::Value) -> Declaration {
+        Declaration::from_rendered(&serde_json::json!({ "resource": resources }), Some(revision))
+    }
+
+    fn ctx(baseline: Option<Declaration>, current: Declaration) -> DestroyContext {
+        DestroyContext {
+            current: Some(current),
+            baseline,
+            withheld: Vec::new(),
+        }
+    }
+
+    fn repos(names: &[&str]) -> serde_json::Value {
+        let mut m = serde_json::Map::new();
+        for n in names {
+            m.insert(n.to_string(), serde_json::json!({"name": n}));
+        }
+        serde_json::json!({ "github_repository": m })
     }
 
     #[test]
-    fn a_planted_replace_routes_the_template_to_destroy_refused_naming_the_address() {
-        let outcome = evaluate_policy(
-            &protective_policies(),
+    fn removing_a_resource_from_the_declaration_applies_its_delete_and_the_receipt_names_the_attribution() {
+        let c = ctx(
+            Some(declaration("rev-a", repos(&["old", "kept"]))),
+            declaration("rev-b", repos(&["kept"])),
+        );
+        let outcome = plan_policy_outcome(
+            &spec(None),
             Some(PolicyDecision::RequireApproval),
-            &[
-                drift("aws_eks_cluster.primary", "replace"),
-                drift("aws_iam_role.chaos", "create"),
-            ],
+            &c,
+            &[drift("github_repository.old", "delete")],
         );
-        assert_eq!(outcome.aggregate, PolicyDecision::Refuse);
-        assert_eq!(
-            refusal_route(true, &outcome.annotated_drifts),
-            RefusalRoute::DestroyRefused(vec![(
-                "aws_eks_cluster.primary".to_string(),
-                "replace".to_string()
-            )])
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+        assert!(outcome.destroy_refusals.is_empty());
+        assert_eq!(outcome.attributions.len(), 1);
+        assert_eq!(outcome.attributions[0].from.as_deref(), Some("rev-a"));
+        assert_eq!(outcome.attributions[0].to.as_deref(), Some("rev-b"));
+        let cycle = crate::controller::template::cycle_receipts::build_reconcile_cycle(
+            1,
+            chrono::Utc::now(),
+            &outcome.annotated_drifts,
+            1,
+            None,
+            Some("rev-b".into()),
+            Some("magma".into()),
+            None,
+            crate::controller::template::cycle_receipts::CycleResult::AppliedSuccess {
+                imported_addresses: vec![],
+            },
         );
-        let msg = destroy_refused_message(
-            &destructive_refusals(&outcome.annotated_drifts),
-            Some("a14dcb6f00af35cf"),
-        );
-        assert!(msg.contains("replace aws_eks_cluster.primary"), "{msg}");
-        assert!(msg.contains("nothing applied"), "{msg}");
-        assert!(msg.contains("a14dcb6f00af35cf"), "{msg}");
-        assert!(!msg.contains("aws_iam_role"), "{msg}");
+        let r = &cycle.outcomes[0];
+        assert_eq!(r.address, "github_repository.old");
+        assert_eq!(r.outcome, Outcome::Destroyed);
+        let msg = r.message.as_deref().unwrap_or_default();
+        assert!(msg.contains("rev-a -> rev-b"), "{msg}");
     }
 
     #[test]
-    fn a_sibling_with_only_creates_is_untouched_by_the_guard() {
-        let outcome = evaluate_policy(
-            &protective_policies(),
+    fn a_pure_delete_with_no_declaration_change_is_refused_while_a_sibling_update_applies() {
+        let decl = declaration("rev-a", repos(&["kept", "sibling"]));
+        let c = ctx(Some(decl.clone()), decl);
+        let outcome = plan_policy_outcome(
+            &spec(None),
             Some(PolicyDecision::RequireApproval),
+            &c,
             &[
-                drift("aws_vpc.main", "create"),
-                drift("aws_iam_role.cluster", "update"),
+                drift("github_repository.kept", "delete"),
+                drift("github_repository.sibling", "update"),
             ],
         );
         assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
         assert_eq!(
-            refusal_route(true, &outcome.annotated_drifts),
-            RefusalRoute::PolicyRefused
+            outcome.destroy_refusals,
+            vec![DestroyRefusal::new(
+                "github_repository.kept",
+                "delete",
+                Refusal::StillDeclared
+            )]
         );
-        assert!(destructive_refusals(&outcome.annotated_drifts).is_empty());
+        assert!(siblings_proceed(true, &outcome.annotated_drifts));
+        assert!(!siblings_proceed(false, &outcome.annotated_drifts));
+        let msg = destroy_refused_message(&outcome.destroy_refusals, true);
+        assert!(msg.contains("delete github_repository.kept"), "{msg}");
+        assert!(msg.contains("still declares it"), "{msg}");
+        assert!(msg.contains("every other change in the plan applied"), "{msg}");
+        let withheld = DestroyContext {
+            withheld: outcome.destroy_refusals.clone(),
+            ..c
+        };
+        let t = InfrastructureTemplate::new("estate", spec(None));
+        assert!(unwithheld_refusals(
+            &t,
+            &withheld,
+            &[
+                drift("github_repository.kept", "delete"),
+                drift("github_repository.sibling", "update")
+            ]
+        )
+        .is_empty());
     }
 
     #[test]
-    fn without_destroy_protection_a_refusal_keeps_the_policy_refused_path() {
-        let outcome = evaluate_policy(
-            &protective_policies(),
+    fn a_delete_with_no_recorded_baseline_is_unattributed() {
+        let c = ctx(None, declaration("rev-b", repos(&["kept"])));
+        let outcome = plan_policy_outcome(
+            &spec(None),
             None,
-            &[drift("aws_eks_cluster.primary", "delete")],
+            &c,
+            &[drift("github_repository.old", "delete")],
         );
         assert_eq!(
-            refusal_route(false, &outcome.annotated_drifts),
-            RefusalRoute::PolicyRefused
-        );
-    }
-
-    #[test]
-    fn a_refused_non_destructive_change_is_not_a_destroy_refusal() {
-        let rules = vec![PolicyRule {
-            name: "freeze".to_string(),
-            match_: serde_json::from_value(serde_json::json!({"actions": ["update"]}))
-                .expect("match"),
-            decision: PolicyDecision::Refuse,
-        }];
-        let outcome = evaluate_policy(&rules, None, &[drift("aws_vpc.v", "update")]);
-        assert_eq!(outcome.aggregate, PolicyDecision::Refuse);
-        assert_eq!(
-            refusal_route(true, &outcome.annotated_drifts),
-            RefusalRoute::PolicyRefused
+            outcome.destroy_refusals,
+            vec![DestroyRefusal::new("github_repository.old", "delete", Refusal::NoBaseline)]
         );
     }
 
     #[test]
-    fn refused_holds_until_approval_names_the_pending_hash_or_the_source_moves() {
+    fn a_replace_with_no_declaration_change_applies_with_no_approval() {
+        let decl = declaration("rev-a", repos(&["r"]));
+        let outcome = plan_policy_outcome(
+            &spec(None),
+            Some(PolicyDecision::RequireApproval),
+            &ctx(Some(decl.clone()), decl),
+            &[drift("github_repository.r", "replace")],
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+        assert!(outcome.destroy_refusals.is_empty());
+        assert!(explicit_destroy_refusals(true, &outcome.annotated_drifts).is_empty());
+    }
+
+    #[test]
+    fn a_resource_declared_prevent_destroy_refuses_its_replace() {
+        let decl = declaration(
+            "rev-a",
+            serde_json::json!({"github_repository": {
+                "vault": {"name": "vault", "lifecycle": {"prevent_destroy": true}},
+                "notes": {"name": "notes"}
+            }}),
+        );
+        let drifts = [
+            drift("github_repository.vault", "replace"),
+            drift("github_repository.notes", "update"),
+        ];
+        let outcome = plan_policy_outcome(
+            &spec(None),
+            None,
+            &ctx(Some(decl.clone()), decl.clone()),
+            &drifts,
+        );
         assert_eq!(
-            refused_exit(&status_pending("h1"), &spec(None), false),
+            outcome.destroy_refusals,
+            vec![DestroyRefusal::new(
+                "github_repository.vault",
+                "replace",
+                Refusal::NonReplaceable
+            )]
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+        let mut unguarded = spec(None);
+        unguarded.destroy_protection = false;
+        let off = plan_policy_outcome(&unguarded, None, &ctx(Some(decl.clone()), decl), &drifts);
+        assert_eq!(off.destroy_refusals.len(), 1);
+    }
+
+    fn status_pending(hash: &str, entered_secs_ago: i64) -> Option<InfrastructureTemplateStatus> {
+        let mut st = InfrastructureTemplateStatus::default();
+        st.pending_plan_hash = Some(hash.to_string());
+        st.phase = Some(Phase::Refused);
+        st.phase_entered_at = Some(chrono::Utc::now() - chrono::Duration::seconds(entered_secs_ago));
+        Some(st)
+    }
+
+    #[test]
+    fn an_approved_plan_hash_never_applies_an_unattributed_delete() {
+        let now = chrono::Utc::now();
+        assert_eq!(
+            refused_exit(&status_pending("h1", 5), &spec(Some("h1")), false, now),
+            RefusedExit::Hold
+        );
+        let decl = declaration("rev-a", repos(&["kept"]));
+        let approved = plan_policy_outcome(
+            &spec(Some("h1")),
+            None,
+            &ctx(Some(decl.clone()), decl),
+            &[drift("github_repository.kept", "delete")],
+        );
+        assert_eq!(approved.destroy_refusals.len(), 1);
+        assert!(!siblings_proceed(true, &approved.annotated_drifts));
+    }
+
+    #[test]
+    fn refused_re_plans_on_its_refresh_cadence_or_when_the_source_moves() {
+        let now = chrono::Utc::now();
+        assert_eq!(
+            refused_exit(&status_pending("h1", 5), &spec(None), false, now),
             RefusedExit::Hold
         );
         assert_eq!(
-            refused_exit(&status_pending("h1"), &spec(Some("other")), false),
-            RefusedExit::Hold
+            refused_exit(&status_pending("h1", 31 * 60), &spec(None), false, now),
+            RefusedExit::RefreshDue
         );
         assert_eq!(
-            refused_exit(&status_pending("h1"), &spec(Some("h1")), false),
-            RefusedExit::Approved
-        );
-        assert_eq!(
-            refused_exit(&status_pending("h1"), &spec(None), true),
+            refused_exit(&status_pending("h1", 5), &spec(None), true, now),
             RefusedExit::SourceMoved
         );
-        assert_eq!(refused_exit(&None, &spec(Some("h1")), false), RefusedExit::Hold);
     }
 
     #[test]
-    fn refused_is_sticky_in_the_fsm() {
+    fn refused_is_sticky_in_the_fsm_and_leaves_on_the_refresh_edge() {
         assert_eq!(
             Phase::Planning.advance(Trigger::DestroyRefused).unwrap(),
             Phase::Refused
@@ -11630,7 +11888,7 @@ mod destroy_refused_tests {
             .advance(Trigger::FailureBackoffElapsed)
             .is_err());
         assert_eq!(
-            Phase::Refused.advance(Trigger::RefusalApproved).unwrap(),
+            Phase::Refused.advance(Trigger::RefreshDue).unwrap(),
             Phase::Planning
         );
         assert_eq!(
@@ -11643,7 +11901,7 @@ mod destroy_refused_tests {
     fn the_refused_phase_carries_a_destroy_refused_condition() {
         let conds = crate::controller::reconciler::conditions_for_phase(
             Phase::Refused,
-            Some("Refused under destroyProtection: replace aws_eks_cluster.primary"),
+            Some("Refused under destroyProtection: delete github_repository.kept"),
             crate::controller::reconciler::SourceFreshState::NotApplicable,
         );
         let c = conds
@@ -11652,91 +11910,33 @@ mod destroy_refused_tests {
             .expect("DestroyRefused condition");
         assert_eq!(c.status, "True");
         assert_eq!(c.reason, "DestroyRefused");
-        assert!(c.message.contains("aws_eks_cluster.primary"));
-        let failed = crate::controller::reconciler::conditions_for_phase(
-            Phase::Failed,
-            None,
-            crate::controller::reconciler::SourceFreshState::NotApplicable,
-        );
-        assert!(failed.iter().all(|c| c.r#type != "DestroyRefused"));
-    }
-
-    fn bare_spec() -> InfrastructureTemplateSpec {
-        serde_json::from_value(serde_json::json!({
-            "source": {"inline": "{}"},
-            "pangeaNamespace": "estate",
-        }))
-        .expect("spec")
+        assert!(c.message.contains("github_repository.kept"));
     }
 
     #[test]
-    fn a_template_with_no_posture_auto_applies_a_create_and_refuses_a_replace() {
-        let spec = bare_spec();
-        assert!(spec.auto_approve);
-
-        let create = super::plan_policy_outcome(&spec, None, &[drift("github_repository.r", "create")]);
-        assert_eq!(create.aggregate, PolicyDecision::AutoApply);
-        assert_eq!(
-            refusal_route(spec.destroy_protection, &create.annotated_drifts),
-            RefusalRoute::PolicyRefused
+    fn an_explicit_refuse_rule_on_a_destructive_change_still_routes_to_refused() {
+        let mut s = spec(None);
+        s.policies.insert(
+            0,
+            PolicyRule {
+                name: "freeze-replace".to_string(),
+                match_: PolicyMatch {
+                    actions: vec!["replace".to_string()],
+                    ..PolicyMatch::default()
+                },
+                decision: PolicyDecision::Refuse,
+            },
         );
-
-        for (address, action) in [
-            ("github_repository.r", "replace"),
-            ("github_repository.r", "delete"),
-            ("aws_eks_cluster.primary", "replace"),
-        ] {
-            let outcome = super::plan_policy_outcome(&spec, None, &[drift(address, action)]);
-            assert_eq!(outcome.aggregate, PolicyDecision::Refuse, "{action} {address}");
-            assert_eq!(
-                refusal_route(spec.destroy_protection, &outcome.annotated_drifts),
-                RefusalRoute::DestroyRefused(vec![(address.to_string(), action.to_string())])
-            );
-        }
-        assert_eq!(
-            Phase::Planning.advance(Trigger::DestroyRefused).unwrap(),
-            Phase::Refused
-        );
-
-        let declared = super::plan_policy_outcome(
-            &spec,
-            Some(PolicyDecision::RequireApproval),
+        let decl = declaration("rev-a", repos(&["r"]));
+        let outcome = plan_policy_outcome(
+            &s,
+            None,
+            &ctx(Some(decl.clone()), decl),
             &[drift("github_repository.r", "replace")],
         );
-        assert_eq!(declared.aggregate, PolicyDecision::RequireApproval);
-
-        let mut unprotected = bare_spec();
-        unprotected.destroy_protection = false;
-        let opted_out =
-            super::plan_policy_outcome(&unprotected, None, &[drift("github_repository.r", "delete")]);
-        assert_eq!(opted_out.aggregate, PolicyDecision::AutoApply);
-    }
-
-    #[test]
-    fn a_leaf_creates_an_actions_secret_and_refuses_to_delete_a_removed_one() {
-        let spec: InfrastructureTemplateSpec = serde_json::from_value(serde_json::json!({
-            "source": {},
-            "templateName": "github-org-repos",
-            "dialect": "lava",
-            "pangeaNamespace": "pleme-io-github",
-            "autoApprove": true,
-            "destroyProtection": true,
-            "secretVariables": [{
-                "name": "charts_DEPLOY_KEY",
-                "valueFrom": {"secretKeyRef": {"name": "actions-secrets", "key": "charts_DEPLOY_KEY"}}
-            }]
-        }))
-        .expect("leaf spec");
-        let address = "github_actions_secret.charts_secret_DEPLOY_KEY";
-        let create = super::plan_policy_outcome(&spec, None, &[drift(address, "create")]);
-        assert_eq!(create.aggregate, PolicyDecision::AutoApply);
-        for action in ["delete", "replace"] {
-            let outcome = super::plan_policy_outcome(&spec, None, &[drift(address, action)]);
-            assert_eq!(outcome.aggregate, PolicyDecision::Refuse, "{action}");
-            assert_eq!(
-                refusal_route(spec.destroy_protection, &outcome.annotated_drifts),
-                RefusalRoute::DestroyRefused(vec![(address.to_string(), action.to_string())])
-            );
-        }
+        assert_eq!(outcome.aggregate, PolicyDecision::Refuse);
+        let explicit = explicit_destroy_refusals(true, &outcome.annotated_drifts);
+        assert_eq!(explicit.len(), 1);
+        assert_eq!(explicit[0].reason, "policy freeze-replace");
     }
 }

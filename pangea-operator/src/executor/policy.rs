@@ -122,6 +122,17 @@ pub struct PolicyOutcome {
 
     /// Status-surface summary (counts + sample of refused addresses).
     pub evaluation: PolicyEvaluation,
+
+    pub destroy_refusals: Vec<crate::executor::destroy_posture::DestroyRefusal>,
+
+    pub attributions: Vec<DestroyAttribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DestroyAttribution {
+    pub address: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
 }
 
 /// Evaluate `rules` against `drifts`, returning annotated drifts + aggregate.
@@ -290,6 +301,132 @@ pub fn evaluate_posture(
         annotated_drifts: annotated,
         aggregate,
         evaluation,
+        destroy_refusals: Vec::new(),
+        attributions: Vec::new(),
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct DestroyPosture<'a> {
+    pub guard: bool,
+    pub consent: bool,
+    pub current: Option<&'a crate::executor::destroy_posture::Declaration>,
+    pub baseline: Option<&'a crate::executor::destroy_posture::Declaration>,
+}
+
+pub fn evaluate_destroy_posture(
+    rules: &[PolicyRule],
+    default_decision: Option<PolicyDecision>,
+    posture: DestroyPosture<'_>,
+    drifts: &[DriftDetail],
+) -> PolicyOutcome {
+    use crate::executor::destroy_posture::{
+        attributed_mark, judge, refused_mark, DestroyRefusal, Refusal, Verdict, REPLACE_MARK,
+    };
+    let base = evaluate_posture(rules, default_decision, false, drifts);
+    let mut destroy_refusals = Vec::new();
+    let mut attributions = Vec::new();
+    let annotated: Vec<DriftDetail> = base
+        .annotated_drifts
+        .into_iter()
+        .map(|mut d| {
+            let Some(verdict) = judge(&d.action, &d.address, posture.current, posture.baseline)
+            else {
+                return d;
+            };
+            let verdict = match verdict {
+                Verdict::Refused(Refusal::NonReplaceable) => verdict,
+                _ if !posture.guard => return d,
+                _ if posture.consent && consents_to_destruction(rules, &d) => return d,
+                v => v,
+            };
+            let explicit = d
+                .matched_policy
+                .as_deref()
+                .and_then(|m| (!m.starts_with('<')).then_some(m))
+                .and_then(|_| match d.policy_decision.as_deref() {
+                    Some("refuse") => Some(PolicyDecision::Refuse),
+                    Some("requireApproval") => Some(PolicyDecision::RequireApproval),
+                    _ => None,
+                });
+            let allowed = PolicyDecision::AutoApply;
+            let (decision, mark) = match verdict {
+                Verdict::AttributedDelete { from, to } => {
+                    let mark = attributed_mark(from.as_deref(), to.as_deref());
+                    attributions.push(DestroyAttribution {
+                        address: d.address.clone(),
+                        from,
+                        to,
+                    });
+                    if explicit == Some(PolicyDecision::Refuse) {
+                        return d;
+                    }
+                    (allowed, mark)
+                }
+                Verdict::Replace if explicit.is_some() => return d,
+                Verdict::Replace => (allowed, REPLACE_MARK.to_string()),
+                Verdict::Refused(r) => {
+                    destroy_refusals.push(DestroyRefusal::new(&d.address, &d.action, r));
+                    (PolicyDecision::Refuse, refused_mark(r))
+                }
+            };
+            d.policy_decision = Some(decision.as_str().to_string());
+            d.matched_policy = Some(mark);
+            d
+        })
+        .collect();
+
+    let mut auto_apply_count = 0u32;
+    let mut require_approval_count = 0u32;
+    let mut refuse_count = 0u32;
+    let mut refused_addresses = Vec::new();
+    let mut gating_refuse = false;
+    let mut gating_approval = false;
+    let mut gating_auto = false;
+    for d in &annotated {
+        let posture_refused =
+            crate::executor::destroy_posture::is_refused_mark(d.matched_policy.as_deref());
+        match d.policy_decision.as_deref() {
+            Some("refuse") => {
+                refuse_count += 1;
+                if refused_addresses.len() < 10 {
+                    refused_addresses.push(d.address.clone());
+                }
+                gating_refuse |= !posture_refused;
+            }
+            Some("requireApproval") => {
+                require_approval_count += 1;
+                gating_approval = true;
+            }
+            _ => {
+                auto_apply_count += 1;
+                gating_auto = true;
+            }
+        }
+    }
+    let aggregate = if gating_refuse {
+        PolicyDecision::Refuse
+    } else if gating_approval {
+        PolicyDecision::RequireApproval
+    } else if gating_auto {
+        PolicyDecision::AutoApply
+    } else {
+        default_decision.unwrap_or(PolicyDecision::AutoApply)
+    };
+    let evaluation = PolicyEvaluation {
+        aggregate: aggregate.as_str().to_string(),
+        auto_apply_count,
+        require_approval_count,
+        evaluated_count: drifts.len() as u32,
+        refuse_count,
+        refused_addresses,
+    };
+    PolicyOutcome {
+        annotated_drifts: annotated,
+        aggregate,
+        evaluation,
+        destroy_refusals,
+        attributions,
     }
 }
 

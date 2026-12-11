@@ -87,6 +87,8 @@ pub mod kind {
     /// row is inert rather than dangerous, so we do not add a delete path
     /// whose failure modes would be worse than the state it removes.
     pub const APPLY_CURSOR: &str = "apply_cursor";
+    pub const APPLIED_DECLARATION: &str = "applied_declaration";
+    pub const DESTROY_REFUSALS: &str = "destroy_refusals";
 }
 
 /// Postgres-backed store for the operator's durable reconcile
@@ -362,6 +364,59 @@ impl ArtifactStore {
         .map_err(Error::Database)?;
 
         Ok(row.and_then(|(rev,)| rev))
+    }
+
+    pub async fn put_applied_declaration(
+        &self,
+        schema: &str,
+        template: &str,
+        declaration: &crate::executor::destroy_posture::Declaration,
+    ) -> Result<String> {
+        let bytes = serde_json::to_vec(declaration).map_err(Error::Serialization)?;
+        self.put(
+            schema,
+            template,
+            kind::APPLIED_DECLARATION,
+            &bytes,
+            declaration.revision.as_deref(),
+        )
+        .await
+    }
+
+    pub async fn get_applied_declaration(
+        &self,
+        schema: &str,
+        template: &str,
+    ) -> Result<Option<crate::executor::destroy_posture::Declaration>> {
+        match self.get(schema, template, kind::APPLIED_DECLARATION).await? {
+            None => Ok(None),
+            Some(bytes) => Ok(Some(
+                serde_json::from_slice(&bytes).map_err(Error::Serialization)?,
+            )),
+        }
+    }
+
+    pub async fn put_destroy_refusals(
+        &self,
+        schema: &str,
+        template: &str,
+        refusals: &[crate::executor::destroy_posture::DestroyRefusal],
+        source_revision: Option<&str>,
+    ) -> Result<String> {
+        let bytes = serde_json::to_vec(refusals).map_err(Error::Serialization)?;
+        self.put(schema, template, kind::DESTROY_REFUSALS, &bytes, source_revision)
+            .await
+    }
+
+    pub async fn get_destroy_refusals(
+        &self,
+        schema: &str,
+        template: &str,
+    ) -> Result<Vec<crate::executor::destroy_posture::DestroyRefusal>> {
+        match self.get(schema, template, kind::DESTROY_REFUSALS).await? {
+            None => Ok(Vec::new()),
+            Some(bytes) => serde_json::from_slice(&bytes).map_err(Error::Serialization),
+        }
     }
 
     /// Fetch the raw bundle blob bytes (the `serde_json::to_vec(&Bundle)`
@@ -904,7 +959,14 @@ mod tests {
     fn kind_discriminators_are_distinct() {
         // The three durable artifacts occupy distinct rows per template
         // (PK includes `kind`); the discriminators must not collide.
-        let kinds = [kind::RENDERED_CONFIG, kind::PLAN, kind::BUNDLE];
+        let kinds = [
+            kind::RENDERED_CONFIG,
+            kind::PLAN,
+            kind::BUNDLE,
+            kind::APPLY_CURSOR,
+            kind::APPLIED_DECLARATION,
+            kind::DESTROY_REFUSALS,
+        ];
         for (i, a) in kinds.iter().enumerate() {
             for b in &kinds[i + 1..] {
                 assert_ne!(a, b, "artifact kinds must be distinct");

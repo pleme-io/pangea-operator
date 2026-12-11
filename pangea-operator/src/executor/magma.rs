@@ -833,6 +833,25 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
     /// data-integrity failures).
     ///
     /// Dedups the DB-plan read shared by `apply()` and `planned_changes()`.
+    async fn withhold_refused_destroys(&self, plan: magma_types::Plan) -> Result<magma_types::Plan> {
+        let Some(store) = &self.cfg.artifact_store else {
+            return Ok(plan);
+        };
+        let refusals = store
+            .get_destroy_refusals(&self.cfg.schema_name, &self.cfg.template_name)
+            .await?;
+        let (plan, withheld) = withhold_refused(plan, &refusals);
+        if !withheld.is_empty() {
+            tracing::warn!(
+                schema = %self.cfg.schema_name,
+                template = %self.cfg.template_name,
+                withheld = ?withheld,
+                "destroy posture: refused destructive changes withheld from this plan; siblings proceed"
+            );
+        }
+        Ok(plan)
+    }
+
     async fn read_db_plan(&self) -> Result<DbPlanRead> {
         match &self.cfg.artifact_store {
             Some(store) => {
@@ -1032,7 +1051,8 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
     /// process, so workspace preview, equivalence tests, and future
     /// customer-facing previews can run the full compile→plan
     /// pipeline without touching disk or k8s state.
-    pub fn load_config_from_value(value: serde_json::Value) -> Result<magma_config::Config> {
+    pub fn load_config_from_value(mut value: serde_json::Value) -> Result<magma_config::Config> {
+        crate::executor::destroy_posture::strip_prevent_destroy(&mut value);
         magma_config::Config::from_json(value)
             .map_err(|e| Error::MagmaExecution(format!("magma_config: {e}")))
     }
@@ -1758,6 +1778,27 @@ fn advance_lifecycle_through_apply(
 /// parent component is an unresolved `${github_repository.<n>.attr}`
 /// reference in `after`, and only state says what `<n>` is really NAMED.
 /// See [`state_resolution_map`].
+pub(crate) fn withhold_refused(
+    mut plan: magma_types::Plan,
+    refusals: &[crate::executor::destroy_posture::DestroyRefusal],
+) -> (magma_types::Plan, Vec<String>) {
+    use crate::executor::plan_change::PlanAction;
+    let mut withheld = Vec::new();
+    plan.resource_changes.retain(|rc| {
+        let address = rc.address.to_string();
+        let destructive = matches!(
+            PlanAction::from(&rc.action),
+            PlanAction::Delete | PlanAction::Replace
+        );
+        let keep = !crate::executor::destroy_posture::withholds(refusals, &address, destructive);
+        if !keep {
+            withheld.push(address);
+        }
+        keep
+    });
+    (plan, withheld)
+}
+
 pub(crate) fn planned_changes_from_magma_plan(
     plan: &magma_types::Plan,
     state: &magma_types::State,
@@ -2316,6 +2357,8 @@ where
                     .map_err(|e| Error::MagmaExecution(format!("decode plan checkpoint: {e}")))?
             }
         };
+
+        let plan = self.withhold_refused_destroys(plan).await?;
 
         let backend = self.make_backend();
         self.ensure_state_table().await?;
@@ -2916,6 +2959,7 @@ where
     async fn planned_changes(&self) -> Result<Option<Vec<PlannedChange>>> {
         match self.read_db_plan().await? {
             DbPlanRead::Present(plan) => {
+                let plan = self.withhold_refused_destroys(plan).await?;
                 // State is read HERE, alongside the plan, because a composite
                 // import id's parent component is an unresolved reference in
                 // the plan and only state carries the parent's real name. A
@@ -4502,6 +4546,73 @@ mod tests {
         // The data source is Read/Data — discovery excludes it downstream.
         assert_eq!(changes[1].action, PlanAction::Read);
         assert_eq!(changes[1].kind, ResourceKindClass::Data);
+    }
+
+    fn posture_change(name: &str, action: magma_types::Action) -> magma_types::ResourceChange {
+        magma_types::ResourceChange {
+            address: magma_types::ResourceAddress {
+                module: magma_types::ModulePath::root(),
+                kind: magma_types::ResourceKind::Managed,
+                type_id: magma_types::ResourceTypeId("github_repository".into()),
+                name: name.into(),
+                key: None,
+            },
+            action,
+            before: Some(json!({ "name": name })),
+            after: None,
+            reasons: vec![],
+            meta: Default::default(),
+        }
+    }
+
+    #[test]
+    fn an_unattributed_delete_is_withheld_while_its_siblings_stay_in_the_plan() {
+        use crate::executor::destroy_posture::{DestroyRefusal, Refusal};
+        let plan = magma_types::Plan {
+            probe_refusals: Vec::new(),
+            id: magma_types::PlanId([0u8; 32]),
+            created_at: chrono::Utc::now(),
+            config_root: std::path::PathBuf::from("/nonexistent"),
+            variables: Default::default(),
+            resource_changes: vec![
+                posture_change("drifted", magma_types::Action::Delete),
+                posture_change("sibling", magma_types::Action::Update),
+                posture_change("removed", magma_types::Action::Delete),
+                posture_change("vault", magma_types::Action::DeleteThenCreate),
+            ],
+            output_changes: vec![],
+            observation: Default::default(),
+        };
+        let refusals = vec![
+            DestroyRefusal::new("github_repository.drifted", "delete", Refusal::StillDeclared),
+            DestroyRefusal::new("github_repository.vault", "replace", Refusal::NonReplaceable),
+            DestroyRefusal::new("github_repository.sibling", "delete", Refusal::StillDeclared),
+        ];
+        let (plan, withheld) = withhold_refused(plan, &refusals);
+        assert_eq!(
+            withheld,
+            vec!["github_repository.drifted".to_string(), "github_repository.vault".to_string()]
+        );
+        let kept: Vec<String> = plan
+            .resource_changes
+            .iter()
+            .map(|c| c.address.to_string())
+            .collect();
+        assert_eq!(
+            kept,
+            vec!["github_repository.sibling".to_string(), "github_repository.removed".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_prevent_destroy_declaration_loads_with_the_operator_holding_the_guard() {
+        let cfg = MagmaExecutor::load_config_from_value(json!({
+            "resource": { "github_repository": { "vault": {
+                "name": "vault",
+                "lifecycle": { "prevent_destroy": true }
+            } } }
+        }));
+        assert!(cfg.is_ok(), "{:?}", cfg.err());
     }
 
     // ── the pleme-io-opensource wedge: a parent-keyed import id ─────────

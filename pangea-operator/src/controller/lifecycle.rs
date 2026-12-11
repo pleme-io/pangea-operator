@@ -262,7 +262,7 @@ pub enum Trigger {
     /// `executor.destroy` failed (Destroying → Failed).
     DestroyFailed,
     DestroyRefused,
-    RefusalApproved,
+    RefreshDue,
     ExistingAdopted,
 }
 
@@ -436,7 +436,7 @@ pub static EXPLICIT_TRANSITIONS: &[Transition] = &[
     ),
     t(
         Phase::Refused,
-        Trigger::RefusalApproved,
+        Trigger::RefreshDue,
         Phase::Planning,
         EdgeKind::OperatorRework,
     ),

@@ -71,6 +71,23 @@ pub enum CycleResult {
 /// in the caller `record_reconcile_cycle`, so this is the layer that
 /// gets the test coverage for "given these inputs, the receipt has
 /// these fields."
+fn posture_outcome(d: &DriftDetail) -> Option<(Outcome, Option<String>)> {
+    use crate::executor::destroy_posture::{ATTRIBUTED_PREFIX, REFUSED_PREFIX};
+    let mark = d.matched_policy.as_deref()?;
+    if let Some(rest) = mark.strip_prefix(ATTRIBUTED_PREFIX) {
+        let revisions = rest.trim_end_matches('>');
+        return Some((
+            outcome_for_action(&d.action),
+            Some(format!("attributed delete: declaration change {revisions}")),
+        ));
+    }
+    let reason = mark.strip_prefix(REFUSED_PREFIX)?.trim_end_matches('>');
+    Some((
+        Outcome::Drifted,
+        Some(format!("withheld: unattributed {} refused ({reason})", d.action)),
+    ))
+}
+
 pub fn build_reconcile_cycle(
     next_cycle: u64,
     started_at: DateTime<Utc>,
@@ -118,7 +135,7 @@ pub fn build_reconcile_cycle(
                             Some("adopted via tofu import".to_string()),
                         )
                     } else {
-                        (outcome_for_action(&d.action), None)
+                        posture_outcome(d).unwrap_or((outcome_for_action(&d.action), None))
                     }
                 }
             };

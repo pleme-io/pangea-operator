@@ -529,16 +529,21 @@ pub async fn resolve_conflicts_post_apply(
         // forked predicate.
         if template.spec.destroy_protection {
             let fresh = fresh_action_set_before_bare_apply(&executor, work_dir, plan_path).await;
+            let ctx = crate::controller::template_controller::destroy_context(
+                template,
+                state,
+                main_tf_path,
+            )
+            .await;
             if let DestroyProtectionGate::BlockedByProtectedDestruction { address, action } =
-                evaluate_destroy_protection_gate_for(template, &fresh)
+                evaluate_destroy_protection_gate_for(template, &ctx, &fresh)
             {
                 let msg = format!(
                     "Applying refused: destroyProtection is enabled and the post-import \
-                     re-apply's freshly recomputed plan contains a destructive {action} \
-                     action on {address}. A replace is a delete-then-recreate, so it is \
-                     blocked under destroy protection (approved or not). Set \
-                     spec.destroyProtection=false first if this destruction is intended, \
-                     then re-approve. Parking at Failed."
+                     re-apply's freshly recomputed plan contains an unattributed {action} \
+                     on {address}. Only a delete the declaration caused, or a replace of a \
+                     resource without lifecycle.prevent_destroy, applies under destroy \
+                     protection; no approval authorizes it. Parking at Failed."
                 );
                 warn!(template = %template.name_any(), %msg);
                 record_event(template, state, EventType::Warning, "DestroyBlocked", &msg).await;
