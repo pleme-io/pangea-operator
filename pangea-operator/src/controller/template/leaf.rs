@@ -165,7 +165,8 @@ fn catalog_leaf_admission(
     template: &InfrastructureTemplate,
     addresses: &[String],
 ) -> Option<Admission> {
-    if !matches!(membership(template, true), Membership::Leaf { .. }) {
+    if !matches!(membership(template, true), Membership::Leaf { .. }) && !awaits_adoption(template)
+    {
         return None;
     }
     let declared = declared_leaf_addresses(template);
@@ -629,6 +630,21 @@ pub fn migration_step(
 }
 
 #[must_use]
+pub fn awaits_adoption(template: &InfrastructureTemplate) -> bool {
+    let labelled = template
+        .metadata
+        .labels
+        .as_ref()
+        .is_some_and(|l| l.contains_key(crate::controller::workspace_catalog_controller::WORKSPACE_LABEL));
+    let keyed = template
+        .metadata
+        .annotations
+        .as_ref()
+        .is_some_and(|a| a.contains_key(pangea_leaf::slice::LEAF_KEY_ANNOTATION));
+    labelled && keyed && matches!(membership(template, true), Membership::Standalone)
+}
+
+#[must_use]
 pub fn adoption_patches(
     catalog: &WorkspaceCatalog,
     templates: &[InfrastructureTemplate],
@@ -644,13 +660,7 @@ pub fn adoption_patches(
                 l.get(crate::controller::workspace_catalog_controller::WORKSPACE_LABEL)
             }) == Some(&name)
         })
-        .filter(|t| {
-            t.metadata
-                .annotations
-                .as_ref()
-                .is_some_and(|a| a.contains_key(pangea_leaf::slice::LEAF_KEY_ANNOTATION))
-        })
-        .filter(|t| matches!(membership(t, true), Membership::Standalone))
+        .filter(|t| awaits_adoption(t))
         .map(|t| {
             let mut owners: Vec<serde_json::Value> = t
                 .metadata
@@ -1197,8 +1207,6 @@ mod tests {
         ]);
         let mut unowned = catalog_leaf_with(declared);
         unowned.metadata.owner_references = None;
-        let first = assess(&unowned, AdmissionMode::Enforce, &plan, None, None).unwrap();
-        assert!(first.admission.refused(), "{:?}", first.admission);
         let held = held_after_refusal(&unowned, &cfg, "fat");
         assert!(matches!(
             after_failure(&held, &cfg),
@@ -1778,6 +1786,40 @@ mod tests {
                 ],
             }
         );
+    }
+
+    #[test]
+    fn a_new_rendered_leaf_planned_before_its_catalog_adopts_it_is_judged_by_its_declared_addresses() {
+        let declared =
+            "github_actions_repository_permissions.uketori_actions,github_repository.uketori";
+        let plan = plan_of(&[
+            "github_repository.uketori",
+            "github_actions_repository_permissions.uketori_actions",
+        ]);
+        let fresh = rendered_leaf("org-uketori", "uketori", declared);
+        assert!(never_reconciled(fresh.status.as_ref()));
+        assert!(awaits_adoption(&fresh));
+        let a = assess(&fresh, AdmissionMode::Enforce, &plan, None, None).unwrap();
+        assert_eq!(a.classification.leaf_keys, 2);
+        assert_eq!(a.admission, Admission::Admit);
+
+        let intruder = plan_of(&["github_repository.uketori", "github_team.intruder"]);
+        let b = assess(&fresh, AdmissionMode::Enforce, &intruder, None, None).unwrap();
+        match b.admission {
+            Admission::Refuse(msg) => assert!(msg.contains("github_team.intruder"), "{msg}"),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+
+        let mut unkeyed = fresh.clone();
+        unkeyed
+            .metadata
+            .annotations
+            .as_mut()
+            .unwrap()
+            .remove(pangea_leaf::slice::LEAF_KEY_ANNOTATION);
+        assert!(!awaits_adoption(&unkeyed));
+        let c = assess(&unkeyed, AdmissionMode::Enforce, &plan, None, None).unwrap();
+        assert!(c.admission.refused(), "{:?}", c.admission);
     }
 
     #[test]
