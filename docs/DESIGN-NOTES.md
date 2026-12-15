@@ -222,3 +222,26 @@ Moved from `CLAUDE.md` (ReactivePolicy, `applying` is judged by PROGRESS) for th
    shorten it. Deliberate: a false "alive" costs one slow cycle, a false
    "wedged" force-resets real work (see `template/reactive_policy.rs`'s
    force-reset, and its `is_awaiting_plan_approval` sibling guard).
+
+## Status-write loop receipts
+
+Moved from CLAUDE.md (2026-12-15, context budget).
+
+Every kube-rs controller in this operator MUST follow this two-layer
+pattern when writing its own resource's `.status`. Pre-2026-05-07 the
+shape was inconsistent across controllers; the rio firefighting wave
+(commits c02ab09 → 6a9663f → 4f421cb → ab859b0 → 8a6ccb7 → a0c1370 →
+9ccb221) standardized it. New controllers MUST follow the established
+shape; existing controllers that drift back to direct `Controller::new`
+or unconditional `patch_status` will be caught by the
+`PangeaControllerReconcileRateHigh` alert (chart 0.8.14+) within ~1
+minute of the regression.
+
+**Why:** any status field built with `Utc::now()` (condition
+`lastTransitionTime`, custom `lastUpdatedAt`, etc.) restamps on every
+reconcile, so a byte-equal status check ALWAYS reports "differs" — the
+PATCH refires the controller's own watch and creates a closed loop at
+apiserver-event speed. Observed peaks on rio: 123 PATCH/sec on a
+single template, 76 reconciles/sec on OperatorPolicy/default, 10/sec on
+PangeaFleetStatus — collectively burning ~7.5 cores via amplified k3s
+API churn.

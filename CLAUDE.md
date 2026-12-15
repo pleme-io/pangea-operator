@@ -401,10 +401,7 @@ A template is one state, plan and apply. `pangea leaf plan --template cr.yaml --
 
 - **Admission:** a never-reconciled fat template goes `Failed` (`FatTemplateRefused`) unless it carries `pangea.pleme.io/skip-leaf: <reason>` (reasons in `pangea-leaf/src/admission.rs`); a reconciled one is grandfathered. Off: `leaf.admission: off` / `PANGEA_LEAF_ADMISSION=off`.
 - **A refusal means split, not `skip-leaf`; proof is the operator's magma plan (`spec.planPosture: proof`, `spec.cleanProofApplies`), never a local `tofu plan`; `destroyProtection` yields only to policy consent (`spec.destroyProtectionPolicyConsent`):** [docs/LEAVES.md §19](docs/LEAVES.md#19-admission-refusal-proof-posture-and-destroy-consent).
-
-## Destroy posture
-
-With `destroyProtection` on (the default), creates, updates and replaces auto-apply; a replace of a resource whose declaration sets `lifecycle.prevent_destroy = true` is withheld. A delete applies only when the declaration caused it: declared at the last successfully applied revision (`pangea_meta.artifacts` kind `applied_declaration`), absent now; the cycle receipt names `rev A -> rev B`. Every other delete is withheld for that entry only (kind `destroy_refusals`, filtered out of the plan magma applies), siblings apply, and the template reports `Refused` (`DestroyRefused` condition, Warning event, `pangea_template_destroy_refused`), re-planning every `refreshInterval`. `approvedPlanHash` never authorizes a withheld change; only a code change does. Code: `executor/destroy_posture.rs`, `executor::policy::evaluate_destroy_posture`, `withhold_refused` in `executor/magma.rs`. Table: [docs/AUTHORING.md](docs/AUTHORING.md#destroy-posture-destroyprotection-true-the-default).
+- **Destroy posture** (`destroyProtection`, default on): a delete applies only when the declaration caused it; every other delete or `prevent_destroy` replace is withheld alone (`Refused`): [docs/AUTHORING.md](docs/AUTHORING.md#destroy-posture-destroyprotection-true-the-default).
 - **Ratchet:** `status.leaf`; tuning `leaf.ratchet_tolerance_percent`, `leaf.cycle_budget_secs`.
 - **Concurrency:** `WorkspaceCatalog.spec.maxConcurrentLeaves`; a leaf without its upstream output waits. Trigger by diff: `reactive.honor_reconcile_requests`.
 - **CRD sync:** both leaf fields stay in `scripts/crd-drift-baseline.txt` until helmworks regenerates.
@@ -545,24 +542,13 @@ Measurements, line references and the full reasoning: [docs/DESIGN-NOTES.md](doc
 
 ## Status-write loops — the canonical pattern
 
-Every kube-rs controller in this operator MUST follow this two-layer
-pattern when writing its own resource's `.status`. Pre-2026-05-07 the
-shape was inconsistent across controllers; the rio firefighting wave
-(commits c02ab09 → 6a9663f → 4f421cb → ab859b0 → 8a6ccb7 → a0c1370 →
-9ccb221) standardized it. New controllers MUST follow the established
-shape; existing controllers that drift back to direct `Controller::new`
-or unconditional `patch_status` will be caught by the
-`PangeaControllerReconcileRateHigh` alert (chart 0.8.14+) within ~1
-minute of the regression.
-
-**Why:** any status field built with `Utc::now()` (condition
-`lastTransitionTime`, custom `lastUpdatedAt`, etc.) restamps on every
-reconcile, so a byte-equal status check ALWAYS reports "differs" — the
-PATCH refires the controller's own watch and creates a closed loop at
-apiserver-event speed. Observed peaks on rio: 123 PATCH/sec on a
-single template, 76 reconciles/sec on OperatorPolicy/default, 10/sec on
-PangeaFleetStatus — collectively burning ~7.5 cores via amplified k3s
-API churn.
+Every kube-rs controller MUST follow this two-layer pattern when writing its
+own resource's `.status`; a drift back to direct `Controller::new` or an
+unconditional `patch_status` fires `PangeaControllerReconcileRateHigh` within
+~1 minute. **Why:** a status field built with `Utc::now()` restamps on every
+reconcile, so the PATCH refires the controller's own watch in a closed loop.
+Receipts (rio, 2026-05-07: ~7.5 cores burned):
+[docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md#status-write-loop-receipts).
 
 ### Layer 1: diff-gate at the write boundary
 

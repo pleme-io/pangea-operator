@@ -340,6 +340,7 @@ plan entry ──► create / update ──────────────�
 - Per-entry withholding needs the DB-backed magma path. Elsewhere a refusal holds the whole plan.
 - An explicit `refuse` rule still refuses what it names. An anchored `autoApply` rule naming a delete still consents to it (`destroyProtectionPolicyConsent`).
 - `lifecycle.prevent_destroy` is honoured with `destroyProtection: false` too; magma never sees the key.
+- Code: `executor/destroy_posture.rs`, `executor::policy::evaluate_destroy_posture`, `withhold_refused` in `executor/magma.rs`.
 
 ## Approving a pending plan
 
