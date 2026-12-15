@@ -690,10 +690,20 @@ pub fn project_status(
 
 #[must_use]
 pub fn parked_is_alive(pass: PassPhase, parked: bool, now: DateTime<Utc>) -> PassPhase {
-    if parked {
-        pass.beat(now)
-    } else {
-        pass
+    match pass {
+        PassPhase::Stalled {
+            generation,
+            since,
+            state: StallState::HeartbeatLost,
+            ..
+        } if parked => PassPhase::Planning {
+            generation,
+            started_at: since,
+            heartbeat: now,
+            queued: None,
+        },
+        other if parked => other.beat(now),
+        other => other,
     }
 }
 
@@ -1233,6 +1243,37 @@ mod tests {
         assert!(projection_patch(&status, &parked)
             .and_then(|p| p.get("pass").cloned())
             .is_none());
+    }
+
+    #[test]
+    fn receipt_2026_12_15_a_heartbeat_lost_stall_is_withdrawn_once_its_redispatch_parks() {
+        let mut status = stale_ready_status();
+        status.pass = Some(
+            PassPhase::Stalled {
+                generation: 20,
+                since: at(320),
+                state: StallState::HeartbeatLost,
+                reason: "Planning pass for generation 20 has no heartbeat for 320s".into(),
+            }
+            .to_status(),
+        );
+        let d = Deadlines::default();
+        let unparked = project_status_parked(&status, 20, at(900), &d, false);
+        assert_eq!(stall_of(&unparked), Some(StallState::HeartbeatLost));
+        let parked = project_status_parked(&status, 20, at(900), &d, true);
+        assert_eq!(parked.pass.kind(), PassKind::Planning);
+        assert_eq!(status_of(&parked.conditions, "Stalled"), "False");
+        assert_eq!(
+            projection_patch(&status, &parked)
+                .and_then(|p| p.pointer("/status/pass/kind").cloned()),
+            Some(serde_json::json!("planning"))
+        );
+        for other in [StallState::OrphanedPhase, StallState::Unnamed] {
+            let mut s = status.clone();
+            s.pass.as_mut().unwrap().stall = Some(other);
+            let held = project_status_parked(&s, 20, at(900), &d, true);
+            assert_eq!(stall_of(&held), Some(other));
+        }
     }
 
     #[test]
