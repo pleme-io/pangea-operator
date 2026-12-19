@@ -5178,6 +5178,16 @@
           "optional": false,
           "target": null,
           "tree": "target"
+        },
+        {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.3.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"x86\", target_arch = \"x86_64\"))",
+          "tree": "target"
         }
       ],
       "build_dependencies": [
@@ -5599,6 +5609,19 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "rustix",
+          "package_key": "rustix-1.1.4",
+          "kind": "normal",
+          "features": [
+            "process",
+            "std"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(target_os = \"linux\")",
           "tree": "target"
         },
         {
@@ -6360,13 +6383,18 @@
           "tree": "target"
         },
         {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
+          "name": "rustix",
+          "package_key": "rustix-1.1.4",
           "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
+          "features": [
+            "event",
+            "process",
+            "std",
+            "thread"
+          ],
+          "uses_default_features": false,
           "optional": false,
-          "target": "cfg(target_vendor = \"apple\")",
+          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
           "tree": "target"
         },
         {
@@ -7775,6 +7803,16 @@
           "tree": "target"
         },
         {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.3.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
+          "tree": "target"
+        },
+        {
           "name": "rand_core",
           "package_key": "rand_core-0.10.1",
           "kind": "normal",
@@ -7850,6 +7888,16 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.2.17",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
           "tree": "target"
         }
       ],
@@ -9041,6 +9089,16 @@
           "optional": false,
           "target": null,
           "tree": "target"
+        },
+        {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.3.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"x86\", target_arch = \"x86_64\"))",
+          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -9651,48 +9709,7 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "aarch64-linux-android",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"linux\"))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"aarch64\", target_vendor = \"apple\"))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"loongarch64\", target_os = \"linux\"))",
-          "tree": "target"
-        }
-      ],
+      "runtime_dependencies": [],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
@@ -9719,48 +9736,7 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"android\"))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"linux\"))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"aarch64\", target_vendor = \"apple\"))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(target_arch = \"loongarch64\", target_os = \"linux\"))",
-          "tree": "target"
-        }
-      ],
+      "runtime_dependencies": [],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
@@ -10235,6 +10211,26 @@
           "optional": false,
           "target": null,
           "tree": "target"
+        },
+        {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.2.17",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(target_arch = \"x86_64\")",
+          "tree": "target"
+        },
+        {
+          "name": "curve25519_dalek_derive",
+          "package_key": "curve25519-dalek-derive-0.1.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(all(not(curve25519_dalek_backend = \"fiat\"), not(curve25519_dalek_backend = \"serial\"), target_arch = \"x86_64\"))",
+          "tree": "host"
         },
         {
           "name": "digest",
@@ -29464,16 +29460,6 @@
           "tree": "target"
         },
         {
-          "name": "system_configuration",
-          "package_key": "system-configuration-0.7.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": "cfg(target_os = \"macos\")",
-          "tree": "target"
-        },
-        {
           "name": "tokio",
           "package_key": "tokio-1.54.1",
           "kind": "normal",
@@ -29634,18 +29620,7 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "core_foundation_sys",
-          "package_key": "core-foundation-sys-0.8.7",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(target_vendor = \"apple\")",
-          "tree": "target"
-        }
-      ],
+      "runtime_dependencies": [],
       "build_dependencies": [],
       "crate_renames": {
         "core-foundation-sys": [
@@ -40022,23 +39997,13 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "bitflags",
-          "package_key": "bitflags-2.11.1",
+          "name": "inotify",
+          "package_key": "inotify-0.11.3",
           "kind": "normal",
           "features": [],
-          "uses_default_features": true,
+          "uses_default_features": false,
           "optional": false,
-          "target": "cfg(target_os = \"macos\")",
-          "tree": "target"
-        },
-        {
-          "name": "fsevent_sys",
-          "package_key": "fsevent-sys-4.1.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": "cfg(target_os = \"macos\")",
+          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
           "tree": "target"
         },
         {
@@ -40059,6 +40024,30 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "mio",
+          "package_key": "mio-1.2.1",
+          "kind": "normal",
+          "features": [
+            "os-ext"
+          ],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\", target_os = \"dragonflybsd\", target_os = \"ios\"))",
+          "tree": "target"
+        },
+        {
+          "name": "mio",
+          "package_key": "mio-1.2.1",
+          "kind": "normal",
+          "features": [
+            "os-ext"
+          ],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
           "tree": "target"
         },
         {
@@ -41829,9 +41818,9 @@
         "preBuild": "export CARGO_CRATE_NAME=ouroboros_macro;"
       }
     },
-    "pangea-cli-0.1.0": {
+    "pangea-cli-0.8.18": {
       "name": "pangea-cli",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41939,7 +41928,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.1.0",
+          "package_key": "pangea-leaf-0.8.18",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42078,7 +42067,7 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.1.0",
+            "version": "0.8.18",
             "rename": "pangea_leaf"
           }
         ],
@@ -42091,7 +42080,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-cli",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "crateRenames": {
           "cynic-codegen": [
@@ -42102,7 +42091,7 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.1.0",
+              "version": "0.8.18",
               "rename": "pangea_leaf"
             }
           ],
@@ -42118,9 +42107,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_cli;"
       }
     },
-    "pangea-leaf-0.1.0": {
+    "pangea-leaf-0.8.18": {
       "name": "pangea-leaf",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -42228,7 +42217,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-leaf",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "crateRenames": {
           "shigoto-dag": [
@@ -42250,9 +42239,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_leaf;"
       }
     },
-    "pangea-operator-0.1.0": {
+    "pangea-operator-0.8.18": {
       "name": "pangea-operator",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -42807,7 +42796,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.1.0",
+          "package_key": "pangea-leaf-0.8.18",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42817,7 +42806,7 @@
         },
         {
           "name": "pangea_ruby_eval",
-          "package_key": "pangea-ruby-eval-0.1.0",
+          "package_key": "pangea-ruby-eval-0.8.18",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42914,7 +42903,7 @@
         },
         {
           "name": "roles_anywhere",
-          "package_key": "roles-anywhere-0.1.0",
+          "package_key": "roles-anywhere-0.8.18",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -43412,13 +43401,13 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.1.0",
+            "version": "0.8.18",
             "rename": "pangea_leaf"
           }
         ],
         "pangea-ruby-eval": [
           {
-            "version": "0.1.0",
+            "version": "0.8.18",
             "rename": "pangea_ruby_eval"
           }
         ],
@@ -43436,7 +43425,7 @@
         ],
         "roles-anywhere": [
           {
-            "version": "0.1.0",
+            "version": "0.8.18",
             "rename": "roles_anywhere"
           }
         ],
@@ -43491,7 +43480,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "features": [
           "async-graphql",
@@ -43693,13 +43682,13 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.1.0",
+              "version": "0.8.18",
               "rename": "pangea_leaf"
             }
           ],
           "pangea-ruby-eval": [
             {
-              "version": "0.1.0",
+              "version": "0.8.18",
               "rename": "pangea_ruby_eval"
             }
           ],
@@ -43717,7 +43706,7 @@
           ],
           "roles-anywhere": [
             {
-              "version": "0.1.0",
+              "version": "0.8.18",
               "rename": "roles_anywhere"
             }
           ],
@@ -43776,9 +43765,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator;"
       }
     },
-    "pangea-operator-mcp-0.1.0": {
+    "pangea-operator-mcp-0.8.18": {
       "name": "pangea-operator-mcp",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43971,7 +43960,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator-mcp",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "crateRenames": {
           "async-trait": [
@@ -43999,9 +43988,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator_mcp;"
       }
     },
-    "pangea-ruby-eval-0.1.0": {
+    "pangea-ruby-eval-0.8.18": {
       "name": "pangea-ruby-eval",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -44117,7 +44106,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-ruby-eval",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "crateRenames": {
           "rb-sys": [
@@ -45893,6 +45882,16 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.2.17",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
+          "tree": "target"
+        },
+        {
           "name": "opaque_debug",
           "package_key": "opaque-debug-0.3.1",
           "kind": "normal",
@@ -47103,6 +47102,16 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "procfs",
+          "package_key": "procfs-0.16.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": "cfg(target_os = \"linux\")",
           "tree": "target"
         },
         {
@@ -51735,26 +51744,6 @@
           "tree": "target"
         },
         {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(all(target_arch = \"aarch64\", target_endian = \"little\"), target_vendor = \"apple\", any(target_os = \"ios\", target_os = \"macos\", target_os = \"tvos\", target_os = \"visionos\", target_os = \"watchos\")))",
-          "tree": "target"
-        },
-        {
-          "name": "libc",
-          "package_key": "libc-0.2.191",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(any(all(target_arch = \"aarch64\", target_endian = \"little\"), all(target_arch = \"arm\", target_endian = \"little\")), any(target_os = \"android\", target_os = \"linux\")))",
-          "tree": "target"
-        },
-        {
           "name": "untrusted",
           "package_key": "untrusted-0.9.0",
           "kind": "normal",
@@ -52330,9 +52319,9 @@
         "preBuild": "export CARGO_CRATE_NAME=rnix;"
       }
     },
-    "roles-anywhere-0.1.0": {
+    "roles-anywhere-0.8.18": {
       "name": "roles-anywhere",
-      "version": "0.1.0",
+      "version": "0.8.18",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -52419,7 +52408,7 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "roles-anywhere",
-        "version": "0.1.0",
+        "version": "0.8.18",
         "edition": "2021",
         "release": true,
         "libName": "roles_anywhere",
@@ -53306,6 +53295,36 @@
           "optional": false,
           "target": "cfg(all(not(windows), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
           "tree": "target"
+        },
+        {
+          "name": "linux_raw_sys",
+          "package_key": "linux-raw-sys-0.4.15",
+          "kind": "normal",
+          "features": [
+            "general",
+            "ioctl",
+            "no_std"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(any(target_os = \"android\", target_os = \"linux\"), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
+          "tree": "target"
+        },
+        {
+          "name": "linux_raw_sys",
+          "package_key": "linux-raw-sys-0.4.15",
+          "kind": "normal",
+          "features": [
+            "elf",
+            "errno",
+            "general",
+            "ioctl",
+            "no_std"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(not(rustix_use_libc), not(miri), target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\"))))",
+          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -53325,6 +53344,10 @@
           }
         ],
         "linux-raw-sys": [
+          {
+            "version": "0.4.15",
+            "rename": "linux_raw_sys"
+          },
           {
             "version": "0.4.15",
             "rename": "linux_raw_sys"
@@ -53363,6 +53386,10 @@
             }
           ],
           "linux-raw-sys": [
+            {
+              "version": "0.4.15",
+              "rename": "linux_raw_sys"
+            },
             {
               "version": "0.4.15",
               "rename": "linux_raw_sys"
@@ -53462,6 +53489,37 @@
           "optional": false,
           "target": "cfg(all(not(windows), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
           "tree": "target"
+        },
+        {
+          "name": "linux_raw_sys",
+          "package_key": "linux-raw-sys-0.12.1",
+          "kind": "normal",
+          "features": [
+            "general",
+            "ioctl",
+            "no_std"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(any(target_os = \"linux\", target_os = \"android\"), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
+          "tree": "target"
+        },
+        {
+          "name": "linux_raw_sys",
+          "package_key": "linux-raw-sys-0.12.1",
+          "kind": "normal",
+          "features": [
+            "auxvec",
+            "elf",
+            "errno",
+            "general",
+            "ioctl",
+            "no_std"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(not(rustix_use_libc), not(miri), target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\"))))",
+          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -53481,6 +53539,10 @@
           }
         ],
         "linux-raw-sys": [
+          {
+            "version": "0.12.1",
+            "rename": "linux_raw_sys"
+          },
           {
             "version": "0.12.1",
             "rename": "linux_raw_sys"
@@ -53520,6 +53582,10 @@
             }
           ],
           "linux-raw-sys": [
+            {
+              "version": "0.12.1",
+              "rename": "linux_raw_sys"
+            },
             {
               "version": "0.12.1",
               "rename": "linux_raw_sys"
@@ -53725,6 +53791,16 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
+          "name": "openssl_probe",
+          "package_key": "openssl-probe-0.1.6",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(all(unix, not(target_os = \"macos\")))",
+          "tree": "target"
+        },
+        {
           "name": "rustls_pemfile",
           "package_key": "rustls-pemfile-2.2.0",
           "kind": "normal",
@@ -53742,16 +53818,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "security_framework",
-          "package_key": "security-framework-2.11.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(target_os = \"macos\")",
           "tree": "target"
         }
       ],
@@ -53834,6 +53900,16 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
+          "name": "openssl_probe",
+          "package_key": "openssl-probe-0.2.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(all(unix, not(target_os = \"macos\")))",
+          "tree": "target"
+        },
+        {
           "name": "pki_types",
           "package_key": "rustls-pki-types-1.14.1",
           "kind": "normal",
@@ -53843,16 +53919,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "security_framework",
-          "package_key": "security-framework-3.7.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(target_os = \"macos\")",
           "tree": "target"
         }
       ],
@@ -54034,26 +54100,6 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "core_foundation",
-          "package_key": "core-foundation-0.10.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_vendor = \"apple\"))",
-          "tree": "target"
-        },
-        {
-          "name": "core_foundation_sys",
-          "package_key": "core-foundation-sys-0.8.7",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_vendor = \"apple\"))",
-          "tree": "target"
-        },
-        {
           "name": "log",
           "package_key": "log-0.4.35",
           "kind": "normal",
@@ -54076,23 +54122,43 @@
           "tree": "target"
         },
         {
-          "name": "security_framework",
-          "package_key": "security-framework-3.7.0",
+          "name": "rustls_native_certs",
+          "package_key": "rustls-native-certs-0.8.3",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
           "optional": false,
-          "target": "cfg(any(target_vendor = \"apple\"))",
+          "target": "cfg(all(unix, not(target_os = \"android\"), not(target_vendor = \"apple\"), not(target_arch = \"wasm32\")))",
           "tree": "target"
         },
         {
-          "name": "security_framework_sys",
-          "package_key": "security-framework-sys-2.17.0",
+          "name": "webpki",
+          "package_key": "rustls-webpki-0.103.15",
           "kind": "normal",
           "features": [],
-          "uses_default_features": true,
+          "uses_default_features": false,
           "optional": false,
-          "target": "cfg(any(target_vendor = \"apple\"))",
+          "target": "cfg(all(unix, not(target_os = \"android\"), not(target_vendor = \"apple\"), not(target_arch = \"wasm32\")))",
+          "tree": "target"
+        },
+        {
+          "name": "webpki",
+          "package_key": "rustls-webpki-0.103.15",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(target_arch = \"wasm32\")",
+          "tree": "target"
+        },
+        {
+          "name": "webpki",
+          "package_key": "rustls-webpki-0.103.15",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(target_os = \"android\")",
           "tree": "target"
         }
       ],
@@ -54117,6 +54183,14 @@
           }
         ],
         "rustls-webpki": [
+          {
+            "version": "0.103.15",
+            "rename": "webpki"
+          },
+          {
+            "version": "0.103.15",
+            "rename": "webpki"
+          },
           {
             "version": "0.103.15",
             "rename": "webpki"
@@ -54159,6 +54233,14 @@
             }
           ],
           "rustls-webpki": [
+            {
+              "version": "0.103.15",
+              "rename": "webpki"
+            },
+            {
+              "version": "0.103.15",
+              "rename": "webpki"
+            },
             {
               "version": "0.103.15",
               "rename": "webpki"
@@ -71009,13 +71091,13 @@
   "root_crate": "pangea-types-0.1.0",
   "workspace_members": [
     "pangea-types-0.1.0",
-    "pangea-leaf-0.1.0",
-    "pangea-operator-0.1.0",
+    "pangea-leaf-0.8.18",
+    "pangea-operator-0.8.18",
     "lava-ruby-0.1.0",
-    "pangea-ruby-eval-0.1.0",
-    "roles-anywhere-0.1.0",
-    "pangea-cli-0.1.0",
-    "pangea-operator-mcp-0.1.0"
+    "pangea-ruby-eval-0.8.18",
+    "roles-anywhere-0.8.18",
+    "pangea-cli-0.8.18",
+    "pangea-operator-mcp-0.8.18"
   ],
   "flake_metadata": {
     "lava-ruby": {
@@ -91130,7 +91212,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.1.0": {
+      "pangea-cli-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -91222,7 +91304,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.1.0",
+            "package_key": "pangea-leaf-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -91354,7 +91436,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.1.0": {
+      "pangea-leaf-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -91434,7 +91516,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.1.0": {
+      "pangea-operator-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -91960,7 +92042,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.1.0",
+            "package_key": "pangea-leaf-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -91970,7 +92052,7 @@
           },
           {
             "name": "pangea_ruby_eval",
-            "package_key": "pangea-ruby-eval-0.1.0",
+            "package_key": "pangea-ruby-eval-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -92067,7 +92149,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.1.0",
+            "package_key": "roles-anywhere-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -92388,7 +92470,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.1.0": {
+      "pangea-operator-mcp-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -92542,7 +92624,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.1.0": {
+      "pangea-ruby-eval-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -96623,7 +96705,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.1.0": {
+      "roles-anywhere-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -114595,9 +114677,9 @@
       }
     }
   },
-  "cargo_lock_sha256": "555ecf8e54bb8762d1249cd8da03cc80a47f7ae7ade719d37d72b5d0ed224cc4",
+  "cargo_lock_sha256": "0013a16f2d25c2f6fc1f10959fabf1752b899e41c4250f0c4aff25669afbc2f0",
   "manifest_sha256": {
-    "Cargo.toml": "b4313e9ef92720b4a54a86b762bc6114e7831631a8b90b7952b68c680787e6d4",
+    "Cargo.toml": "295dd674f9840d8391e6028f8c627f86b93562febc775b9681b146e8b055cfa1",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "e70a319c53857fbf9dcce678bffd0247ed194eebde2db08c7770cec532d3f148",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
