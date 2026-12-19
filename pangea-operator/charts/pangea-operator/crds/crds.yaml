@@ -429,7 +429,7 @@ spec:
                         nullable: true
                         type: string
                       rolesAnywhere:
-                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                         nullable: true
                         properties:
                           certSecretRef:
@@ -467,7 +467,7 @@ spec:
                         - trustAnchorArn
                         type: object
                       secretRef:
-                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                         nullable: true
                         properties:
                           name:
@@ -480,10 +480,28 @@ spec:
                         required:
                         - name
                         type: object
+                      webIdentity:
+                        description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                        nullable: true
+                        properties:
+                          roleArn:
+                            description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                            type: string
+                          sessionName:
+                            description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                            nullable: true
+                            type: string
+                          tokenFile:
+                            description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                            nullable: true
+                            type: string
+                        required:
+                        - roleArn
+                        type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef or rolesAnywhere must be set
-                      rule: has(self.secretRef) != has(self.rolesAnywhere)
+                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -2413,7 +2431,7 @@ spec:
               defaultTags:
                 additionalProperties:
                   type: string
-                description: Default tags to apply to all resources in this namespace.
+                description: Tags every template in this namespace hands its AWS provider as `default_tags`. A template's own `default_tags` win per key.
                 type: object
               defaultVariables:
                 additionalProperties: true
@@ -2897,7 +2915,7 @@ spec:
                         nullable: true
                         type: string
                       rolesAnywhere:
-                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                         nullable: true
                         properties:
                           certSecretRef:
@@ -2935,7 +2953,7 @@ spec:
                         - trustAnchorArn
                         type: object
                       secretRef:
-                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                         nullable: true
                         properties:
                           name:
@@ -2948,10 +2966,28 @@ spec:
                         required:
                         - name
                         type: object
+                      webIdentity:
+                        description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                        nullable: true
+                        properties:
+                          roleArn:
+                            description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                            type: string
+                          sessionName:
+                            description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                            nullable: true
+                            type: string
+                          tokenFile:
+                            description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                            nullable: true
+                            type: string
+                        required:
+                        - roleArn
+                        type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef or rolesAnywhere must be set
-                      rule: has(self.secretRef) != has(self.rolesAnywhere)
+                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -3522,7 +3558,7 @@ spec:
                         nullable: true
                         type: string
                       rolesAnywhere:
-                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                         nullable: true
                         properties:
                           certSecretRef:
@@ -3560,7 +3596,7 @@ spec:
                         - trustAnchorArn
                         type: object
                       secretRef:
-                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                         nullable: true
                         properties:
                           name:
@@ -3573,10 +3609,28 @@ spec:
                         required:
                         - name
                         type: object
+                      webIdentity:
+                        description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                        nullable: true
+                        properties:
+                          roleArn:
+                            description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                            type: string
+                          sessionName:
+                            description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                            nullable: true
+                            type: string
+                          tokenFile:
+                            description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                            nullable: true
+                            type: string
+                        required:
+                        - roleArn
+                        type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef or rolesAnywhere must be set
-                      rule: has(self.secretRef) != has(self.rolesAnywhere)
+                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -4060,7 +4114,7 @@ spec:
                             nullable: true
                             type: string
                           rolesAnywhere:
-                            description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                            description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                             nullable: true
                             properties:
                               certSecretRef:
@@ -4098,7 +4152,7 @@ spec:
                             - trustAnchorArn
                             type: object
                           secretRef:
-                            description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                            description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                             nullable: true
                             properties:
                               name:
@@ -4111,10 +4165,28 @@ spec:
                             required:
                             - name
                             type: object
+                          webIdentity:
+                            description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                            nullable: true
+                            properties:
+                              roleArn:
+                                description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                                type: string
+                              sessionName:
+                                description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                                nullable: true
+                                type: string
+                              tokenFile:
+                                description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                                nullable: true
+                                type: string
+                            required:
+                            - roleArn
+                            type: object
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of secretRef or rolesAnywhere must be set
-                          rule: has(self.secretRef) != has(self.rolesAnywhere)
+                        - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                       cloudflare:
                         description: Cloudflare credentials configuration.
                         nullable: true
@@ -4656,7 +4728,7 @@ spec:
                             nullable: true
                             type: string
                           rolesAnywhere:
-                            description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                            description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                             nullable: true
                             properties:
                               certSecretRef:
@@ -4694,7 +4766,7 @@ spec:
                             - trustAnchorArn
                             type: object
                           secretRef:
-                            description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                            description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                             nullable: true
                             properties:
                               name:
@@ -4707,10 +4779,28 @@ spec:
                             required:
                             - name
                             type: object
+                          webIdentity:
+                            description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                            nullable: true
+                            properties:
+                              roleArn:
+                                description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                                type: string
+                              sessionName:
+                                description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                                nullable: true
+                                type: string
+                              tokenFile:
+                                description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                                nullable: true
+                                type: string
+                            required:
+                            - roleArn
+                            type: object
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of secretRef or rolesAnywhere must be set
-                          rule: has(self.secretRef) != has(self.rolesAnywhere)
+                        - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                       cloudflare:
                         description: Cloudflare credentials configuration.
                         nullable: true
@@ -5497,7 +5587,7 @@ spec:
                         nullable: true
                         type: string
                       rolesAnywhere:
-                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                         nullable: true
                         properties:
                           certSecretRef:
@@ -5535,7 +5625,7 @@ spec:
                         - trustAnchorArn
                         type: object
                       secretRef:
-                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                         nullable: true
                         properties:
                           name:
@@ -5548,10 +5638,28 @@ spec:
                         required:
                         - name
                         type: object
+                      webIdentity:
+                        description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                        nullable: true
+                        properties:
+                          roleArn:
+                            description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                            type: string
+                          sessionName:
+                            description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                            nullable: true
+                            type: string
+                          tokenFile:
+                            description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                            nullable: true
+                            type: string
+                        required:
+                        - roleArn
+                        type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef or rolesAnywhere must be set
-                      rule: has(self.secretRef) != has(self.rolesAnywhere)
+                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true

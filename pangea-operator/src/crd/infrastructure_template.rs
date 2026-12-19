@@ -1154,6 +1154,80 @@ pub struct AwsCredentials {
 pub enum AwsCredentialSource {
     SecretRef(SecretRef),
     RolesAnywhere(AwsRolesAnywhere),
+    WebIdentity(AwsWebIdentity),
+}
+
+pub const DEFAULT_WEB_IDENTITY_TOKEN_FILE: &str =
+    "/var/run/secrets/eks.amazonaws.com/serviceaccount/token";
+
+pub const DEFAULT_WEB_IDENTITY_SESSION_NAME: &str = "pangea-operator";
+
+/// Web-identity session source (IRSA): the provider calls sts:AssumeRoleWithWebIdentity with the projected service-account token in `tokenFile` and runs under the returned short-lived session. The role and token are named here, never taken from the pod's ambient environment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AwsWebIdentity {
+    /// IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+    pub role_arn: String,
+    /// Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_file: Option<String>,
+    /// STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_name: Option<String>,
+}
+
+impl AwsWebIdentity {
+    pub fn token_file(&self) -> &str {
+        self.token_file
+            .as_deref()
+            .unwrap_or(DEFAULT_WEB_IDENTITY_TOKEN_FILE)
+    }
+
+    pub fn session_name(&self) -> &str {
+        self.session_name
+            .as_deref()
+            .unwrap_or(DEFAULT_WEB_IDENTITY_SESSION_NAME)
+    }
+
+    pub fn env(&self) -> BTreeMap<String, String> {
+        BTreeMap::from([
+            ("AWS_ROLE_ARN".to_string(), self.role_arn.clone()),
+            (
+                "AWS_WEB_IDENTITY_TOKEN_FILE".to_string(),
+                self.token_file().to_string(),
+            ),
+            (
+                "AWS_ROLE_SESSION_NAME".to_string(),
+                self.session_name().to_string(),
+            ),
+        ])
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if !self.role_arn.starts_with("arn:")
+            || !self.role_arn.contains(":iam::")
+            || !self.role_arn.contains(":role/")
+        {
+            return Err(format!(
+                "webIdentity.roleArn {:?} is not an IAM role ARN",
+                self.role_arn
+            ));
+        }
+        if !self.token_file().starts_with('/') {
+            return Err(format!(
+                "webIdentity.tokenFile {:?} is not an absolute path",
+                self.token_file()
+            ));
+        }
+        let name = self.session_name();
+        let legal = |c: char| c.is_ascii_alphanumeric() || "+=,.@_-".contains(c);
+        if !(2..=64).contains(&name.len()) || !name.chars().all(legal) {
+            return Err(format!(
+                "webIdentity.sessionName {name:?} is not 2-64 characters of [A-Za-z0-9+=,.@_-]"
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// IAM Roles Anywhere session source. The operator signs a CreateSession call with the certificate and key held in `certSecretRef` on every run and hands the provider the short-lived credentials it returns; no long-lived AWS key exists anywhere.
@@ -1221,17 +1295,21 @@ impl AwsRolesAnywhere {
     }
 }
 
-/// AWS credentials configuration. Exactly one of `secretRef` (static keys) or `rolesAnywhere` (certificate-signed short-lived session) is set.
+/// AWS credentials configuration. Exactly one of `secretRef` (static keys), `rolesAnywhere` (certificate-signed short-lived session) or `webIdentity` (projected service-account token exchanged for a short-lived session) is set.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct AwsCredentialsWire {
-    /// Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+    /// Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     secret_ref: Option<SecretRef>,
 
-    /// IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+    /// IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     roles_anywhere: Option<AwsRolesAnywhere>,
+
+    /// Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    web_identity: Option<AwsWebIdentity>,
 
     /// Region to use for AWS operations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1246,21 +1324,25 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
     type Error = String;
 
     fn try_from(w: AwsCredentialsWire) -> Result<Self, Self::Error> {
-        let source = match (w.secret_ref, w.roles_anywhere) {
-            (Some(s), None) => AwsCredentialSource::SecretRef(s),
-            (None, Some(ra)) => {
+        let source = match (w.secret_ref, w.roles_anywhere, w.web_identity) {
+            (Some(s), None, None) => AwsCredentialSource::SecretRef(s),
+            (None, Some(ra), None) => {
                 ra.validate()?;
                 AwsCredentialSource::RolesAnywhere(ra)
             }
-            (Some(_), Some(_)) => {
+            (None, None, Some(wi)) => {
+                wi.validate()?;
+                AwsCredentialSource::WebIdentity(wi)
+            }
+            (None, None, None) => {
                 return Err(
-                    "providerCredentials.aws sets both secretRef and rolesAnywhere; exactly one is allowed"
+                    "providerCredentials.aws needs exactly one of secretRef, rolesAnywhere or webIdentity"
                         .to_string(),
                 )
             }
-            (None, None) => {
+            _ => {
                 return Err(
-                    "providerCredentials.aws needs exactly one of secretRef or rolesAnywhere"
+                    "providerCredentials.aws sets more than one of secretRef, rolesAnywhere and webIdentity; exactly one is allowed"
                         .to_string(),
                 )
             }
@@ -1275,18 +1357,23 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
 
 impl From<AwsCredentials> for AwsCredentialsWire {
     fn from(c: AwsCredentials) -> Self {
-        let (secret_ref, roles_anywhere) = match c.source {
-            AwsCredentialSource::SecretRef(s) => (Some(s), None),
-            AwsCredentialSource::RolesAnywhere(ra) => (None, Some(ra)),
+        let (secret_ref, roles_anywhere, web_identity) = match c.source {
+            AwsCredentialSource::SecretRef(s) => (Some(s), None, None),
+            AwsCredentialSource::RolesAnywhere(ra) => (None, Some(ra), None),
+            AwsCredentialSource::WebIdentity(wi) => (None, None, Some(wi)),
         };
         AwsCredentialsWire {
             secret_ref,
             roles_anywhere,
+            web_identity,
             region: c.region,
             role_arn: c.role_arn,
         }
     }
 }
+
+pub const AWS_SOURCE_EXCLUSIVITY_RULE: &str =
+    "(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1";
 
 impl JsonSchema for AwsCredentials {
     fn schema_name() -> String {
@@ -1298,8 +1385,8 @@ impl JsonSchema for AwsCredentials {
         obj.extensions.insert(
             "x-kubernetes-validations".to_string(),
             serde_json::json!([{
-                "rule": "has(self.secretRef) != has(self.rolesAnywhere)",
-                "message": "exactly one of secretRef or rolesAnywhere must be set"
+                "rule": AWS_SOURCE_EXCLUSIVITY_RULE,
+                "message": "exactly one of secretRef, rolesAnywhere or webIdentity must be set"
             }]),
         );
         schemars::schema::Schema::Object(obj)
@@ -1310,14 +1397,21 @@ impl AwsCredentials {
     pub fn static_secret_ref(&self) -> Option<&SecretRef> {
         match &self.source {
             AwsCredentialSource::SecretRef(s) => Some(s),
-            AwsCredentialSource::RolesAnywhere(_) => None,
+            AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::WebIdentity(_) => None,
         }
     }
 
     pub fn roles_anywhere(&self) -> Option<&AwsRolesAnywhere> {
         match &self.source {
             AwsCredentialSource::RolesAnywhere(ra) => Some(ra),
-            AwsCredentialSource::SecretRef(_) => None,
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::WebIdentity(_) => None,
+        }
+    }
+
+    pub fn web_identity(&self) -> Option<&AwsWebIdentity> {
+        match &self.source {
+            AwsCredentialSource::WebIdentity(wi) => Some(wi),
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::RolesAnywhere(_) => None,
         }
     }
 }
@@ -3546,9 +3640,70 @@ rolesAnywhere:
     #[test]
     fn aws_schema_carries_the_exclusivity_rule() {
         let crd = serde_yaml::to_string(&InfrastructureTemplate::crd()).unwrap();
-        assert!(crd.contains("has(self.secretRef) != has(self.rolesAnywhere)"));
+        assert!(crd.contains(AWS_SOURCE_EXCLUSIVITY_RULE));
         assert!(crd.contains("trustAnchorArn"));
         assert!(crd.contains("certSecretRef"));
+        assert!(crd.contains("webIdentity"));
+        assert!(crd.contains("tokenFile"));
+    }
+
+    const WI: &str = r#"
+region: us-east-1
+webIdentity:
+  roleArn: arn:aws:iam::111122223333:role/environment-provisioner
+"#;
+
+    #[test]
+    fn aws_web_identity_parses_with_irsa_defaults_and_is_not_an_env_secret() {
+        let c = parse_aws(WI).unwrap();
+        let wi = c.web_identity().expect("webIdentity source");
+        assert_eq!(wi.token_file(), DEFAULT_WEB_IDENTITY_TOKEN_FILE);
+        assert_eq!(wi.session_name(), DEFAULT_WEB_IDENTITY_SESSION_NAME);
+        assert!(c.static_secret_ref().is_none());
+        assert!(c.roles_anywhere().is_none());
+        let env = wi.env();
+        assert_eq!(
+            env.get("AWS_ROLE_ARN").map(String::as_str),
+            Some("arn:aws:iam::111122223333:role/environment-provisioner")
+        );
+        assert_eq!(
+            env.get("AWS_WEB_IDENTITY_TOKEN_FILE").map(String::as_str),
+            Some(DEFAULT_WEB_IDENTITY_TOKEN_FILE)
+        );
+    }
+
+    #[test]
+    fn aws_web_identity_is_exclusive_with_every_other_source() {
+        let with_static = format!("secretRef:\n  name: aws\n{WI}");
+        let err = parse_aws(&with_static).unwrap_err().to_string();
+        assert!(err.contains("exactly one"), "{err}");
+        let with_ra = format!("{RA}webIdentity:\n  roleArn: arn:aws:iam::1:role/r\n");
+        let err = parse_aws(&with_ra).unwrap_err().to_string();
+        assert!(err.contains("exactly one"), "{err}");
+    }
+
+    #[test]
+    fn aws_web_identity_refuses_a_malformed_source() {
+        assert!(parse_aws(&WI.replace(":role/", ":user/")).is_err());
+        assert!(parse_aws(&format!("{WI}  tokenFile: relative/path\n")).is_err());
+        assert!(parse_aws(&format!("{WI}  sessionName: \"has space\"\n")).is_err());
+        assert!(parse_aws(&format!("{WI}  sessionName: x\n")).is_err());
+        let custom = parse_aws(&format!(
+            "{WI}  tokenFile: /var/run/secrets/pods.eks.amazonaws.com/token\n  sessionName: env-42\n"
+        ))
+        .unwrap();
+        let wi = custom.web_identity().unwrap();
+        assert_eq!(wi.token_file(), "/var/run/secrets/pods.eks.amazonaws.com/token");
+        assert_eq!(wi.session_name(), "env-42");
+    }
+
+    #[test]
+    fn aws_web_identity_round_trips_through_the_wire_shape() {
+        let c = parse_aws(WI).unwrap();
+        let v = serde_json::to_value(&c).unwrap();
+        assert!(v.get("secretRef").is_none() && v.get("rolesAnywhere").is_none());
+        let back: AwsCredentials = serde_json::from_value(v).unwrap();
+        assert_eq!(back.web_identity(), c.web_identity());
     }
 
     #[test]

@@ -31,7 +31,7 @@ pub struct PangeaNamespaceSpec {
     /// State backend configuration.
     pub backend: BackendConfig,
 
-    /// Default tags to apply to all resources in this namespace.
+    /// Tags every template in this namespace hands its AWS provider as `default_tags`. A template's own `default_tags` win per key.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub default_tags: BTreeMap<String, String>,
 

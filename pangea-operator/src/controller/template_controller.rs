@@ -1700,6 +1700,9 @@ async fn handle_compiling(
                         }
                     }
                 }
+                for (k, v) in web_identity_env(provider_creds) {
+                    variables.entry(k).or_insert(serde_json::Value::String(v));
+                }
             }
 
             if crate::controller::template::secret_variables::binds_at_compile(template) {
@@ -1772,6 +1775,25 @@ async fn handle_compiling(
                     Error::Compilation(format!("serialize terraform json: {e}"))
                 })?
             }
+        }
+    };
+
+    let namespace_tags =
+        crate::controller::template::provider_creds::namespace_default_tags(template, state).await;
+    let terraform_json = if namespace_tags.is_empty() {
+        terraform_json
+    } else {
+        let mut value: serde_json::Value = serde_json::from_str(&terraform_json).map_err(|e| {
+            Error::Compilation(format!("rendered terraform JSON is not valid JSON: {e}"))
+        })?;
+        if crate::controller::template::provider_creds::merge_namespace_default_tags(
+            &mut value,
+            &namespace_tags,
+        ) {
+            serde_json::to_string_pretty(&value)
+                .map_err(|e| Error::Compilation(format!("serialize terraform json: {e}")))?
+        } else {
+            terraform_json
         }
     };
 

@@ -351,6 +351,40 @@ plan entry ──► create / update ──────────────�
 - An explicit `refuse` rule still refuses what it names. An anchored `autoApply` rule naming a delete still consents to it (`destroyProtectionPolicyConsent`).
 - `lifecycle.prevent_destroy` is honoured with `destroyProtection: false` too; magma never sees the key.
 - Code: `executor/destroy_posture.rs`, `executor::policy::evaluate_destroy_posture`, `withhold_refused` in `executor/magma.rs`.
+- Under a template's own `defaultDecision: requireApproval` the "applies" rows above wait for approval (the floor in Per-resource policy rules).
+
+### Destroying a template: plan, latch, receipt
+
+1. Entering `Destroying` copies the valid `spec.destroyAuthorization` into `status.destroyLatch`. From then on its expiry does not withdraw the destroy: it finishes or fails loudly (`Failed`, retried). Removing or changing the authorization mid-destroy holds the finalizer with a `DestroyAuthorizationWithdrawn` event; nothing is released.
+2. Before the first destroy call the operator reads state into `status.destroyPlan` (every address) and emits a `DestroyPlanned` event. An executor that cannot list state says so (`observed: false`).
+3. After each destroy attempt it writes `ConfigMap destroy-receipt-<ns>-<name>-<uid8>` in the operator namespace (label `pangea.pleme.io/destroy-receipt=true`, key `receipt.json`): planned, destroyed and remaining addresses, outcome, who authorized it and why. It has no owner, so it outlives the template and its namespace. The finalizer is released only after the receipt is written; a destroy that reports success but leaves state behind is `Failed`.
+
+## AWS credentials: `webIdentity` (IRSA)
+
+```yaml
+providerCredentials:
+  aws:
+    region: us-east-1
+    webIdentity:
+      roleArn: arn:aws:iam::<account>:role/<provisioner>
+      # tokenFile: /var/run/secrets/eks.amazonaws.com/serviceaccount/token   (default)
+      # sessionName: pangea-operator                                           (default)
+```
+
+Exactly one of `secretRef`, `rolesAnywhere`, `webIdentity`. The operator hands
+the AWS provider an explicit `assume_role_with_web_identity` block (magma and
+the legacy executor alike) and gives the template `AWS_ROLE_ARN`,
+`AWS_WEB_IDENTITY_TOKEN_FILE` and `AWS_ROLE_SESSION_NAME`. The role is named in
+the CR; the pod's ambient chain is still never the source. The pod must mount
+the projected token at `tokenFile`. `kubernetes.eks` cannot sign its token from
+this source: give it `awsSecretRef`.
+
+## Namespace tags: `PangeaNamespace.spec.defaultTags`
+
+Every template in the namespace hands its AWS provider these tags as
+`default_tags`: merged into each rendered `provider "aws"` block (aliases
+included) and into the operator-side AWS provider config. A template's own
+`default_tags` win per key.
 
 ## Approving a pending plan
 

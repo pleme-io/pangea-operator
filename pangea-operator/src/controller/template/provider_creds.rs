@@ -239,13 +239,134 @@ pub async fn resolve_provider_config(
         .as_ref()
         .and_then(|a| a.region.as_deref());
 
-    Ok(BackendConfigGenerator::generate_provider_config(
+    let rendered = BackendConfigGenerator::generate_provider_config(
         aws_region,
         aws_creds.as_ref(),
         cf_creds.as_ref(),
         pb_creds.as_ref(),
         gh_app_creds.as_ref(),
+    );
+    let ns_tags = namespace_default_tags(template, state).await;
+    Ok(with_aws_operator_attrs(
+        rendered,
+        provider_creds.aws.as_ref(),
+        &ns_tags,
     ))
+}
+
+pub(crate) fn aws_operator_attrs(
+    aws: Option<&crate::crd::AwsCredentials>,
+    namespace_default_tags: &BTreeMap<String, String>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut attrs = serde_json::Map::new();
+    if let Some(region) = aws.and_then(|a| a.region.as_deref()) {
+        attrs.insert(
+            "region".to_string(),
+            serde_json::Value::String(region.to_string()),
+        );
+    }
+    if let Some(wi) = aws.and_then(crate::crd::AwsCredentials::web_identity) {
+        attrs.insert(
+            "assume_role_with_web_identity".to_string(),
+            serde_json::json!([{
+                "role_arn": wi.role_arn,
+                "web_identity_token_file": wi.token_file(),
+                "session_name": wi.session_name(),
+            }]),
+        );
+    }
+    if !namespace_default_tags.is_empty() {
+        attrs.insert(
+            "default_tags".to_string(),
+            serde_json::json!([{ "tags": namespace_default_tags }]),
+        );
+    }
+    attrs
+}
+
+pub(crate) fn with_aws_operator_attrs(
+    rendered: Option<serde_json::Value>,
+    aws: Option<&crate::crd::AwsCredentials>,
+    namespace_default_tags: &BTreeMap<String, String>,
+) -> Option<serde_json::Value> {
+    let attrs = aws_operator_attrs(aws, namespace_default_tags);
+    if aws.is_none() || attrs.keys().all(|k| k == "region") {
+        return rendered;
+    }
+    let mut root = rendered.unwrap_or_else(|| serde_json::json!({ "provider": {} }));
+    let providers = root
+        .as_object_mut()
+        .and_then(|r| {
+            r.entry("provider")
+                .or_insert_with(|| serde_json::json!({}))
+                .as_object_mut()
+        })?;
+    let block = providers
+        .entry("aws")
+        .or_insert_with(|| serde_json::json!({}));
+    if let Some(obj) = block.as_object_mut() {
+        for (k, v) in attrs {
+            obj.entry(k).or_insert(v);
+        }
+    }
+    Some(root)
+}
+
+pub fn merge_namespace_default_tags(
+    rendered: &mut serde_json::Value,
+    namespace_default_tags: &BTreeMap<String, String>,
+) -> bool {
+    if namespace_default_tags.is_empty() {
+        return false;
+    }
+    let Some(aws) = rendered
+        .get_mut("provider")
+        .and_then(|p| p.get_mut(ProviderKind::Aws.name()))
+    else {
+        return false;
+    };
+    let blocks: Vec<&mut serde_json::Value> = match aws {
+        serde_json::Value::Array(items) => items.iter_mut().collect(),
+        other => vec![other],
+    };
+    let mut changed = false;
+    for block in blocks {
+        let Some(obj) = block.as_object_mut() else {
+            continue;
+        };
+        let existing = match obj.get("default_tags") {
+            Some(serde_json::Value::Array(items)) => items.first().and_then(|b| b.get("tags")),
+            Some(other) => other.get("tags"),
+            None => None,
+        }
+        .and_then(serde_json::Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+        let mut tags: serde_json::Map<String, serde_json::Value> = namespace_default_tags
+            .iter()
+            .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
+            .collect();
+        tags.extend(existing);
+        obj.insert(
+            "default_tags".to_string(),
+            serde_json::json!([{ "tags": tags }]),
+        );
+        changed = true;
+    }
+    changed
+}
+
+pub(crate) async fn namespace_default_tags(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+) -> BTreeMap<String, String> {
+    let api: Api<crate::crd::PangeaNamespace> = Api::all(state.client.clone());
+    api.get_opt(&template.spec.pangea_namespace)
+        .await
+        .ok()
+        .flatten()
+        .map(|ns| ns.spec.default_tags)
+        .unwrap_or_default()
 }
 
 /// Read a value from a Secret's data map, trying each candidate key in
@@ -626,6 +747,11 @@ async fn eks_aws_credentials(
     }
     match aws.static_secret_ref() {
         Some(sref) => read_static_aws(sref, default_ns, state).await,
+        None if aws.web_identity().is_some() => Err(Error::Config(
+            "providerCredentials.kubernetes.eks signs its token with static or Roles Anywhere keys; \
+             providerCredentials.aws is webIdentity, so set kubernetes.eks.awsSecretRef"
+                .into(),
+        )),
         None => Err(Error::Config(
             "providerCredentials.aws carries no usable source for kubernetes.eks".into(),
         )),
@@ -736,7 +862,31 @@ pub async fn resolve_provider_configs(
         out.insert(ProviderKind::Kubernetes.name().to_string(), obj);
     }
 
+    if provider_creds.aws.is_some() {
+        let ns_tags = namespace_default_tags(template, state).await;
+        fold_aws_operator_attrs(&mut out, provider_creds.aws.as_ref(), &ns_tags);
+    }
+
     Ok(out)
+}
+
+pub(crate) fn fold_aws_operator_attrs(
+    out: &mut BTreeMap<String, serde_json::Value>,
+    aws: Option<&crate::crd::AwsCredentials>,
+    namespace_default_tags: &BTreeMap<String, String>,
+) {
+    let attrs = aws_operator_attrs(aws, namespace_default_tags);
+    if aws.is_none() || attrs.keys().all(|k| k == "region") {
+        return;
+    }
+    let block = out
+        .entry(ProviderKind::Aws.name().to_string())
+        .or_insert_with(|| serde_json::json!({}));
+    if let Some(obj) = block.as_object_mut() {
+        for (k, v) in attrs {
+            obj.entry(k).or_insert(v);
+        }
+    }
 }
 
 pub(crate) fn github_app_credentials(
@@ -1505,6 +1655,132 @@ mod tests {
         .expect("aws block");
         assert_eq!(v["provider"]["aws"]["token"], "tok");
         assert_eq!(v["provider"]["aws"]["access_key"], "ASIA1");
+    }
+
+    fn web_identity_aws() -> crate::crd::AwsCredentials {
+        serde_json::from_value(serde_json::json!({
+            "region": "us-east-1",
+            "webIdentity": {"roleArn": "arn:aws:iam::111122223333:role/provisioner"}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn web_identity_reaches_the_magma_provider_config_object() {
+        let aws = web_identity_aws();
+        let mut out = BTreeMap::new();
+        fold_aws_operator_attrs(&mut out, Some(&aws), &BTreeMap::new());
+        assert_eq!(
+            out.get("aws"),
+            Some(&serde_json::json!({
+                "region": "us-east-1",
+                "assume_role_with_web_identity": [{
+                    "role_arn": "arn:aws:iam::111122223333:role/provisioner",
+                    "web_identity_token_file": crate::crd::infrastructure_template::DEFAULT_WEB_IDENTITY_TOKEN_FILE,
+                    "session_name": "pangea-operator",
+                }]
+            }))
+        );
+    }
+
+    #[test]
+    fn web_identity_reaches_the_tofu_provider_block() {
+        let aws = web_identity_aws();
+        let v = with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()).expect("aws block");
+        assert_eq!(
+            v["provider"]["aws"]["assume_role_with_web_identity"][0]["role_arn"],
+            "arn:aws:iam::111122223333:role/provisioner"
+        );
+        assert_eq!(v["provider"]["aws"]["region"], "us-east-1");
+        assert!(v["provider"]["aws"].get("access_key").is_none());
+    }
+
+    #[test]
+    fn a_static_aws_source_gains_no_operator_attrs() {
+        let aws: crate::crd::AwsCredentials = serde_json::from_value(
+            serde_json::json!({"region": "us-east-1", "secretRef": {"name": "aws"}}),
+        )
+        .unwrap();
+        let mut out = BTreeMap::new();
+        fold_aws_operator_attrs(&mut out, Some(&aws), &BTreeMap::new());
+        assert!(out.is_empty());
+        assert_eq!(with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()), None);
+    }
+
+    fn ns_tags() -> BTreeMap<String, String> {
+        BTreeMap::from([
+            ("environment".to_string(), "env-42".to_string()),
+            ("owner".to_string(), "namespace".to_string()),
+        ])
+    }
+
+    #[test]
+    fn namespace_default_tags_merge_under_the_templates_own_tags() {
+        let mut rendered = serde_json::json!({
+            "provider": {"aws": {"region": "us-east-1", "default_tags": {"tags": {"owner": "template", "app": "db"}}}},
+            "resource": {"aws_db_instance": {"db": {"engine": "postgres"}}}
+        });
+        assert!(merge_namespace_default_tags(&mut rendered, &ns_tags()));
+        assert_eq!(
+            rendered["provider"]["aws"]["default_tags"],
+            serde_json::json!([{"tags": {"environment": "env-42", "owner": "template", "app": "db"}}])
+        );
+    }
+
+    #[test]
+    fn namespace_default_tags_reach_every_aliased_aws_block() {
+        let mut rendered = serde_json::json!({
+            "provider": {"aws": [
+                {"region": "us-east-1"},
+                {"region": "us-west-2", "alias": "west", "default_tags": [{"tags": {"app": "proxy"}}]}
+            ]}
+        });
+        assert!(merge_namespace_default_tags(&mut rendered, &ns_tags()));
+        assert_eq!(
+            rendered["provider"]["aws"][0]["default_tags"][0]["tags"],
+            serde_json::json!({"environment": "env-42", "owner": "namespace"})
+        );
+        assert_eq!(
+            rendered["provider"]["aws"][1]["default_tags"][0]["tags"],
+            serde_json::json!({"environment": "env-42", "owner": "namespace", "app": "proxy"})
+        );
+    }
+
+    #[test]
+    fn namespace_default_tags_touch_nothing_without_tags_or_an_aws_block() {
+        let mut no_aws = serde_json::json!({"provider": {"cloudflare": {}}});
+        assert!(!merge_namespace_default_tags(&mut no_aws, &ns_tags()));
+        assert_eq!(no_aws, serde_json::json!({"provider": {"cloudflare": {}}}));
+        let mut aws = serde_json::json!({"provider": {"aws": {"region": "us-east-1"}}});
+        assert!(!merge_namespace_default_tags(&mut aws, &BTreeMap::new()));
+        assert_eq!(aws, serde_json::json!({"provider": {"aws": {"region": "us-east-1"}}}));
+    }
+
+    #[test]
+    fn namespace_default_tags_reach_the_operator_side_aws_config() {
+        let aws: crate::crd::AwsCredentials = serde_json::from_value(
+            serde_json::json!({"region": "us-east-1", "secretRef": {"name": "aws"}}),
+        )
+        .unwrap();
+        let mut out = BTreeMap::from([(
+            "aws".to_string(),
+            serde_json::json!({"region": "us-east-1", "access_key": "AK"}),
+        )]);
+        fold_aws_operator_attrs(&mut out, Some(&aws), &ns_tags());
+        assert_eq!(
+            out["aws"]["default_tags"],
+            serde_json::json!([{"tags": {"environment": "env-42", "owner": "namespace"}}])
+        );
+        let legacy = with_aws_operator_attrs(
+            Some(serde_json::json!({"provider": {"aws": {"region": "us-east-1"}}})),
+            Some(&aws),
+            &ns_tags(),
+        )
+        .unwrap();
+        assert_eq!(
+            legacy["provider"]["aws"]["default_tags"][0]["tags"]["environment"],
+            "env-42"
+        );
     }
 
     #[test]
