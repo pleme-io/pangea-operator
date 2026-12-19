@@ -5205,7 +5205,7 @@ dependencies = [
 
 [[package]]
 name = "pangea-cli"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -5233,7 +5233,7 @@ dependencies = [
 
 [[package]]
 name = "pangea-leaf"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "blake3",
  "proptest",
@@ -5247,7 +5247,7 @@ dependencies = [
 
 [[package]]
 name = "pangea-operator"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -5349,7 +5349,7 @@ dependencies = [
 
 [[package]]
 name = "pangea-operator-mcp"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5368,7 +5368,7 @@ dependencies = [
 
 [[package]]
 name = "pangea-ruby-eval"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "magnus",
  "rb-sys",
@@ -6541,7 +6541,7 @@ dependencies = [
 
 [[package]]
 name = "roles-anywhere"
-version = "0.1.0"
+version = "0.8.18"
 dependencies = [
  "base64 0.22.1",
  "chrono",

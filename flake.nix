@@ -691,7 +691,7 @@
             upstreamImage = "none: first-party Rust source";
             hardeningRationale = "musl-static operator binary on distroless-static: no shell, no libc, no package manager";
             publishName = "ghcr.io/pleme-io/pangea-operator";
-            publishTag = "embedded-amd64-${self.shortRev or "dirty"}";
+            publishTag = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
             trivyAnalysableTargets = [
               "gobinary"
               "rustbinary"

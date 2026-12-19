@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "555ecf8e54bb8762d1249cd8da03cc80a47f7ae7ade719d37d72b5d0ed224cc4",
+  "cargo_lock_sha256": "0013a16f2d25c2f6fc1f10959fabf1752b899e41c4250f0c4aff25669afbc2f0",
   "manifest_sha256": {
-    "Cargo.toml": "b4313e9ef92720b4a54a86b762bc6114e7831631a8b90b7952b68c680787e6d4",
+    "Cargo.toml": "295dd674f9840d8391e6028f8c627f86b93562febc775b9681b146e8b055cfa1",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "e70a319c53857fbf9dcce678bffd0247ed194eebde2db08c7770cec532d3f148",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
@@ -20091,7 +20091,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.1.0": {
+      "pangea-cli-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -20183,7 +20183,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.1.0",
+            "package_key": "pangea-leaf-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -20315,7 +20315,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.1.0": {
+      "pangea-leaf-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -20395,7 +20395,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.1.0": {
+      "pangea-operator-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -20921,7 +20921,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.1.0",
+            "package_key": "pangea-leaf-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -21018,7 +21018,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.1.0",
+            "package_key": "roles-anywhere-0.8.18",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -21338,7 +21338,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.1.0": {
+      "pangea-operator-mcp-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -21492,7 +21492,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.1.0": {
+      "pangea-ruby-eval-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -25573,7 +25573,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.1.0": {
+      "roles-anywhere-0.8.18": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -45017,7 +45017,7 @@
       "edition": "2018",
       "proc_macro": true
     },
-    "pangea-cli-0.1.0": {
+    "pangea-cli-0.8.18": {
       "edition": "2021",
       "build_script": "build.rs",
       "binaries": [
@@ -45027,14 +45027,14 @@
         }
       ]
     },
-    "pangea-leaf-0.1.0": {
+    "pangea-leaf-0.8.18": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_leaf",
         "path": "src/lib.rs"
       }
     },
-    "pangea-operator-0.1.0": {
+    "pangea-operator-0.8.18": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_operator",
@@ -45047,7 +45047,7 @@
         }
       ]
     },
-    "pangea-operator-mcp-0.1.0": {
+    "pangea-operator-mcp-0.8.18": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_operator_mcp",
@@ -45060,7 +45060,7 @@
         }
       ]
     },
-    "pangea-ruby-eval-0.1.0": {
+    "pangea-ruby-eval-0.8.18": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_ruby_eval",
@@ -45419,7 +45419,7 @@
     "rnix-0.14.0": {
       "edition": "2021"
     },
-    "roles-anywhere-0.1.0": {
+    "roles-anywhere-0.8.18": {
       "edition": "2021",
       "lib_target": {
         "name": "roles_anywhere",
