@@ -198,6 +198,7 @@
               harnessArgs = [
                 "controller::template::pass_driver::"
                 "observability::live_metrics::"
+                "chart_artifacts::"
               ];
             }
           ];
@@ -690,7 +691,7 @@
             upstreamImage = "none: first-party Rust source";
             hardeningRationale = "musl-static operator binary on distroless-static: no shell, no libc, no package manager";
             publishName = "ghcr.io/pleme-io/pangea-operator";
-            publishTag = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+            publishTag = "embedded-amd64-${self.shortRev or "dirty"}";
             trivyAnalysableTargets = [
               "gobinary"
               "rustbinary"
@@ -816,7 +817,26 @@
           imageSet = mkNoRubyOperatorImageSet system;
         in
         {
-          apps.${system} = removeAttrs imageSet.apps [ "release" ];
+          apps.${system} = removeAttrs imageSet.apps [ "release" ]
+            // lib.optionalAttrs (system == "x86_64-linux") (
+              let
+                pkgs = nixpkgs.legacyPackages.${system};
+                bin = mkOperatorBin {
+                  variant = "noruby";
+                  buildSystem = system;
+                };
+                chartApp = name: flag: {
+                  type = "app";
+                  program = toString (pkgs.writeShellScript name ''
+                    exec ${bin}/bin/pangea-operator ${flag} "''${1:?usage: nix run .#${name} -- <helmworks>/charts/pangea-operator}"
+                  '');
+                };
+              in
+              {
+                chart-generate = chartApp "chart-generate" "--write-chart";
+                chart-check = chartApp "chart-check" "--check-chart";
+              }
+            );
           hardenedImageCatalog.${system} = imageSet.catalog;
           packages.${system} = {
             "dockerImage-operator-noruby-${arch}" = imageSet.packages.operatorImage;

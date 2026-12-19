@@ -404,7 +404,7 @@ A template is one state, plan and apply. `pangea leaf plan --template cr.yaml --
 - **Destroy posture** (`destroyProtection`, default on): a delete applies only when the declaration caused it; every other delete or `prevent_destroy` replace is withheld alone (`Refused`): [docs/AUTHORING.md](docs/AUTHORING.md#destroy-posture-destroyprotection-true-the-default).
 - **Ratchet:** `status.leaf`; tuning `leaf.ratchet_tolerance_percent`, `leaf.cycle_budget_secs`.
 - **Concurrency:** `WorkspaceCatalog.spec.maxConcurrentLeaves`; a leaf without its upstream output waits. Trigger by diff: `reactive.honor_reconcile_requests`.
-- **CRD sync:** both leaf fields stay in `scripts/crd-drift-baseline.txt` until helmworks regenerates.
+- **CRD sync:** a CRD field reaches a cluster only through helmworks `nix run .#chart-generate:pangea-operator`; see §Generating CRDs.
 - **Leaf mechanics and build plan:** `docs/LEAVES.md`.
 
 ## Reconciler state machine
@@ -496,28 +496,19 @@ lava-ruby against the gem closure it bakes at `/usr/share/lava/ruby`.
 
 ## Generating CRDs
 
-```sh
-nix develop .#ruby-eval -c cargo run \
-  -p pangea-operator --bin pangea-operator --no-default-features -- \
-  --generate-crds > /tmp/all-crds.yaml
-```
+The helmworks chart's `crds/` and `values.schema.json` are a pure function of
+this source (`pangea_operator::chart_artifacts`). No baseline tolerates drift.
 
-Then split via pyyaml round-trip (avoid sed-based extraction —
-trailing `---` breaks Helm's CRD parser):
+| App | Does |
+|---|---|
+| `nix run .#chart-generate -- <helmworks>/charts/pangea-operator` | writes every CRD and the values schema |
+| `nix run .#chart-check -- <helmworks>/charts/pangea-operator` | exit 0 clean, 1 drift, 2 error |
+| helmworks `nix run .#chart-generate:pangea-operator` | the same, from helmworks' locked pangea-operator |
+| helmworks `nix flake check` (`pangea-operator-chart-fresh`) and `release:pangea-operator` | refuse a chart that differs from its locked operator |
 
-```sh
-nix-shell -p python3Packages.pyyaml --run "python3 -c \"
-import yaml
-with open('/tmp/all-crds.yaml') as f:
-    docs = [d for d in yaml.safe_load_all(f) if isinstance(d, dict)]
-for d in docs:
-    name = d['metadata']['name']
-    base = name.split('.')[0]
-    with open(f'/tmp/crd-{base}.yaml', 'w') as out:
-        out.write('---\n')
-        yaml.dump(d, out, default_flow_style=False, sort_keys=False)
-\""
-```
+A struct change is live only after helmworks bumps its `pangea-operator` lock
+(`nix flake update pangea-operator`), runs `chart-generate:pangea-operator`, and
+releases the chart. `crd-drift.yml` runs `chart-check` against helmworks main.
 
 ## Two Postgres credential routes — probe the one that executes
 

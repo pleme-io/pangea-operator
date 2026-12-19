@@ -221,110 +221,38 @@ pub fn any_json_schema(_gen: &mut schemars::gen::SchemaGenerator) -> schemars::s
     schemars::schema::Schema::Object(obj)
 }
 
-/// Generate CRD manifests for all Pangea custom resources.
+pub fn crd_definitions(
+) -> Vec<k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition>
+{
+    vec![
+        InfrastructureTemplate::crd(),
+        PangeaNamespace::crd(),
+        InfrastructureFlow::crd(),
+        PackerBuild::crd(),
+        AmiTest::crd(),
+        ImagePipeline::crd(),
+        SynthesizerFormat::crd(),
+        ComplianceSchedule::crd(),
+        ComplianceBinding::crd(),
+        PangeaDashboard::crd(),
+        ArchitectureGem::crd(),
+        WorkspaceCatalog::crd(),
+        OperatorPolicy::crd(),
+        PangeaFleetStatus::crd(),
+        reconciliation_loop::ReconciliationLoop::crd(),
+    ]
+}
+
 pub fn generate_crds() -> String {
-    let mut crds = String::new();
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&InfrastructureTemplate::crd())
-            .expect("Failed to serialize InfrastructureTemplate CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&PangeaNamespace::crd())
-            .expect("Failed to serialize PangeaNamespace CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&InfrastructureFlow::crd())
-            .expect("Failed to serialize InfrastructureFlow CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&PackerBuild::crd()).expect("Failed to serialize PackerBuild CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&AmiTest::crd()).expect("Failed to serialize AmiTest CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&ImagePipeline::crd())
-            .expect("Failed to serialize ImagePipeline CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&SynthesizerFormat::crd())
-            .expect("Failed to serialize SynthesizerFormat CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&ComplianceSchedule::crd())
-            .expect("Failed to serialize ComplianceSchedule CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&ComplianceBinding::crd())
-            .expect("Failed to serialize ComplianceBinding CRD"),
-    );
-
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&PangeaDashboard::crd())
-            .expect("Failed to serialize PangeaDashboard CRD"),
-    );
-
-    // M1 — ArchitectureGem: typed registry + smoke-test gate.
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&ArchitectureGem::crd())
-            .expect("Failed to serialize ArchitectureGem CRD"),
-    );
-
-    // M3 — WorkspaceCatalog: declares operator-watched workspaces +
-    // workspace-level policy in the four-level cascade.
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&WorkspaceCatalog::crd())
-            .expect("Failed to serialize WorkspaceCatalog CRD"),
-    );
-
-    // OperatorPolicy: cluster-scoped fleet-wide kill-switch. Composes
-    // with each CR's per-resource `spec.suspend`.
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&OperatorPolicy::crd())
-            .expect("Failed to serialize OperatorPolicy CRD"),
-    );
-
-    // PangeaFleetStatus: cluster-scoped operator-driven aggregation
-    // singleton. `kubectl get pangeafleetstatus default` surfaces the
-    // operator's running rollup of every pangea CRD class.
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&PangeaFleetStatus::crd())
-            .expect("Failed to serialize PangeaFleetStatus CRD"),
-    );
-
-    // ReconciliationLoop (roda): the loop-granularity axis
-    // of reconciliation topology. Cluster-scoped; one wheel
-    // drives a label-selected set of workspaces at its own cadence.
-    crds.push_str("---\n");
-    crds.push_str(
-        &serde_yaml::to_string(&reconciliation_loop::ReconciliationLoop::crd())
-            .expect("Failed to serialize ReconciliationLoop CRD"),
-    );
-
-    crds
+    crd_definitions()
+        .iter()
+        .map(|crd| {
+            format!(
+                "---\n{}",
+                serde_yaml::to_string(crd).expect("a CRD serializes to YAML")
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

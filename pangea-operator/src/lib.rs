@@ -40,6 +40,7 @@
 pub mod backend;
 pub mod build_identity;
 pub mod capabilities;
+pub mod chart_artifacts;
 pub mod chart_values;
 pub mod github_app;
 pub mod github_credential;

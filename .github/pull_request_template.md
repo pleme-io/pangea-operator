@@ -23,5 +23,5 @@
 - [ ] `cargo test --workspace` passes
 - [ ] `nix flake check` passes
 - [ ] If chart values changed: documented in `values.yaml` + chart README
-- [ ] If CRDs changed: regenerated `templates/crds/crds.yaml`
+- [ ] If CRDs or chart values changed: helmworks `nix run .#chart-generate:pangea-operator` after its lock bump
 - [ ] If breaking: noted in `CHANGELOG.md` under `[Unreleased]`

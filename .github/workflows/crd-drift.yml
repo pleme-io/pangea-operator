@@ -1,11 +1,5 @@
 name: crd-drift
 
-# Forcing-function: the helmworks chart's pangea-operator CRDs MUST equal what
-# this operator's Rust structs generate via `--generate-crds`. A struct field
-# added without regenerating the chart CRD (the class that caused the
-# 2026-06-16 ~2-day outage + the dashboard-as-code activation cascade) fails
-# here, at the PR, instead of silently on the cluster.
-
 on: [push, pull_request]
 
 jobs:
@@ -16,57 +10,9 @@ jobs:
     needs: resolve
     runs-on: ${{ needs.resolve.outputs.runner }}
     steps:
-      - name: Checkout operator
-        uses: actions/checkout@v4
-
-      - name: nix build .#pangea-operator-noruby-bin
-        id: operator
-        uses: pleme-io/actions/nix-build@main
-        with:
-          flake-ref: .#pangea-operator-noruby-bin
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Regenerate CRDs from the Rust structs (no libruby)
-        env:
-          OPERATOR: ${{ steps.operator.outputs.out-path }}
-        run: |
-          "$OPERATOR/bin/pangea-operator" --generate-crds > /tmp/all-crds.yaml
-          echo "generated $(grep -c '^kind: CustomResourceDefinition' /tmp/all-crds.yaml) CRDs"
-
-      - name: Checkout helmworks (public — no token)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: pleme-io/helmworks
           path: _helmworks
-
-      # Nix-provided python, for the SAME reason the C toolchain above is
-      # Nix-provided: this job runs on `camelot-builder-pleme-eks`, an ARC
-      # container image, and it has no ambient package manager. The previous
-      # `python3 -m pip install pyyaml` died on
-      # `/usr/bin/python3: No module named pip` — a self-hosted-runner
-      # assumption that only ever held on a GitHub-hosted image.
-      - name: Put a Nix-provided python3 (with PyYAML) on PATH
-        # NOTE the shape: capture, VERIFY, then publish. The obvious
-        # one-liner `echo "$(nix build ...)/bin" >> "$GITHUB_PATH"` is a
-        # silent failure -- if the build fails, the substitution is empty,
-        # the step echoes a bare "/bin", and it EXITS 0. That is exactly what
-        # happened on run 30692421818: this step reported success and the
-        # drift gate then died on "FATAL: PyYAML required", two steps apart
-        # with nothing red in between.
-        run: |
-          set -euo pipefail
-          out=$(nix build --no-link --print-out-paths --impure --expr \
-            'with (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem};
-             python3.withPackages (ps: [ ps.pyyaml ])')
-          test -n "$out" && test -x "$out/bin/python3"
-          # Prove the thing we actually need, here, where the failure is
-          # attributable -- not two steps later inside someone else's script.
-          "$out/bin/python3" -c 'import yaml; print("pyyaml", yaml.__version__)'
-          echo "$out/bin" >> "$GITHUB_PATH"
-
-      - name: CRD drift gate
-        run: |
-          python3 scripts/check-crd-drift.py \
-            /tmp/all-crds.yaml \
-            _helmworks/charts/pangea-operator/crds \
-            scripts/crd-drift-baseline.txt
+      - run: nix run .#chart-check -- _helmworks/charts/pangea-operator

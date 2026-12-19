@@ -93,6 +93,25 @@ async fn main() -> Result<()> {
 
     // Handle CRD generation (a CLI arg, not env config — checked before
     // tracing so the output stays clean for redirection).
+    {
+        let args: Vec<String> = env::args().collect();
+        for (flag, mode) in [
+            ("--write-chart", pangea_operator::chart_artifacts::Mode::Write),
+            ("--check-chart", pangea_operator::chart_artifacts::Mode::Check),
+        ] {
+            if let Some(i) = args.iter().position(|a| a == flag) {
+                let Some(dir) = args.get(i + 1) else {
+                    eprintln!("{flag} <chart-dir>");
+                    std::process::exit(2);
+                };
+                std::process::exit(pangea_operator::chart_artifacts::run(
+                    mode,
+                    std::path::Path::new(dir),
+                ));
+            }
+        }
+    }
+
     if env::args().any(|arg| arg == "--generate-crds") {
         print!("{}", generate_crds());
         return Ok(());
