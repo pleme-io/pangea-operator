@@ -323,7 +323,7 @@
             # holds a release on any finding.
             ./patches/terraform-provider-purelymail-go-modules.patch
           ];
-          vendorHash = "sha256-HomDeORvYPlA0rYqAMSGzR7CHQ667lk77kgr8ufnj58=";
+          vendorHash = "sha256-Ojbl7DH6Tm1iyh/WY8Xw6ikaVPXcfqPdJ0k+90+Bvus=";
           ldflags = [
             "-s"
             "-w"
@@ -876,6 +876,10 @@
                 name = "magma-provider-mirror";
                 tree = magmaProviderMirrorFor system;
                 expectBinaries = 9;
+                moduleFloors =
+                  (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
+                    inherit lib;
+                  }).meta.requires;
               };
             "happa-fresh" =
               let
