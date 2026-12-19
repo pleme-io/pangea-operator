@@ -359,6 +359,11 @@ plan entry ──► create / update ──────────────�
 2. Before the first destroy call the operator reads state into `status.destroyPlan` (every address) and emits a `DestroyPlanned` event. An executor that cannot list state says so (`observed: false`).
 3. After each destroy attempt it writes `ConfigMap destroy-receipt-<ns>-<name>-<uid8>` in the operator namespace (label `pangea.pleme.io/destroy-receipt=true`, key `receipt.json`): planned, destroyed and remaining addresses, outcome, who authorized it and why. It has no owner, so it outlives the template and its namespace. The finalizer is released only after the receipt is written; a destroy that reports success but leaves state behind is `Failed`.
 
+## Template sources, dialects and scope
+
+A template body can come from `inline`, `configMapRef`, `secretRef`, `gitRepository`, `ociArtifact`, `https`, `s3`, `gcs` or `terraformModule`, in any dialect (`ruby`, `lava`, `json`, `hcl`, `auto`): [SOURCES.md](SOURCES.md).
+Which namespaces the operator watches and which resource types a plan may change: [SCOPE.md](SCOPE.md).
+
 ## AWS credentials: `webIdentity` (IRSA)
 
 ```yaml

@@ -75,6 +75,7 @@ spec:
 ```
 
 For practical recipes ("I want to provision X via Pangea") see [`docs/AUTHORING.md`](docs/AUTHORING.md).
+Sources and dialects: [`docs/SOURCES.md`](docs/SOURCES.md). Watched namespaces and resource policy: [`docs/SCOPE.md`](docs/SCOPE.md).
 
 ## Workspace members
 
