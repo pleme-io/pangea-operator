@@ -60,127 +60,126 @@ impl TemplateController {
         Self { state }
     }
 
-    /// Run the controller.
     pub async fn run(self) -> Result<()> {
         let client = self.state.client.clone();
         let state = Arc::new(self.state);
-
-        info!("Starting InfrastructureTemplate controller");
-
-        // 2026-05: switched from `for_each` (serial) to
-        // `for_each_concurrent` with PANGEA_RECONCILE_WORKERS-tunable
-        // parallelism. Without this, a fast-cycling template could
-        // starve siblings — observed on rio when cloudflare-pleme's
-        // 7s tofu apply loop blocked pleme-io-opensource entirely.
         let workers = crate::controller::reconciler::reconcile_workers_from_env();
-        info!(workers, "InfrastructureTemplate controller concurrency");
+        let scope = crate::scope::watch_scope();
+        info!(workers, ?scope, "Starting InfrastructureTemplate controller");
 
-        // generation-filtered watch stream — drops status-only watch
-        // events at the source so reconciles only fire on actual spec
-        // mutations + the explicit Action::requeue tick. See
-        // controller::generation_filter for the full rationale.
-        let controller = crate::controller::generation_filter::filtered_controller::<
-            InfrastructureTemplate,
-        >(client.clone());
-
-        // Reactive ConfigMap watch (fleet task #131). A ConfigMap edit
-        // does NOT bump the owning InfrastructureTemplate's
-        // `metadata.generation` — the generation-filtered stream above
-        // never fires for it — so a `configMapRef`-sourced template
-        // (camelot-eks, camelot-flux-bootstrap) that has already
-        // settled into Ready previously had no push signal at all for
-        // a source-content edit: the only thing that could notice was
-        // the next `refreshInterval` tick's `compiled_config_available`
-        // content-revision check (see `non_git_source_revision` /
-        // `rendered_config_is_current` below), i.e. a POLL, not a
-        // PUSH — the CR could sit stale for up to `refreshInterval`,
-        // and the only forcing lever operators found was a manual
-        // `spec.suspend: true` → `false` cycle. `.watches()` closes the
-        // gap: the moment the referenced ConfigMap changes, the owning
-        // template(s) are pushed onto the reconcile queue immediately,
-        // same as a spec edit. The mapper reads the SAME reflector
-        // store the primary watch above already maintains
-        // (`Controller::store()` — no second cache, no extra list
-        // call) and delegates the actual match test to the pure
-        // `config_map_ref_matches` (unit-tested below), so the linking
-        // rule between a ConfigMap and the template(s) that reference
-        // it is provable independent of any kube-rs machinery.
-        let template_store = controller.store();
-        tokio::spawn(crate::controller::template::pass_driver::run_watchdog(
-            Arc::clone(&state),
-            Some(template_store.clone()),
-        ));
-        let configmap_api: Api<ConfigMap> = Api::all(client);
-        let controller = controller.watches(
-            configmap_api,
-            watcher::Config::default(),
-            move |cm: ConfigMap| templates_referencing_configmap(&cm, &template_store),
-        );
-
-        let wakes = state.leaf_gate.take_wakes();
-        let wake_stream = futures::stream::unfold(wakes, |rx| async move {
-            let mut rx = rx?;
-            let key = rx.recv().await?;
-            Some((key, Some(rx)))
-        })
-        .filter_map(|key| async move {
-            let (namespace, name) = key.split_once('/')?;
-            Some(
-                kube::runtime::reflector::ObjectRef::<InfrastructureTemplate>::new(name)
-                    .within(namespace),
-            )
-        });
-        controller
-            .reconcile_on(wake_stream)
-            .run(
-                move |template, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move {
-                        let key = super::template::pass_registry::pass_key(
-                            &template.namespace().unwrap_or_default(),
-                            &template.name_any(),
-                        );
-                        let passes = Arc::clone(&state.passes);
-                        let api: Api<InfrastructureTemplate> = Api::namespaced(
-                            state.client.clone(),
-                            &template.namespace().unwrap_or_default(),
-                        );
-                        super::template::pass_driver::adopt_orphaned_pass(
-                            &api,
-                            &template,
-                            super::template::pass::incarnation(),
-                            chrono::Utc::now(),
-                            super::template::pass_driver::adopts_orphaned_pass(),
-                        )
-                        .await;
-                        passes
-                            .run(key, reconcile_template(template, state))
-                            .await
-                            .unwrap_or_else(|| Ok(Action::requeue(SHORT_REQUEUE_INTERVAL)))
-                    }
-                },
-                error_policy,
-                state,
-            )
-            .for_each_concurrent(workers, |result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "Reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "Reconciliation failed");
+        let mut senders = std::collections::BTreeMap::new();
+        let mut lanes = Vec::new();
+        for lane in scope.lanes() {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+            senders.insert(lane.clone(), tx);
+            lanes.push((lane, rx));
+        }
+        if let Some(mut wakes) = state.leaf_gate.take_wakes() {
+            tokio::spawn(async move {
+                while let Some(key) = wakes.recv().await {
+                    let lane = key.split_once('/').map(|(ns, _)| ns.to_string());
+                    let tx = senders.get(&None).or_else(|| senders.get(&lane));
+                    if let Some(tx) = tx {
+                        let _ = tx.send(key);
                     }
                 }
-            })
-            .await;
-
+            });
+        }
+        futures::future::join_all(lanes.into_iter().map(|(lane, rx)| {
+            run_lane(client.clone(), Arc::clone(&state), lane, rx, workers)
+        }))
+        .await;
         Ok(())
     }
+}
+
+async fn run_lane(
+    client: kube::Client,
+    state: Arc<ControllerState>,
+    lane: Option<String>,
+    wakes: tokio::sync::mpsc::UnboundedReceiver<String>,
+    workers: usize,
+) {
+    let (template_api, configmap_api): (Api<InfrastructureTemplate>, Api<ConfigMap>) = match &lane {
+        None => (Api::all(client.clone()), Api::all(client.clone())),
+        Some(ns) => (
+            Api::namespaced(client.clone(), ns),
+            Api::namespaced(client.clone(), ns),
+        ),
+    };
+    info!(lane = ?lane, "InfrastructureTemplate controller lane");
+    let controller =
+        crate::controller::generation_filter::filtered_controller_for(template_api.clone());
+    let template_store = controller.store();
+    tokio::spawn(crate::controller::template::pass_driver::run_watchdog(
+        Arc::clone(&state),
+        Some(template_store.clone()),
+        template_api,
+    ));
+    let controller = controller.watches(
+        configmap_api,
+        watcher::Config::default(),
+        move |cm: ConfigMap| templates_referencing_configmap(&cm, &template_store),
+    );
+    let wake_stream = futures::stream::unfold(wakes, |mut rx| async move {
+        let key = rx.recv().await?;
+        Some((key, rx))
+    })
+    .filter_map(|key| async move {
+        let (namespace, name) = key.split_once('/')?;
+        Some(
+            kube::runtime::reflector::ObjectRef::<InfrastructureTemplate>::new(name)
+                .within(namespace),
+        )
+    });
+    controller
+        .reconcile_on(wake_stream)
+        .run(
+            move |template, ctx| {
+                let state = Arc::clone(&ctx);
+                async move {
+                    let key = super::template::pass_registry::pass_key(
+                        &template.namespace().unwrap_or_default(),
+                        &template.name_any(),
+                    );
+                    let passes = Arc::clone(&state.passes);
+                    let api: Api<InfrastructureTemplate> = Api::namespaced(
+                        state.client.clone(),
+                        &template.namespace().unwrap_or_default(),
+                    );
+                    super::template::pass_driver::adopt_orphaned_pass(
+                        &api,
+                        &template,
+                        super::template::pass::incarnation(),
+                        chrono::Utc::now(),
+                        super::template::pass_driver::adopts_orphaned_pass(),
+                    )
+                    .await;
+                    passes
+                        .run(key, reconcile_template(template, state))
+                        .await
+                        .unwrap_or_else(|| Ok(Action::requeue(SHORT_REQUEUE_INTERVAL)))
+                }
+            },
+            error_policy,
+            state,
+        )
+        .for_each_concurrent(workers, |result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "Reconciliation completed"
+                    );
+                }
+                Err(e) => {
+                    error!(error = %e, "Reconciliation failed");
+                }
+            }
+        })
+        .await;
 }
 
 /// `.watches()` mapper for the reactive ConfigMap watch above: given a
@@ -1377,6 +1376,7 @@ const GIT_RUBYLIB_SEPARATOR: &str = "\0RUBYLIB\0";
 /// `"\0PATH\0/…"` string downstream as if it were Terraform JSON — a bad
 /// state this field would otherwise have created, so it is refused at the
 /// one place that can see both facts.
+#[cfg(test)]
 fn compile_front_end(template: &InfrastructureTemplate, content: &str) -> ResolvedDialect {
     if content.starts_with(GIT_SOURCE_SENTINEL) {
         return ResolvedDialect::Ruby;
@@ -1404,127 +1404,60 @@ async fn handle_compiling(
     // inline / configMap sources (no revision to be stale against).
     let mut compiled_revision: Option<String> = None;
 
-    // Resolve template content from source
-    let content = if let Some(inline) = &source.inline {
-        inline.clone()
-    } else if let Some(cm_ref) = &source.config_map_ref {
-        let ns = cm_ref
-            .namespace
-            .clone()
-            .or_else(|| template.namespace())
-            .unwrap_or_default();
-        let cm_api: Api<ConfigMap> = Api::namespaced(state.client.clone(), &ns);
-        let cm = cm_api.get(&cm_ref.name).await.map_err(|e| {
-            Error::Config(format!(
-                "Failed to fetch ConfigMap {}/{}: {}",
-                ns, cm_ref.name, e
-            ))
-        })?;
-        cm.data
-            .as_ref()
-            .and_then(|d| d.get(&cm_ref.key))
-            .cloned()
-            .ok_or_else(|| {
-                Error::Config(format!(
-                    "Key '{}' not found in ConfigMap {}/{}",
-                    cm_ref.key, ns, cm_ref.name
-                ))
-            })?
-    } else if let Some(git_ref) = &source.git_repository {
-        // Clone or fetch the Git repository, then read the template file.
-        //
-        // NOTE (zero-disk invariant): this git clone — like loading the
-        // gRPC provider-plugin binaries — is workspace *input*
-        // acquisition, the same sanctioned filesystem class as
-        // provider-plugin loading, NOT durable operator execution state.
-        // The zero-disk invariant (★★ MAGMA-NATIVE EXECUTION) is about
-        // execution state — the rendered config, the plan, the bundle,
-        // and the tofu state — which on the magma path now all live in
-        // Postgres. Acquiring the source tree the compiler reads from is
-        // not durable execution state and stays on disk by design.
-        let repo_dir = workspace.path.join("_repo");
-
-        // Resolve the git credential into MEMORY. The askpass trio
-        // (`_git_user`, `_git_pass`, `_git_askpass.sh`) is gone: no token
-        // reaches the workspace, and with it goes the operator's last
-        // `/bin/sh` dependency — which the distroless image never had.
-        let cred = git_credential(template, state).await?;
-
-        // Materialize the source tree in-process (shallow, delete-and-
-        // reclone). This ALSO yields the revision that landed, so the
-        // separate `git rev-parse HEAD` that used to follow is redundant —
-        // and it was a second, independent break: it propagated through a
-        // bare `?` and failed the whole compile.
-        let git_timeout = Duration::from_secs(120);
-        let head =
-            materialize_repo(&git_ref.url, &git_ref.r#ref, &repo_dir, &cred, git_timeout).await?;
-
-        // The clone landed — record exactly which commit this compile is
-        // about to consume. Before this, NO status field could express
-        // "the compile is stale" (staleness was unrepresentable in the
-        // wrong direction).
-        compiled_revision = Some(head);
-
-        // For gitRepository sources, do NOT read the file into memory
-        // and ship it as a `source` string — that would lose the
-        // workspace-dir context that Pangea workspace templates rely
-        // on (sibling .rb files via `require_relative`, __dir__-
-        // relative YAML reads, etc.). Instead, return a sentinel that
-        // tells the downstream compile-request builder to use
-        // `template_path` mode, which lets the compiler `load(path)`
-        // from the shared workspaces emptyDir with CWD set to the
-        // workspace dir.
-        let template_path = repo_dir.join(&git_ref.path);
-        if !template_path.is_file() {
-            return Err(Error::Compilation(format!(
-                "Failed to read template file '{}': not a regular file (cloned repo path: {})",
-                git_ref.path,
-                template_path.display()
-            )));
+    let env = ControllerSourceEnv::new(template, state);
+    let acquired = crate::source::resolve::acquire_and_lower(
+        source,
+        template.spec.dialect,
+        &env,
+        &workspace.path,
+    )
+    .await;
+    let (acquisition, lowered) = match acquired {
+        Ok(v) => v,
+        Err(e) => {
+            if !e.is_transient() {
+                handle_compile_failure(template, state, &e.to_string()).await?;
+            }
+            return Err(e.into());
         }
-        // Use \0-prefixed sentinel so it can never collide with real
-        // template content. The compile-request builder downstream
-        // splits it back into the `template_path` JSON field. The
-        // \0RUBYLIB\0 segment carries the cloned-tree's `lib/` dir
-        // so the compiler can prepend it to $LOAD_PATH around the
-        // load — that's what lets workspace .rb files
-        // `require 'pangea/architectures'` resolve to the *cloned*
-        // composer copy instead of an image-baked path-gem. Cuts
-        // pangea-architectures out of the image's grammar layer.
-        format!(
-            "{GIT_SOURCE_SENTINEL}{}{GIT_RUBYLIB_SEPARATOR}{}",
-            template_path.to_string_lossy(),
-            repo_dir.join("lib").to_string_lossy(),
-        )
-    } else if template.spec.template_name.is_some()
-        && matches!(
-            template.spec.dialect,
-            crate::crd::Dialect::Lava | crate::crd::Dialect::Auto
-        )
-    {
-        // ── THE SECOND GATE, and the reason the first fix was not enough ──
-        // `validate_source` is not the only place that demands a body. This
-        // one BUILDS the compile body, and it also rejected a template that
-        // names a catalogue architecture — with a shorter message that reads
-        // almost identically in a log, which is exactly why the first fix
-        // looked like it had failed rather than like it had been bypassed.
-        //
-        // An empty body is correct here: the lava backend's `compile` uses
-        // `req.source` only when it is non-empty and otherwise resolves
-        // `template_name` through `load_arch_source`. So the body it wants for
-        // a catalogue architecture is precisely nothing.
-        //
-        // Two gates for one rule, in one file, 4700 lines apart, with near-
-        // identical error text. Grep found both on the first pass; I fixed one
-        // and assumed the path was clear.
-        String::new()
-    } else {
-        return Err(Error::InvalidSource(
-            "No template source specified, and no templateName naming a lava \
-             catalogue architecture"
-                .into(),
-        ));
     };
+    if let Some(head) = acquisition.revision.clone() {
+        compiled_revision = Some(head);
+    }
+    let (front_end, content) = match lowered {
+        Some(crate::source::dialect::Lowered::Json(json)) => (ResolvedDialect::Json, json),
+        Some(crate::source::dialect::Lowered::Text { dialect, source }) => (dialect, source),
+        Some(crate::source::dialect::Lowered::RubyTree { dir, entry }) => (
+            ResolvedDialect::Ruby,
+            format!(
+                "{GIT_SOURCE_SENTINEL}{}{GIT_RUBYLIB_SEPARATOR}{}",
+                entry.to_string_lossy(),
+                dir.join("lib").to_string_lossy(),
+            ),
+        ),
+        None if template.spec.template_name.is_some()
+            && matches!(
+                template.spec.dialect,
+                crate::crd::Dialect::Lava | crate::crd::Dialect::Auto
+            ) =>
+        {
+            (ResolvedDialect::Lava, String::new())
+        }
+        None => {
+            return Err(Error::InvalidSource(
+                "No template source specified, and no templateName naming a lava \
+                 catalogue architecture"
+                    .into(),
+            ));
+        }
+    };
+    if let Some(basis) = crate::source::pin_of(source).or(acquisition.basis.clone()) {
+        compiled_revision = Some(render_revision(
+            template,
+            &basis,
+            crate::controller::template::leaf::settings().reuse_render,
+        ));
+    }
 
     // Non-git sources (inline / configMap) have no remote HEAD to anchor
     // freshness — record the content-revision as the compiledRevision so a
@@ -1551,8 +1484,8 @@ async fn handle_compiling(
     // CWD set to the workspace dir, preserving __dir__ +
     // require_relative for canonical Pangea workspace patterns), and
     // anything else is sent as a `source` string.
-    let terraform_json = match compile_front_end(template, &content) {
-        ResolvedDialect::Json => {
+    let terraform_json = match front_end {
+        ResolvedDialect::Json | ResolvedDialect::Hcl => {
             if let Some(crate::controller::template::secret_variables::DependencyGate::Wait(
                 unresolved,
             )) = crate::controller::template::secret_variables::template_dependency_gate(
@@ -1714,6 +1647,16 @@ async fn handle_compiling(
                 {
                     variables.insert(k, v);
                 }
+            }
+
+            if !template.spec.parameters.is_empty() {
+                let params = crate::source::params::resolve(
+                    &template.spec.parameters,
+                    &template.namespace().unwrap_or_default(),
+                    &crate::source::params::KubeReads(state.client.clone()),
+                )
+                .await?;
+                crate::source::params::fill_absent(&mut variables, params);
             }
 
             let compile_request = if let Some(path) = content.strip_prefix(GIT_SOURCE_SENTINEL) {
@@ -1895,6 +1838,120 @@ async fn handle_compiling(
 /// only because the clone path still shells out; it dies in P2.
 ///
 /// Empty (`Anonymous`) when the source has no `secretRef` — a public repo.
+struct ControllerSourceEnv<'a> {
+    template: &'a InfrastructureTemplate,
+    state: &'a ControllerState,
+    reads: crate::source::params::KubeReads,
+    transport: Arc<dyn crate::source::fetch::Transport>,
+}
+
+impl<'a> ControllerSourceEnv<'a> {
+    fn new(template: &'a InfrastructureTemplate, state: &'a ControllerState) -> Self {
+        Self {
+            template,
+            state,
+            reads: crate::source::params::KubeReads(state.client.clone()),
+            transport: Arc::new(crate::source::fetch::HttpTransport::new()),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::source::resolve::SourceEnv for ControllerSourceEnv<'_> {
+    fn reads(&self) -> &dyn crate::source::params::ClusterReads {
+        &self.reads
+    }
+
+    fn transport(&self) -> Arc<dyn crate::source::fetch::Transport> {
+        Arc::clone(&self.transport)
+    }
+
+    fn default_namespace(&self) -> String {
+        self.template.namespace().unwrap_or_default()
+    }
+
+    fn aws_region(&self) -> Option<String> {
+        self.template
+            .spec
+            .provider_credentials
+            .as_ref()
+            .and_then(|p| p.aws.as_ref())
+            .and_then(|a| a.region.clone())
+    }
+
+    async fn aws_session(
+        &self,
+        fetcher: &crate::source::fetch::Fetcher,
+    ) -> std::result::Result<Option<crate::source::remote::AwsSession>, crate::source::SourceError>
+    {
+        crate::controller::template::provider_creds::source_aws_session(
+            self.template,
+            self.state,
+            fetcher,
+        )
+        .await
+    }
+
+    async fn google_credentials(
+        &self,
+    ) -> std::result::Result<Option<String>, crate::source::SourceError> {
+        crate::controller::template::provider_creds::source_google_credentials(
+            self.template,
+            self.state,
+        )
+        .await
+    }
+
+    async fn git(
+        &self,
+        url: &str,
+        rev: &str,
+        dest: &std::path::Path,
+    ) -> std::result::Result<String, crate::source::SourceError> {
+        let cred = if self.template.spec.source.git_repository.is_some() {
+            git_credential(self.template, self.state)
+                .await
+                .map_err(|e| crate::source::SourceError::Credentials(e.to_string()))?
+        } else {
+            GitCredential::Anonymous
+        };
+        let secs = crate::source::config::sources()
+            .git_repository
+            .timeout_secs
+            .max(1);
+        materialize_repo(url, rev, dest, &cred, Duration::from_secs(secs))
+            .await
+            .map_err(|e| crate::source::SourceError::Fetch {
+                kind: crate::source::SourceKind::GitRepository,
+                target: crate::source::fetch::redact(url),
+                reason: e.to_string(),
+            })
+    }
+}
+
+async fn refuse_outside_resource_policy(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    changes: &[DriftDetail],
+) -> Result<Option<ReconcileAction>> {
+    let refusal = match crate::scope::check_plan(template, &state.client, changes).await? {
+        Ok(()) => return Ok(None),
+        Err(r) => r,
+    };
+    let msg = refusal.to_string();
+    warn!(template = %template.name_any(), refused = refusal.violations.len(), %msg, "ResourcePolicyRefused");
+    update_phase_with_error(template, Phase::Failed, &msg, state).await?;
+    record_event(
+        template,
+        state,
+        EventType::Warning,
+        "ResourcePolicyRefused",
+        &msg,
+    )
+    .await;
+    Ok(Some(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL)))
+}
+
 async fn git_credential(
     template: &InfrastructureTemplate,
     state: &ControllerState,
@@ -2628,6 +2685,24 @@ async fn non_git_source_revision(
             },
             None => return Ok(None), // ConfigMap gone — same.
         }
+    } else if let Some(sr) = &source.secret_ref {
+        let ns = sr
+            .namespace
+            .clone()
+            .or_else(|| template.namespace())
+            .unwrap_or_default();
+        let api: Api<Secret> = Api::namespaced(state.client.clone(), &ns);
+        match api
+            .get_opt(&sr.name)
+            .await?
+            .and_then(|s| s.data)
+            .and_then(|d| d.get(&sr.key).cloned())
+        {
+            Some(bytes) => String::from_utf8_lossy(&bytes.0).to_string(),
+            None => return Ok(None),
+        }
+    } else if let Some(pin) = crate::source::pin_of(source) {
+        pin
     } else if reuse_render
         && source.git_repository.is_none()
         && template.spec.template_name.is_some()
@@ -3348,6 +3423,10 @@ async fn handle_planning(
         }
         None => (summary, raw_drifts, has_changes),
     };
+
+    if let Some(action) = refuse_outside_resource_policy(template, state, &raw_drifts).await? {
+        return Ok(action);
+    }
 
     // Resolve the cascade root: if the template has its own
     // `defaultDecision` set, it wins; otherwise inherit the parent
@@ -4258,6 +4337,9 @@ async fn handle_applying(
         .as_ref()
         .and_then(|s| s.plan_summary.clone());
 
+    if let Some(action) = refuse_outside_resource_policy(template, state, &prior_drifts).await? {
+        return Ok(action);
+    }
     let destroy_ctx = destroy_context(template, state, &workspace.main_tf_path()).await;
     let blocked = unwithheld_refusals(template, &destroy_ctx, &prior_drifts);
     if !blocked.is_empty() {
@@ -4372,6 +4454,11 @@ async fn handle_applying(
                 return Ok(ReconcileAction::Requeue(DEFAULT_REQUEUE_INTERVAL));
             }
 
+            if let Some(action) =
+                refuse_outside_resource_policy(template, state, &fresh_drifts).await?
+            {
+                return Ok(action);
+            }
             if template.spec.destroy_protection {
                 let blocked = unwithheld_refusals(template, &destroy_ctx, &fresh_drifts);
                 if !blocked.is_empty() {
@@ -7619,14 +7706,14 @@ async fn handle_destroying(
 fn validate_source(template: &InfrastructureTemplate) -> Result<()> {
     let source = &template.spec.source;
 
-    let source_count = [
-        source.inline.is_some(),
-        source.config_map_ref.is_some(),
-        source.git_repository.is_some(),
-    ]
-    .iter()
-    .filter(|&&x| x)
-    .count();
+    let kind = crate::source::kind_of(source)?;
+    crate::source::admit(
+        kind,
+        template.spec.dialect,
+        &crate::source::config::sources(),
+        &crate::source::config::dialects(),
+    )?;
+    let source_count = usize::from(kind.is_some());
 
     if source_count == 0 {
         // ── A NAMED CATALOGUE ARCHITECTURE IS A SOURCE ──────────────────
@@ -7664,12 +7751,6 @@ fn validate_source(template: &InfrastructureTemplate) -> Result<()> {
                     .into(),
             ));
         }
-    }
-
-    if source_count > 1 {
-        return Err(Error::InvalidSource(
-            "Multiple template sources specified, only one allowed".into(),
-        ));
     }
 
     Ok(())
@@ -8876,6 +8957,7 @@ mod is_plan_approved_tests {
             inline: None,
             config_map_ref: None,
             git_repository: None,
+            ..Default::default()
         };
         spec.dialect = Dialect::Lava;
         spec.template_name = Some("github-org-repos".into());
@@ -8912,6 +8994,7 @@ mod is_plan_approved_tests {
                 inline: Some(String::new()),
                 config_map_ref: None,
                 git_repository: None,
+                ..Default::default()
             },
             dialect: Dialect::Auto,
             pangea_namespace: "test".to_string(),
@@ -8919,6 +9002,8 @@ mod is_plan_approved_tests {
             variables: None,
             variable_refs: None,
             secret_variables: Vec::new(),
+            parameters: Vec::new(),
+            resource_policy: None,
             auto_approve: false,
             spec_approved_plan_hash: approved.map(str::to_string),
             plan_posture: Default::default(),
@@ -10248,6 +10333,7 @@ mod state_continuity_breach_tests {
                 inline: Some(String::new()),
                 config_map_ref: None,
                 git_repository: None,
+                ..Default::default()
             },
             dialect: Dialect::Auto,
             pangea_namespace: "test".to_string(),
@@ -10255,6 +10341,8 @@ mod state_continuity_breach_tests {
             variables: None,
             variable_refs: None,
             secret_variables: Vec::new(),
+            parameters: Vec::new(),
+            resource_policy: None,
             auto_approve: true,
             spec_approved_plan_hash: None,
             plan_posture: Default::default(),
@@ -11300,6 +11388,7 @@ mod compile_front_end_tests {
                     inline: Some(String::new()),
                     config_map_ref: None,
                     git_repository: None,
+                    ..Default::default()
                 },
                 dialect,
                 pangea_namespace: "camelot".to_string(),
@@ -11317,6 +11406,8 @@ mod compile_front_end_tests {
                 destroy_protection: false,
                 variable_refs: None,
                 secret_variables: Vec::new(),
+                parameters: Vec::new(),
+                resource_policy: None,
                 retry_policy: None,
                 provider_credentials: None,
                 compliance_profiles: vec![],

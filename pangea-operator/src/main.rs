@@ -244,6 +244,13 @@ async fn main() -> Result<()> {
     pangea_operator::leaf_work::configure(&op_cfg.workers);
     pangea_operator::controller::template::inputs::configure(&op_cfg.inputs);
     pangea_operator::controller::template::approval::configure(&op_cfg.approval);
+    pangea_operator::scope::configure(&op_cfg.scope);
+    pangea_operator::source::config::configure(&op_cfg.sources, &op_cfg.dialects);
+    tracing::info!(
+        scope = ?pangea_operator::scope::watch_scope(),
+        enforce_resource_policy = op_cfg.scope.enforce_resource_policy,
+        "template scope"
+    );
     if let Some(refusal) =
         pangea_operator::executor::provider_guard::configure(&op_cfg.provider_guard)
     {

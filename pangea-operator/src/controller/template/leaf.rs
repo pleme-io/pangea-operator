@@ -345,17 +345,18 @@ async fn sibling_names(state: &ControllerState, catalog: &str) -> Vec<String> {
             return names.clone();
         }
     }
-    let api: kube::Api<InfrastructureTemplate> = kube::Api::all(state.client.clone());
     let selector = [
         crate::controller::workspace_catalog_controller::WORKSPACE_LABEL,
         catalog,
     ]
     .join("=");
-    let names: Vec<String> = match api
-        .list_metadata(&kube::api::ListParams::default().labels(&selector))
-        .await
+    let names: Vec<String> = match crate::scope::list_template_names(
+        &state.client,
+        &kube::api::ListParams::default().labels(&selector),
+    )
+    .await
     {
-        Ok(list) => list.items.iter().map(ResourceExt::name_any).collect(),
+        Ok(names) => names,
         Err(e) => {
             warn!(error = %e, %catalog, "leaf siblings could not be listed; drift placed alone");
             return Vec::new();

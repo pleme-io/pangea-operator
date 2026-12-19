@@ -137,6 +137,36 @@ impl From<&crd::TemplateSource> for TemplateSource {
                 source_type: "git".to_string(),
                 reference: format!("{}@{}", git.url, git.r#ref),
             }
+        } else if let Some(r) = &source.secret_ref {
+            Self {
+                source_type: "secret".to_string(),
+                reference: format!("{}/{}", r.name, r.key),
+            }
+        } else if let Some(r) = &source.oci_artifact {
+            Self {
+                source_type: "ociArtifact".to_string(),
+                reference: format!("{}@{}", r.reference, r.digest),
+            }
+        } else if let Some(r) = &source.https {
+            Self {
+                source_type: "https".to_string(),
+                reference: crate::source::fetch::redact(&r.url),
+            }
+        } else if let Some(r) = &source.s3 {
+            Self {
+                source_type: "s3".to_string(),
+                reference: format!("s3://{}/{}", r.bucket, r.key),
+            }
+        } else if let Some(r) = &source.gcs {
+            Self {
+                source_type: "gcs".to_string(),
+                reference: format!("gs://{}/{}", r.bucket, r.object),
+            }
+        } else if let Some(r) = &source.terraform_module {
+            Self {
+                source_type: "terraformModule".to_string(),
+                reference: format!("{}@{}", r.source, r.version),
+            }
         } else {
             Self {
                 source_type: "unknown".to_string(),
@@ -155,6 +185,7 @@ mod tests {
             inline: Some(inline.to_string()),
             config_map_ref: None,
             git_repository: None,
+            ..Default::default()
         }
     }
 
@@ -217,6 +248,7 @@ mod tests {
                 namespace: None,
             }),
             git_repository: None,
+            ..Default::default()
         };
         let out = TemplateSource::from(&src);
         assert_eq!(out.source_type, "configMap");
@@ -229,6 +261,7 @@ mod tests {
             inline: None,
             config_map_ref: None,
             git_repository: None,
+            ..Default::default()
         };
         let out = TemplateSource::from(&src);
         assert_eq!(out.source_type, "unknown");

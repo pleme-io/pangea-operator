@@ -58,6 +58,12 @@ pub struct PangeaNamespaceSpec {
     /// `OperatorPolicy/default` for fleet-wide pause.
     #[serde(default)]
     pub suspend: bool,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Resource policy for every template in this namespace. It narrows the operator floor (`scope.default_resource_policy`) and is narrowed by each template's own `resourcePolicy`; no layer can widen another."
+    )]
+    pub resource_policy: Option<crate::crd::ResourcePolicy>,
 }
 
 /// State backend configuration.

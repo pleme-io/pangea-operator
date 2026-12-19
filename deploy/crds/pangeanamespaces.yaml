@@ -224,7 +224,7 @@ spec:
               defaultTags:
                 additionalProperties:
                   type: string
-                description: Default tags to apply to all resources in this namespace.
+                description: Tags every template in this namespace hands its AWS provider as `default_tags`. A template's own `default_tags` win per key.
                 type: object
               defaultVariables:
                 additionalProperties: true
@@ -235,6 +235,26 @@ spec:
                 description: Description of this Pangea namespace.
                 nullable: true
                 type: string
+              resourcePolicy:
+                description: Resource policy for every template in this namespace. It narrows the operator floor (`scope.default_resource_policy`) and is narrowed by each template's own `resourcePolicy`; no layer can widen another.
+                nullable: true
+                properties:
+                  allowedProviders:
+                    description: Provider local names a change may use, e.g. `aws`. The provider is the resource type's prefix before its first underscore. When set, a change on any other provider is refused.
+                    items:
+                      type: string
+                    type: array
+                  allowedResourceTypes:
+                    description: Resource type globs a change may target, e.g. `aws_db_*`. When set, a change whose type matches none is refused.
+                    items:
+                      type: string
+                    type: array
+                  deniedResourceTypes:
+                    description: Resource type globs no change may target. A deny wins over every allow.
+                    items:
+                      type: string
+                    type: array
+                type: object
               suspend:
                 default: false
                 description: When true, the namespace controller skips reconciliation entirely — no schema provisioning, no backend health verification, no status updates. Use to temporarily quiesce a single namespace without affecting siblings. Compose with the cluster-scoped `OperatorPolicy/default` for fleet-wide pause.

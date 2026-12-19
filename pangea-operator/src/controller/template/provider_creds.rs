@@ -722,6 +722,78 @@ pub(crate) fn static_aws_from_data(
     })
 }
 
+pub(crate) async fn source_aws_session(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+    fetcher: &crate::source::fetch::Fetcher,
+) -> std::result::Result<Option<crate::source::remote::AwsSession>, crate::source::SourceError> {
+    use crate::source::{remote::AwsSession, SourceError};
+    let Some(aws) = template
+        .spec
+        .provider_credentials
+        .as_ref()
+        .and_then(|p| p.aws.as_ref())
+    else {
+        return Ok(None);
+    };
+    let ns = template.namespace().unwrap_or_default();
+    if let Some(wi) = aws.web_identity() {
+        return crate::source::creds::web_identity_session(
+            fetcher,
+            &wi.role_arn,
+            wi.session_name(),
+            wi.token_file(),
+            aws.region.as_deref(),
+        )
+        .await
+        .map(Some);
+    }
+    if let Some(ra) = aws.roles_anywhere() {
+        let c = issue_roles_anywhere_session(ra, &ns, state)
+            .await
+            .map_err(|e| SourceError::Credentials(format!("rolesAnywhere: {e}")))?;
+        return Ok(Some(AwsSession::new(c.access_key, c.secret_key, c.session_token)));
+    }
+    match aws.static_secret_ref() {
+        Some(sref) => {
+            let c = read_static_aws(sref, &ns, state)
+                .await
+                .map_err(|e| SourceError::Credentials(e.to_string()))?;
+            Ok(Some(AwsSession::new(c.access_key_id, c.secret_access_key, c.session_token)))
+        }
+        None => Ok(None),
+    }
+}
+
+pub(crate) async fn source_google_credentials(
+    template: &InfrastructureTemplate,
+    state: &ControllerState,
+) -> std::result::Result<Option<String>, crate::source::SourceError> {
+    let Some(g) = template
+        .spec
+        .provider_credentials
+        .as_ref()
+        .and_then(|p| p.google.as_ref())
+    else {
+        return Ok(None);
+    };
+    let ns = g
+        .secret_ref
+        .namespace
+        .clone()
+        .or_else(|| template.namespace())
+        .unwrap_or_default();
+    let secret_api: Api<Secret> = Api::namespaced(state.client.clone(), &ns);
+    let found = secret_api.get(&g.secret_ref.name).await.map_err(|e| {
+        crate::source::SourceError::Credentials(format!(
+            "google secret {ns}/{}: {e}",
+            g.secret_ref.name
+        ))
+    })?;
+    let data = found.data.unwrap_or_default();
+    Ok(first_present(&data, &["credentials", "GOOGLE_CREDENTIALS"]))
+}
+
 async fn eks_aws_credentials(
     eks: &crate::crd::KubernetesEks,
     provider_creds: &crate::crd::ProviderCredentials,

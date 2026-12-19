@@ -123,6 +123,7 @@ const fn default_auto_on_conflict() -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct InfrastructureTemplateSpec {
     /// Source of the infrastructure template.
+    #[schemars(schema_with = "template_source_schema")]
     pub source: TemplateSource,
 
     /// The language the template body is authored in. See [`Dialect`].
@@ -296,6 +297,19 @@ pub struct InfrastructureTemplateSpec {
         description = "Variables whose values come from a Secret key in this template's namespace: `- name: X, valueFrom: {secretKeyRef: {name, key}}`. A Ruby body receives them at compile time like spec.variables (winning over them). A `dialect: lava` body never receives them: the operator declares each one as a sensitive Terraform input variable on the rendered config, the architecture references it as `${var.X}`, and the magma executor binds only these at plan and apply time. A `dialect: json` body on the magma executor receives them, with spec.variables, as Terraform input variables: it declares `\"variable\": {\"X\": {\"type\": \"string\", \"sensitive\": true}}` and references `\"${var.X}\"`; a declared variable with no value and no default, or a supplied name the body does not declare, fails compile naming the variable. Values are never written to the body, status, events, logs or plan output, where they read `(sensitive value)`."
     )]
     pub secret_variables: Vec<SecretVariable>,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(
+        description = "Variables read from ConfigMaps or Secrets, merged into the template's variables only where a key is not already set. Each entry names exactly one of configMapRef or secretRef; with `key` the value is a YAML or JSON map of variables, without it every data key is one variable. Later entries fill only keys earlier entries left unset."
+    )]
+    #[schemars(schema_with = "parameters_schema")]
+    pub parameters: Vec<ParametersFrom>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Narrows the resource policy of this template's PangeaNamespace and the operator floor. It can only restrict: a change must pass every layer, so a type or provider allowed here but refused by an outer layer stays refused."
+    )]
+    pub resource_policy: Option<crate::crd::ResourcePolicy>,
 
     /// Retry policy for failed operations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -589,7 +603,7 @@ fn default_refresh_interval() -> String {
 }
 
 /// Source of the infrastructure template.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TemplateSource {
     /// Inline Ruby DSL template content.
@@ -603,6 +617,197 @@ pub struct TemplateSource {
     /// Reference to a Git repository containing the template.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git_repository: Option<GitRepositoryRef>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A Secret key holding the template body, for bodies that must not sit in a ConfigMap.")]
+    pub secret_ref: Option<SourceSecretRef>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "An OCI artifact holding the template body or a tar bundle, pulled by manifest digest; every layer is verified against its digest.")]
+    pub oci_artifact: Option<OciArtifactSource>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "An HTTPS URL holding the template body or a tar bundle, verified against sha256.")]
+    pub https: Option<HttpsSource>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "An S3 object holding the template body or a tar bundle, read with the template's providerCredentials.aws.")]
+    pub s3: Option<S3Source>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A GCS object holding the template body or a tar bundle, read with the template's providerCredentials.google.")]
+    pub gcs: Option<GcsSource>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A Terraform or OpenTofu registry module at a pinned version, compiled as the template body through the hcl dialect.")]
+    pub terraform_module: Option<TerraformModuleSource>,
+}
+
+pub const TEMPLATE_SOURCE_EXCLUSIVITY_RULE: &str = "(has(self.inline) ? 1 : 0) + (has(self.configMapRef) ? 1 : 0) + (has(self.gitRepository) ? 1 : 0) + (has(self.secretRef) ? 1 : 0) + (has(self.ociArtifact) ? 1 : 0) + (has(self.https) ? 1 : 0) + (has(self.s3) ? 1 : 0) + (has(self.gcs) ? 1 : 0) + (has(self.terraformModule) ? 1 : 0) <= 1";
+
+pub const PARAMETERS_EXCLUSIVITY_RULE: &str =
+    "(has(self.configMapRef) ? 1 : 0) + (has(self.secretRef) ? 1 : 0) == 1";
+
+fn with_rule(
+    schema: schemars::schema::Schema,
+    rule: &str,
+    message: &str,
+) -> schemars::schema::Schema {
+    let mut obj = schema.into_object();
+    obj.extensions.insert(
+        "x-kubernetes-validations".to_string(),
+        serde_json::json!([{ "rule": rule, "message": message }]),
+    );
+    schemars::schema::Schema::Object(obj)
+}
+
+fn template_source_schema(gen: &mut schemars::gen::SchemaGenerator) -> schemars::schema::Schema {
+    let mut schema = with_rule(
+        <TemplateSource as JsonSchema>::json_schema(gen),
+        TEMPLATE_SOURCE_EXCLUSIVITY_RULE,
+        "at most one template source may be set",
+    )
+    .into_object();
+    schema.metadata().description = Some("Where the template body comes from. At most one source is set; none is allowed only with a templateName naming a lava catalogue architecture. Every source yields a body or a bundle that any dialect compiles.".to_string());
+    schemars::schema::Schema::Object(schema)
+}
+
+fn parameters_schema(gen: &mut schemars::gen::SchemaGenerator) -> schemars::schema::Schema {
+    let item = with_rule(
+        <ParametersFrom as JsonSchema>::json_schema(gen),
+        PARAMETERS_EXCLUSIVITY_RULE,
+        "exactly one of configMapRef or secretRef must be set",
+    );
+    schemars::schema::Schema::Object(schemars::schema::SchemaObject {
+        instance_type: Some(schemars::schema::InstanceType::Array.into()),
+        array: Some(Box::new(schemars::schema::ArrayValidation {
+            items: Some(item.into()),
+            ..Default::default()
+        })),
+        ..Default::default()
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceSecretRef {
+    #[schemars(description = "Name of the Secret.")]
+    pub name: String,
+    #[schemars(description = "Key within the Secret holding the template body.")]
+    pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Namespace of the Secret. Defaults to the template's namespace.")]
+    pub namespace: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OciArtifactSource {
+    #[serde(rename = "ref")]
+    #[schemars(description = "Repository reference, `registry/repository`, optionally with a tag that is ignored for resolution: the digest is the pin.")]
+    pub reference: String,
+    #[schemars(description = "Manifest digest, `sha256:<64 hex>`.")]
+    pub digest: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Path of the entrypoint inside the bundle. Defaults by dialect.")]
+    pub entrypoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Secret of type kubernetes.io/dockerconfigjson used to authenticate the pull.")]
+    pub pull_secret_ref: Option<SecretRef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpsSource {
+    #[schemars(description = "The https:// URL.")]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "sha256 of the fetched bytes, `<64 hex>` or `sha256:<64 hex>`.")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Path of the entrypoint inside the bundle. Defaults by dialect.")]
+    pub entrypoint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct S3Source {
+    #[schemars(description = "Bucket name.")]
+    pub bucket: String,
+    #[schemars(description = "Object key.")]
+    pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Bucket region. Defaults to providerCredentials.aws.region, then us-east-1.")]
+    pub region: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Object version id. Pins the object on a versioned bucket.")]
+    pub version_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "sha256 of the object bytes.")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Endpoint override (an S3-compatible store), `https://host[:port]`. Path-style addressing is used.")]
+    pub endpoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Path of the entrypoint inside the bundle. Defaults by dialect.")]
+    pub entrypoint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GcsSource {
+    #[schemars(description = "Bucket name.")]
+    pub bucket: String,
+    #[schemars(description = "Object name.")]
+    pub object: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Object generation. Pins the object on a versioned bucket.")]
+    pub generation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "sha256 of the object bytes.")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Path of the entrypoint inside the bundle. Defaults by dialect.")]
+    pub entrypoint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TerraformModuleSource {
+    #[schemars(description = "Registry module address, `<namespace>/<name>/<provider>`, optionally prefixed by a registry host.")]
+    pub source: String,
+    #[schemars(description = "Exact module version.")]
+    pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "sha256 of the module tree: the operator's canonical digest of every file path and its bytes, reported in the refusal when it differs.")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Subdirectory of the module package to compile. Defaults to the package's own subdirectory, else its root.")]
+    pub subdir: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ParametersFrom {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "ConfigMap holding the parameters.")]
+    pub config_map_ref: Option<ParametersObjectRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Secret holding the parameters.")]
+    pub secret_ref: Option<ParametersObjectRef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ParametersObjectRef {
+    #[schemars(description = "Name of the object.")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "Namespace. Defaults to the template's namespace.")]
+    pub namespace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A key holding a YAML or JSON map of variables. Without it every data key is one string variable.")]
+    pub key: Option<String>,
 }
 
 /// The language an [`InfrastructureTemplate`]'s body is authored in.
@@ -663,6 +868,8 @@ pub enum Dialect {
     Lava,
     /// Already-rendered Terraform JSON — passed through untouched.
     Json,
+    #[schemars(description = "Native Terraform or OpenTofu configuration: one .tf body, or every .tf and .tf.json file of a bundle directory, lowered to Terraform JSON.")]
+    Hcl,
 }
 
 /// The front end a template body is actually handed to.
@@ -680,6 +887,7 @@ pub enum ResolvedDialect {
     Lava,
     /// Use the body as Terraform JSON with no compilation step.
     Json,
+    Hcl,
 }
 
 impl Dialect {
@@ -693,9 +901,12 @@ impl Dialect {
             // that every CR without a `dialect` compiles down the same
             // path it did before this type existed.
             Dialect::Lava => ResolvedDialect::Lava,
+            Dialect::Hcl => ResolvedDialect::Hcl,
             Dialect::Auto => {
                 let head = body.trim_start();
-                if head.starts_with('{') {
+                if crate::source::dialect::looks_like_hcl(head) {
+                    ResolvedDialect::Hcl
+                } else if head.starts_with('{') {
                     ResolvedDialect::Json
                 } else if head.starts_with('(') {
                     // ★ ADDED 2026-08-26. tatara-lisp is parenthesised from
@@ -4126,7 +4337,7 @@ mod dialect_tests {
         // whose `_ => None` arm makes `mgma` indistinguishable from
         // saying nothing at all. Nothing here may fall through.
         for unknown in [
-            "\"hcl\"",
+            "\"hcl2\"",
             "\"helm\"",
             "\"terraform\"",
             "\"kustomize\"",
@@ -4152,6 +4363,7 @@ mod dialect_tests {
             ("\"ruby\"", Dialect::Ruby),
             ("\"lava\"", Dialect::Lava),
             ("\"json\"", Dialect::Json),
+            ("\"hcl\"", Dialect::Hcl),
         ] {
             assert_eq!(serde_json::from_str::<Dialect>(wire).unwrap(), value);
             assert_eq!(serde_json::to_string(&value).unwrap(), wire);
@@ -4182,7 +4394,7 @@ mod dialect_tests {
         names.sort_unstable();
         assert_eq!(
             names,
-            ["auto", "json", "lava", "ruby"],
+            ["auto", "hcl", "json", "lava", "ruby"],
             "the admission-time allowlist must be exactly the dialects we can execute"
         );
     }

@@ -67,6 +67,8 @@ pub mod leaf_work;
 pub mod network;
 pub mod observability;
 pub mod ruby;
+pub mod scope;
+pub mod source;
 // UTF-8-safe truncation, shared by every call site that caps
 // externally-sourced text (apply-error output, inline DSL previews) for a
 // status field / k8s Event / GraphQL response. See src/text_util.rs.

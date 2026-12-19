@@ -23,6 +23,7 @@ pub mod pangea_fleet_status;
 mod pangea_namespace;
 pub mod pass_status;
 pub mod reconciliation_loop;
+pub mod resource_policy;
 pub mod schema_identity;
 pub mod synthesizer_format;
 pub mod workspace_catalog;
@@ -48,9 +49,13 @@ pub use infrastructure_template::{
     ResolvedDialect, ResourceOutcome, ResourceSummary, RetryPolicy, RiskLevel, SecretFileRef,
     SecretKeySelector, SecretRef, SecretVariable, SecretVariableSource, SettlingExhaustionAction,
     SettlingPolicy, SeverityRollup, TemplateObjectRef, TemplateSource, VariableRef,
+    GcsSource, HttpsSource, OciArtifactSource, ParametersFrom, ParametersObjectRef, S3Source,
+    SourceSecretRef, TerraformModuleSource,
 };
 
 pub use pass_status::{PassKind, PassStatus, StallState};
+
+pub use resource_policy::ResourcePolicy;
 
 pub use live_status::{
     InFlightCall, LiveProgress, PendingCreateSource, PendingCreates, PreflightCheck,

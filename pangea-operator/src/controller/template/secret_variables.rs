@@ -114,6 +114,7 @@ pub async fn resolve_input_variables(
             Default::default()
         },
         sensitive: Default::default(),
+        optional: Default::default(),
     };
     if binds_at_compile(template) {
         if let Some(DependencyGate::Inputs(dependencies)) =
@@ -126,6 +127,15 @@ pub async fn resolve_input_variables(
         inputs.sensitive.insert(name.clone());
         inputs.values.insert(name, value);
     }
+    if binds_at_compile(template) && !template.spec.parameters.is_empty() {
+        let params = crate::source::params::resolve(
+            &template.spec.parameters,
+            &kube::ResourceExt::namespace(template).unwrap_or_default(),
+            &crate::source::params::KubeReads(state.client.clone()),
+        )
+        .await?;
+        inputs.fill_optional(params);
+    }
     Ok(inputs)
 }
 
@@ -135,7 +145,10 @@ pub fn check_json_variables(body: &str, inputs: &InputVariables) -> Result<()> {
         crate::error::Error::Compilation(format!("dialect json: body is not JSON: {e}"))
     })?;
     magma_config::Config::from_json(value)
-        .and_then(|cfg| cfg.bind_variables(inputs.values.clone()))
+        .and_then(|cfg| {
+            let values = inputs.bindable(|k| cfg.variables.contains_key(k));
+            cfg.bind_variables(values)
+        })
         .map(|_| ())
         .map_err(|e| crate::error::Error::Compilation(format!("dialect json: {e}")))
 }
@@ -165,6 +178,7 @@ mod tests {
                 .map(|(k, v)| ((*k).to_string(), json!(v)))
                 .collect(),
             sensitive: pairs.iter().map(|(k, _)| (*k).to_string()).collect(),
+            optional: Default::default(),
         }
     }
 
@@ -215,6 +229,7 @@ mod tests {
         let mut inputs = InputVariables {
             values: Default::default(),
             sensitive: Default::default(),
+            optional: Default::default(),
         };
         check_json_variables(&cluster_body(), &inputs).unwrap_err();
         merge_dependency_inputs(&mut inputs, deps);

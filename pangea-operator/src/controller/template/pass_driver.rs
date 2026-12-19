@@ -641,6 +641,7 @@ pub async fn watched_templates(
 pub async fn run_watchdog(
     state: Arc<ControllerState>,
     store: Option<Store<InfrastructureTemplate>>,
+    api: Api<InfrastructureTemplate>,
 ) {
     let deadlines = Deadlines::from_env();
     let mut pending = store.filter(|_| watchdog_from_store());
@@ -650,7 +651,6 @@ pub async fn run_watchdog(
         from_store = pending.is_some(),
         "template pass watchdog running"
     );
-    let api: Api<InfrastructureTemplate> = Api::all(state.client.clone());
     let mut tick = tokio::time::interval(WATCHDOG_TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let nudges = std::sync::Mutex::new(Nudges::default());

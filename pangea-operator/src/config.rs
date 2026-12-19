@@ -123,6 +123,12 @@ pub struct OperatorConfig {
     pub provider_guard: crate::executor::provider_guard::ProviderGuardConfig,
     #[serde(default)]
     pub github_app: crate::github_app::GitHubAppConfig,
+    #[serde(default)]
+    pub scope: crate::scope::ScopeConfig,
+    #[serde(default)]
+    pub sources: crate::source::SourcesConfig,
+    #[serde(default)]
+    pub dialects: crate::source::DialectsConfig,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -744,6 +750,17 @@ struct EnvOverlay {
     approval: ApprovalOverlay,
     provider_guard: ProviderGuardOverlay,
     github_app: GitHubAppOverlay,
+    scope: ScopeOverlay,
+}
+
+#[derive(Serialize, Default)]
+struct ScopeOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    watch_namespaces: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    enforce_watch_namespaces: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    enforce_resource_policy: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1159,6 +1176,16 @@ impl EnvOverlay {
                     .and_then(|v| crate::github_app::MintMode::parse(&v)),
                 api_url: env_nonempty(crate::github_app::API_URL_ENV),
             },
+            scope: ScopeOverlay {
+                watch_namespaces: env_present(crate::scope::WATCH_NAMESPACES_ENV)
+                    .map(|v| crate::scope::parse_namespace_list(&v)),
+                enforce_watch_namespaces: env_parse::<bool>(
+                    crate::scope::ENFORCE_WATCH_NAMESPACES_ENV,
+                ),
+                enforce_resource_policy: env_parse::<bool>(
+                    crate::scope::ENFORCE_RESOURCE_POLICY_ENV,
+                ),
+            },
         }
     }
 }
@@ -1281,6 +1308,9 @@ impl TieredConfig for OperatorConfig {
             },
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             github_app: crate::github_app::GitHubAppConfig::default(),
+            scope: crate::scope::ScopeConfig::default(),
+            sources: crate::source::SourcesConfig::default(),
+            dialects: crate::source::DialectsConfig::default(),
         }
     }
 
@@ -2371,6 +2401,48 @@ mod tests {
         std::env::remove_var(crate::controller::template::approval::CLEAN_PROOF_APPLIES_ENV);
         assert!(!v.clean_proof_applies);
         assert!(v.destroy_protection_policy_consent);
+    }
+
+    #[test]
+    fn scope_sources_and_dialects_default_open_and_narrow_through_the_file_and_env_tiers() {
+        let _g = ENV_GUARD.lock().unwrap();
+        let p = OperatorConfig::prescribed_default();
+        assert_eq!(p.scope, crate::scope::ScopeConfig::default());
+        assert_eq!(p.scope.watched(), crate::scope::WatchScope::Cluster);
+        assert!(p.scope.enforce_resource_policy);
+        assert_eq!(p.sources, crate::source::SourcesConfig::default());
+        assert_eq!(p.dialects, crate::source::DialectsConfig::default());
+        let path = scratch_file(
+            "scope-sources",
+            "scope:\n  watch_namespaces: [db-env]\n  default_resource_policy:\n    allowedResourceTypes: [\"aws_db_*\"]\n    allowedProviders: [aws]\nsources:\n  s3:\n    enabled: false\n  https:\n    allowed: [\"*.example.org\"]\n    max_bytes: 1024\ndialects:\n  ruby: false\n",
+        );
+        let v = OperatorConfig::resolve_from(&path, Dict::new())
+            .resolution
+            .into_value();
+        assert_eq!(
+            v.scope.watched(),
+            crate::scope::WatchScope::Namespaces(vec!["db-env".into()])
+        );
+        assert_eq!(
+            v.scope.default_resource_policy.allowed_resource_types,
+            vec!["aws_db_*".to_string()]
+        );
+        assert!(!v.sources.s3.enabled);
+        assert!(v.sources.gcs.enabled);
+        assert_eq!(v.sources.https.max_bytes, 1024);
+        assert!(v.sources.https.digest_required);
+        assert!(!v.dialects.ruby && v.dialects.hcl);
+        std::fs::remove_file(path).unwrap();
+        std::env::set_var(crate::scope::WATCH_NAMESPACES_ENV, "a,b");
+        std::env::set_var(crate::scope::ENFORCE_RESOURCE_POLICY_ENV, "false");
+        let e = OperatorConfig::resolve().into_value().scope;
+        std::env::remove_var(crate::scope::WATCH_NAMESPACES_ENV);
+        std::env::remove_var(crate::scope::ENFORCE_RESOURCE_POLICY_ENV);
+        assert_eq!(
+            e.watched(),
+            crate::scope::WatchScope::Namespaces(vec!["a".into(), "b".into()])
+        );
+        assert!(!e.enforce_resource_policy);
     }
 
     #[test]

@@ -106,10 +106,59 @@ pub struct ChartValues {
     )]
     pub aws: AwsValues,
 
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(
+        description = "Namespaces whose InfrastructureTemplates the operator lists and watches, rendered as PANGEA_WATCH_NAMESPACES. Empty watches every namespace."
+    )]
+    pub watch_namespaces: Vec<String>,
+
+    #[serde(default)]
+    #[schemars(
+        description = "The operator config file. Its typed sections scope, sources and dialects are checked here; every other section passes through."
+    )]
+    pub config: ConfigValues,
+
     /// Pass-through: every other top-level field. Untyped here because
     /// most of the deeper surface (image, resources, sidecars,
     /// podSecurityContext, etc.) is shared with upstream charts and
     /// shouldn't drift independently.
+    #[serde(flatten, default)]
+    pub other: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ConfigValues {
+    #[serde(default)]
+    pub file: ConfigFileValues,
+    #[serde(flatten, default)]
+    pub other: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ConfigFileValues {
+    #[serde(default)]
+    pub data: ConfigDataValues,
+    #[serde(flatten, default)]
+    pub other: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ConfigDataValues {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Template scope: watch_namespaces, enforce_watch_namespaces, default_resource_policy (the operator floor every PangeaNamespace and template can only narrow) and enforce_resource_policy."
+    )]
+    pub scope: Option<crate::scope::ScopeConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Template sources: per kind enabled, max_bytes, timeout_secs, allowed (glob allowlist of hosts, registries or buckets) and digest_required; enforce turns every source refusal off."
+    )]
+    pub sources: Option<crate::source::SourcesConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, and enforce."
+    )]
+    pub dialects: Option<crate::source::DialectsConfig>,
     #[serde(flatten, default)]
     pub other: BTreeMap<String, serde_json::Value>,
 }
@@ -1127,6 +1176,33 @@ mod tests {
         );
         let s = generate_values_schema_json();
         assert!(s.contains(r#"^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$"#));
+    }
+
+    #[test]
+    fn scope_sources_and_dialects_are_typed_in_the_values_schema_and_refuse_typos() {
+        let v: ChartValues = serde_json::from_value(serde_json::json!({
+            "watchNamespaces": ["db-env"],
+            "config": {"app": "pangea-operator", "file": {"enabled": true, "data": {
+                "scope": {"default_resource_policy": {"allowedResourceTypes": ["aws_db_*"]}},
+                "sources": {"s3": {"enabled": false}},
+                "dialects": {"ruby": false},
+                "reactive": {"honor_reconcile_requests": true}
+            }}}
+        }))
+        .unwrap();
+        assert_eq!(v.watch_namespaces, vec!["db-env".to_string()]);
+        let data = &v.config.file.data;
+        assert!(!data.sources.as_ref().unwrap().s3.enabled);
+        assert!(!data.dialects.as_ref().unwrap().ruby);
+        assert!(data.other.contains_key("reactive"));
+        assert!(serde_json::from_value::<ChartValues>(serde_json::json!({
+            "config": {"file": {"data": {"sources": {"ftp": {}}}}}
+        }))
+        .is_err());
+        let s = generate_values_schema_json();
+        for key in ["watchNamespaces", "digest_required", "allowedResourceTypes", "json_strip_comment_keys"] {
+            assert!(s.contains(key), "values schema lacks {key}");
+        }
     }
 
     #[test]

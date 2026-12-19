@@ -6,6 +6,7 @@ pub const REDACTED: &str = "(sensitive value)";
 pub struct InputVariables {
     pub values: BTreeMap<String, serde_json::Value>,
     pub sensitive: BTreeSet<String>,
+    pub optional: BTreeSet<String>,
 }
 
 impl std::fmt::Debug for InputVariables {
@@ -20,6 +21,46 @@ impl std::fmt::Debug for InputVariables {
 impl InputVariables {
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
+    }
+
+    pub fn bindable(&self, declared: impl Fn(&str) -> bool) -> BTreeMap<String, serde_json::Value> {
+        self.values
+            .iter()
+            .filter(|(k, _)| !self.optional.contains(*k) || declared(k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
+    }
+
+    pub fn fill_optional(&mut self, params: BTreeMap<String, serde_json::Value>) {
+        for (k, v) in params {
+            if !self.values.contains_key(&k) {
+                self.optional.insert(k.clone());
+                self.values.insert(k, v);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod optional_tests {
+    use super::*;
+
+    #[test]
+    fn a_parameter_binds_only_where_the_body_declares_it_and_never_overrides() {
+        let mut iv = InputVariables {
+            values: BTreeMap::from([("a".to_string(), serde_json::json!(1))]),
+            ..InputVariables::default()
+        };
+        iv.fill_optional(BTreeMap::from([
+            ("a".to_string(), serde_json::json!(9)),
+            ("b".to_string(), serde_json::json!(2)),
+            ("c".to_string(), serde_json::json!(3)),
+        ]));
+        let bound = iv.bindable(|k| k != "c");
+        assert_eq!(bound.get("a"), Some(&serde_json::json!(1)));
+        assert_eq!(bound.get("b"), Some(&serde_json::json!(2)));
+        assert!(!bound.contains_key("c"));
+        assert!(iv.bindable(|_| false).contains_key("a"));
     }
 }
 

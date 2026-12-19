@@ -1090,7 +1090,11 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         if cfg.variables.is_empty() {
             return Ok(cfg);
         }
-        cfg.bind_variables(self.cfg.input_variables.values.clone())
+        let values = self
+            .cfg
+            .input_variables
+            .bindable(|k| cfg.variables.contains_key(k));
+        cfg.bind_variables(values)
             .map_err(|e| Error::MagmaExecution(format!("magma_config: {e}")))
     }
 
@@ -6213,6 +6217,7 @@ mod input_variable_tests {
         InputVariables {
             values: BTreeMap::from([("wifi_psk_0".to_string(), json!(PSK))]),
             sensitive: BTreeSet::from(["wifi_psk_0".to_string()]),
+            optional: BTreeSet::new(),
         }
     }
 

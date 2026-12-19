@@ -860,6 +860,7 @@ mod deep_tests {
                 default_variables: None,
                 default_compliance_profiles: vec![],
                 suspend: false,
+                resource_policy: None,
             },
             status: None,
         }
@@ -1223,6 +1224,7 @@ mod backend_probe_tests {
                 default_variables: None,
                 default_compliance_profiles: vec![],
                 suspend: false,
+                resource_policy: None,
             },
             status: None,
         }
