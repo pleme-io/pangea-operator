@@ -94,12 +94,278 @@ pub struct ChartValues {
     #[serde(default)]
     pub prometheus_rules: ToggleSection,
 
+    #[serde(default)]
+    #[schemars(
+        description = "A CNPG Cluster for pangea_state, or an external Postgres, wired into the operator's PG* env. Off by default."
+    )]
+    pub state_database: StateDatabaseValues,
+
+    #[serde(default)]
+    #[schemars(
+        description = "AWS identity of the operator pod. webIdentity.roleArn annotates the ServiceAccount for IRSA; a template selects it with providerCredentials.aws.webIdentity."
+    )]
+    pub aws: AwsValues,
+
     /// Pass-through: every other top-level field. Untyped here because
     /// most of the deeper surface (image, resources, sidecars,
     /// podSecurityContext, etc.) is shared with upstream charts and
     /// shouldn't drift independently.
     #[serde(flatten, default)]
     pub other: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StateDatabaseValues {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    #[schemars(
+        regex(pattern = r"^([a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?)?$"),
+        description = "CNPG Cluster name. Empty uses <fullname>-state."
+    )]
+    pub cluster_name: String,
+    #[serde(default)]
+    #[schemars(
+        description = "More than one instance needs ha: true; ha: true needs at least two."
+    )]
+    pub ha: bool,
+    #[serde(default = "default_state_instances")]
+    pub instances: std::num::NonZeroU32,
+    #[serde(default = "default_state_image")]
+    pub image_name: String,
+    #[serde(default = "default_state_database")]
+    pub database: String,
+    #[serde(default = "default_state_owner")]
+    pub owner: String,
+    #[serde(default = "default_true")]
+    #[schemars(
+        description = "helm.sh/resource-policy: keep on the Cluster, so an uninstall leaves the state and its volumes."
+    )]
+    pub keep_on_uninstall: bool,
+    #[serde(default)]
+    pub storage: StateDatabaseStorage,
+    #[serde(default = "default_state_resources")]
+    pub resources: serde_json::Value,
+    #[serde(default)]
+    pub postgresql: StateDatabasePostgresql,
+    #[serde(default)]
+    pub external: ExternalStateDatabase,
+}
+
+impl Default for StateDatabaseValues {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            cluster_name: String::new(),
+            ha: false,
+            instances: default_state_instances(),
+            image_name: default_state_image(),
+            database: default_state_database(),
+            owner: default_state_owner(),
+            keep_on_uninstall: true,
+            storage: StateDatabaseStorage::default(),
+            resources: default_state_resources(),
+            postgresql: StateDatabasePostgresql::default(),
+            external: ExternalStateDatabase::default(),
+        }
+    }
+}
+
+fn default_state_instances() -> std::num::NonZeroU32 {
+    std::num::NonZeroU32::MIN
+}
+
+fn default_state_image() -> String {
+    "ghcr.io/cloudnative-pg/postgresql:16.6".to_string()
+}
+
+fn default_state_database() -> String {
+    "pangea_state".to_string()
+}
+
+fn default_state_owner() -> String {
+    "pangea".to_string()
+}
+
+fn default_state_resources() -> serde_json::Value {
+    serde_json::json!({
+        "requests": { "cpu": "50m", "memory": "128Mi" },
+        "limits": { "memory": "256Mi" }
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StateDatabaseStorage {
+    #[serde(default = "default_state_storage_size")]
+    #[schemars(regex(pattern = r"^[1-9][0-9]*(Mi|Gi|Ti)$"))]
+    pub size: String,
+    #[serde(default)]
+    #[schemars(description = "Empty uses the cluster's default StorageClass.")]
+    pub storage_class: String,
+}
+
+impl Default for StateDatabaseStorage {
+    fn default() -> Self {
+        Self {
+            size: default_state_storage_size(),
+            storage_class: String::new(),
+        }
+    }
+}
+
+fn default_state_storage_size() -> String {
+    "1Gi".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StateDatabasePostgresql {
+    #[serde(default = "default_shared_buffers")]
+    #[schemars(regex(pattern = r"^[1-9][0-9]*(kB|MB|GB)$"))]
+    pub shared_buffers: String,
+    #[serde(default = "default_max_connections")]
+    #[schemars(range(min = 5))]
+    pub max_connections: u32,
+}
+
+impl Default for StateDatabasePostgresql {
+    fn default() -> Self {
+        Self {
+            shared_buffers: default_shared_buffers(),
+            max_connections: default_max_connections(),
+        }
+    }
+}
+
+fn default_shared_buffers() -> String {
+    "32MB".to_string()
+}
+
+fn default_max_connections() -> u32 {
+    20
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExternalStateDatabase {
+    #[serde(default)]
+    #[schemars(
+        description = "Set to use this Postgres instead of rendering a CNPG Cluster; secretRef.name is then required."
+    )]
+    pub host: String,
+    #[serde(default = "default_pg_port")]
+    #[schemars(range(min = 1, max = 65535))]
+    pub port: u32,
+    #[serde(default = "default_state_database")]
+    pub database: String,
+    #[serde(default)]
+    pub secret_ref: StateDatabaseSecretRef,
+}
+
+impl Default for ExternalStateDatabase {
+    fn default() -> Self {
+        Self {
+            host: String::new(),
+            port: default_pg_port(),
+            database: default_state_database(),
+            secret_ref: StateDatabaseSecretRef::default(),
+        }
+    }
+}
+
+fn default_pg_port() -> u32 {
+    5432
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StateDatabaseSecretRef {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default = "default_user_key")]
+    pub user_key: String,
+    #[serde(default = "default_password_key")]
+    pub password_key: String,
+}
+
+impl Default for StateDatabaseSecretRef {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            user_key: default_user_key(),
+            password_key: default_password_key(),
+        }
+    }
+}
+
+fn default_user_key() -> String {
+    "username".to_string()
+}
+
+fn default_password_key() -> String {
+    "password".to_string()
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AwsValues {
+    #[serde(default)]
+    pub web_identity: AwsWebIdentityValues,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AwsWebIdentityValues {
+    #[serde(default)]
+    #[schemars(
+        regex(pattern = r"^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$"),
+        description = "IAM role the pod assumes; rendered as the ServiceAccount's eks.amazonaws.com/role-arn annotation."
+    )]
+    pub role_arn: String,
+    #[serde(default)]
+    pub projected_token: ProjectedTokenValues,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProjectedTokenValues {
+    #[serde(default)]
+    #[schemars(
+        description = "Project the ServiceAccount token and set AWS_ROLE_ARN and AWS_WEB_IDENTITY_TOKEN_FILE in the chart, for clusters with no EKS pod identity webhook. Needs roleArn."
+    )]
+    pub enabled: bool,
+    #[serde(default = "default_sts_audience")]
+    pub audience: String,
+    #[serde(default = "default_token_expiration")]
+    #[schemars(range(min = 600))]
+    pub expiration_seconds: u32,
+    #[serde(default = "default_token_mount_path")]
+    pub mount_path: String,
+}
+
+impl Default for ProjectedTokenValues {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            audience: default_sts_audience(),
+            expiration_seconds: default_token_expiration(),
+            mount_path: default_token_mount_path(),
+        }
+    }
+}
+
+fn default_sts_audience() -> String {
+    "sts.amazonaws.com".to_string()
+}
+
+fn default_token_expiration() -> u32 {
+    86400
+}
+
+fn default_token_mount_path() -> String {
+    "/var/run/secrets/eks.amazonaws.com/serviceaccount".to_string()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -613,10 +879,32 @@ pub fn generate_values_schema_json() -> String {
             }
         }
     });
+    let state_database_ha = serde_json::json!({
+        "if": {
+            "properties": {
+                "stateDatabase": {
+                    "properties": { "ha": { "const": true } },
+                    "required": ["ha"]
+                }
+            },
+            "required": ["stateDatabase"]
+        },
+        "then": {
+            "properties": {
+                "stateDatabase": { "properties": { "instances": { "minimum": 2 } } }
+            }
+        },
+        "else": {
+            "properties": {
+                "stateDatabase": { "properties": { "instances": { "const": 1 } } }
+            }
+        }
+    });
     if let Some(obj) = value.as_object_mut() {
         let all_of = obj.entry("allOf").or_insert_with(|| serde_json::json!([]));
         if let Some(arr) = all_of.as_array_mut() {
             arr.push(conditional);
+            arr.push(state_database_ha);
         }
     }
 
@@ -770,6 +1058,75 @@ mod tests {
         .unwrap();
         assert!(t.tofu_workers.enabled);
         assert!(!ChartValues::default().tofu_workers.enabled);
+    }
+
+    #[test]
+    fn the_state_database_is_off_small_and_one_instance_unless_ha() {
+        let v: ChartValues = serde_json::from_str("{}").unwrap();
+        let d = &v.state_database;
+        assert!(!d.enabled);
+        assert!(!d.ha);
+        assert_eq!(d.instances.get(), 1);
+        assert_eq!(d.database, "pangea_state");
+        assert_eq!(d.owner, "pangea");
+        assert!(d.keep_on_uninstall);
+        assert_eq!(d.storage.size, "1Gi");
+        assert!(d.storage.storage_class.is_empty());
+        assert_eq!(d.postgresql.shared_buffers, "32MB");
+        assert_eq!(d.postgresql.max_connections, 20);
+        assert!(d.external.host.is_empty());
+        assert_eq!(d.external.port, 5432);
+        assert_eq!(d.external.secret_ref.user_key, "username");
+        assert_eq!(d.external.secret_ref.password_key, "password");
+        assert!(
+            serde_json::from_str::<ChartValues>(r#"{"stateDatabase":{"replicas":2}}"#).is_err()
+        );
+        assert!(
+            serde_json::from_str::<ChartValues>(r#"{"stateDatabase":{"instances":0}}"#).is_err()
+        );
+
+        let s: serde_json::Value = serde_json::from_str(&generate_values_schema_json()).unwrap();
+        let rule = s["allOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["if"]["properties"].get("stateDatabase").is_some())
+            .expect("stateDatabase ha rule");
+        assert_eq!(
+            rule["if"]["properties"]["stateDatabase"]["properties"]["ha"]["const"],
+            true
+        );
+        assert_eq!(
+            rule["then"]["properties"]["stateDatabase"]["properties"]["instances"]["minimum"],
+            2
+        );
+        assert_eq!(
+            rule["else"]["properties"]["stateDatabase"]["properties"]["instances"]["const"],
+            1
+        );
+        assert_eq!(
+            s["definitions"]["StateDatabaseValues"]["additionalProperties"],
+            false
+        );
+    }
+
+    #[test]
+    fn aws_web_identity_is_off_until_a_role_is_named() {
+        let v: ChartValues = serde_json::from_str("{}").unwrap();
+        let w = &v.aws.web_identity;
+        assert!(w.role_arn.is_empty());
+        assert!(!w.projected_token.enabled);
+        assert_eq!(w.projected_token.audience, "sts.amazonaws.com");
+        assert_eq!(w.projected_token.expiration_seconds, 86400);
+        assert_eq!(
+            w.projected_token.mount_path,
+            "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+        );
+        assert!(
+            serde_json::from_str::<ChartValues>(r#"{"aws":{"webIdentity":{"role":"x"}}}"#).is_err()
+        );
+        let s = generate_values_schema_json();
+        assert!(s.contains(r#"^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$"#));
     }
 
     #[test]
