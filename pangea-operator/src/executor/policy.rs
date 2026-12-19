@@ -312,6 +312,40 @@ pub struct DestroyPosture<'a> {
     pub consent: bool,
     pub current: Option<&'a crate::executor::destroy_posture::Declaration>,
     pub baseline: Option<&'a crate::executor::destroy_posture::Declaration>,
+    pub floor: Option<PolicyDecision>,
+}
+
+pub const EXPLICIT_FLOOR_MARK: &str = "<explicit-default-floor>";
+
+const fn strictness(d: PolicyDecision) -> u8 {
+    match d {
+        PolicyDecision::AutoApply => 0,
+        PolicyDecision::RequireApproval => 1,
+        PolicyDecision::Refuse => 2,
+    }
+}
+
+fn is_derived(matched_policy: Option<&str>) -> bool {
+    matched_policy.map_or(true, |m| m.starts_with('<'))
+}
+
+pub fn raise_to_floor(mut d: DriftDetail, floor: Option<PolicyDecision>) -> DriftDetail {
+    let Some(floor) = floor else {
+        return d;
+    };
+    if !is_derived(d.matched_policy.as_deref()) {
+        return d;
+    }
+    let current = match d.policy_decision.as_deref() {
+        Some("refuse") => PolicyDecision::Refuse,
+        Some("requireApproval") => PolicyDecision::RequireApproval,
+        _ => PolicyDecision::AutoApply,
+    };
+    if strictness(current) < strictness(floor) {
+        d.policy_decision = Some(floor.as_str().to_string());
+        d.matched_policy = Some(EXPLICIT_FLOOR_MARK.to_string());
+    }
+    d
 }
 
 pub fn evaluate_destroy_posture(
@@ -326,6 +360,11 @@ pub fn evaluate_destroy_posture(
     let base = evaluate_posture(rules, default_decision, false, drifts);
     let mut destroy_refusals = Vec::new();
     let mut attributions = Vec::new();
+    let own_rule: Vec<bool> = base
+        .annotated_drifts
+        .iter()
+        .map(|d| !is_derived(d.matched_policy.as_deref()))
+        .collect();
     let annotated: Vec<DriftDetail> = base
         .annotated_drifts
         .into_iter()
@@ -374,6 +413,8 @@ pub fn evaluate_destroy_posture(
             d.matched_policy = Some(mark);
             d
         })
+        .zip(own_rule)
+        .map(|(d, own)| if own { d } else { raise_to_floor(d, posture.floor) })
         .collect();
 
     let mut auto_apply_count = 0u32;

@@ -314,6 +314,16 @@ spec:
 Aggregation: any `refuse` → operator marks plan Failed; else any
 `requireApproval` → wait for `approvedPlanHash`; else apply.
 
+**A template's own `defaultDecision` is a floor.** No derived decision goes
+below it: not the `<default-nondestructive>` relaxation, not the destroy
+posture's attributed delete or replace, not a WorkspaceCatalog `driftReaction`,
+not a clean proof. With `defaultDecision: requireApproval`, create, update,
+replace and delete all wait for `approvedPlanHash`. Only a rule the template
+writes itself decides below it for what that rule matches. OperatorPolicy has
+no decision field. Off switch: `approval.explicit_default_floor: false`
+(`PANGEA_EXPLICIT_DEFAULT_FLOOR`), which restores the relaxations. Lock:
+`template_controller::require_approval_conformance`.
+
 ## Destroy posture (`destroyProtection: true`, the default)
 
 ```

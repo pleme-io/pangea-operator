@@ -654,6 +654,10 @@ fn env_parse<T: std::str::FromStr>(key: &str) -> Option<T> {
 /// Detect the pod identity exactly as `leader::LeaderConfig::from_env` does:
 /// `POD_NAMESPACE` (non-empty) else `pangea-system`; `POD_NAME` else
 /// `HOSTNAME` else `pangea-operator-<pid>`.
+pub fn operator_namespace() -> String {
+    detect_identity().namespace
+}
+
 fn detect_identity() -> IdentityConfig {
     let namespace = env_nonempty("POD_NAMESPACE").unwrap_or_else(|| "pangea-system".to_string());
     let pod_name = env_nonempty("POD_NAME")
@@ -774,6 +778,8 @@ struct ApprovalOverlay {
     clean_proof_applies: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     destroy_protection_policy_consent: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    explicit_default_floor: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1138,6 +1144,9 @@ impl EnvOverlay {
                 destroy_protection_policy_consent: env_parse::<bool>(
                     crate::controller::template::approval::DESTROY_PROTECTION_POLICY_CONSENT_ENV,
                 ),
+                explicit_default_floor: env_parse::<bool>(
+                    crate::controller::template::approval::EXPLICIT_DEFAULT_FLOOR_ENV,
+                ),
             },
             provider_guard: ProviderGuardOverlay {
                 enabled: env_parse::<bool>("PANGEA_PROVIDER_GUARD"),
@@ -1268,6 +1277,7 @@ impl TieredConfig for OperatorConfig {
             approval: crate::controller::template::approval::ApprovalConfig {
                 clean_proof_applies: false,
                 destroy_protection_policy_consent: false,
+                explicit_default_floor: false,
             },
             provider_guard: crate::executor::provider_guard::ProviderGuardConfig::default(),
             github_app: crate::github_app::GitHubAppConfig::default(),
@@ -2334,14 +2344,24 @@ mod tests {
         assert!(!bare.clean_proof_applies && !bare.destroy_protection_policy_consent);
         let p = OperatorConfig::prescribed_default().approval;
         assert!(p.clean_proof_applies && p.destroy_protection_policy_consent);
+        assert!(p.explicit_default_floor);
+        assert!(!bare.explicit_default_floor);
         let path = scratch_file(
             "approval",
-            "approval:\n  clean_proof_applies: false\n  destroy_protection_policy_consent: false\n",
+            "approval:\n  clean_proof_applies: false\n  destroy_protection_policy_consent: false\n  explicit_default_floor: false\n",
         );
         let r = OperatorConfig::resolve_from(&path, Dict::new());
         assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
         let off = r.resolution.into_value().approval;
         assert!(!off.clean_proof_applies && !off.destroy_protection_policy_consent);
+        assert!(!off.explicit_default_floor);
+        std::env::set_var(
+            crate::controller::template::approval::EXPLICIT_DEFAULT_FLOOR_ENV,
+            "false",
+        );
+        let env_off = OperatorConfig::resolve().into_value().approval;
+        std::env::remove_var(crate::controller::template::approval::EXPLICIT_DEFAULT_FLOOR_ENV);
+        assert!(!env_off.explicit_default_floor);
         std::fs::remove_file(path).unwrap();
         std::env::set_var(
             crate::controller::template::approval::CLEAN_PROOF_APPLIES_ENV,

@@ -3312,11 +3312,13 @@ async fn handle_planning(
         )
         .await
         {
-            Ok(Some(wsc)) => wsc
-                .spec
-                .policy
-                .drift_reaction
-                .and_then(workspace_drift_reaction_to_policy_decision),
+            Ok(Some(wsc)) => effective_default_decision(
+                None,
+                wsc.spec
+                    .policy
+                    .drift_reaction
+                    .and_then(workspace_drift_reaction_to_policy_decision),
+            ),
             _ => None,
         },
     };
@@ -6920,11 +6922,45 @@ pub(crate) fn destructive_refusals(drifts: &[DriftDetail]) -> Vec<(String, Strin
         .collect()
 }
 
+pub(crate) fn effective_default_decision(
+    template_default: Option<PolicyDecision>,
+    workspace_default: Option<PolicyDecision>,
+) -> Option<PolicyDecision> {
+    template_default.or(workspace_default)
+}
+
+pub(crate) fn web_identity_env(
+    provider_creds: &crate::crd::ProviderCredentials,
+) -> std::collections::BTreeMap<String, String> {
+    provider_creds
+        .aws
+        .as_ref()
+        .and_then(crate::crd::AwsCredentials::web_identity)
+        .map(crate::crd::AwsWebIdentity::env)
+        .unwrap_or_default()
+}
+
 pub(crate) fn plan_policy_outcome(
     spec: &InfrastructureTemplateSpec,
     effective_default: Option<PolicyDecision>,
     ctx: &DestroyContext,
     drifts: &[DriftDetail],
+) -> crate::executor::PolicyOutcome {
+    plan_policy_outcome_with_floor(
+        spec,
+        effective_default,
+        ctx,
+        drifts,
+        crate::controller::template::approval::explicit_default_floor(spec),
+    )
+}
+
+pub(crate) fn plan_policy_outcome_with_floor(
+    spec: &InfrastructureTemplateSpec,
+    effective_default: Option<PolicyDecision>,
+    ctx: &DestroyContext,
+    drifts: &[DriftDetail],
+    floor: Option<PolicyDecision>,
 ) -> crate::executor::PolicyOutcome {
     crate::executor::evaluate_destroy_posture(
         &spec.policies,
@@ -6936,6 +6972,7 @@ pub(crate) fn plan_policy_outcome(
             ),
             current: ctx.current.as_ref(),
             baseline: ctx.baseline.as_ref(),
+            floor,
         },
         drifts,
     )
@@ -11630,7 +11667,8 @@ mod drift_detail_series_tests {
 #[cfg(test)]
 mod destroy_refused_tests {
     use super::{
-        destroy_refused_message, explicit_destroy_refusals, plan_policy_outcome, refused_exit,
+        destroy_refused_message, explicit_destroy_refusals, plan_policy_outcome,
+        plan_policy_outcome_with_floor, refused_exit,
         siblings_proceed, unwithheld_refusals, DestroyContext, RefusedExit,
     };
     use crate::controller::lifecycle::Trigger;
@@ -11704,15 +11742,24 @@ mod destroy_refused_tests {
             Some(declaration("rev-a", repos(&["old", "kept"]))),
             declaration("rev-b", repos(&["kept"])),
         );
-        let outcome = plan_policy_outcome(
+        let outcome = plan_policy_outcome_with_floor(
             &spec(None),
             Some(PolicyDecision::RequireApproval),
             &c,
             &[drift("github_repository.old", "delete")],
+            None,
         );
         assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
         assert!(outcome.destroy_refusals.is_empty());
         assert_eq!(outcome.attributions.len(), 1);
+        let floored = plan_policy_outcome_with_floor(
+            &spec(None),
+            Some(PolicyDecision::RequireApproval),
+            &c,
+            &[drift("github_repository.old", "delete")],
+            Some(PolicyDecision::RequireApproval),
+        );
+        assert_eq!(floored.aggregate, PolicyDecision::RequireApproval);
         assert_eq!(outcome.attributions[0].from.as_deref(), Some("rev-a"));
         assert_eq!(outcome.attributions[0].to.as_deref(), Some("rev-b"));
         let cycle = crate::controller::template::cycle_receipts::build_reconcile_cycle(
@@ -11963,5 +12010,156 @@ mod destroy_refused_tests {
         let explicit = explicit_destroy_refusals(true, &outcome.annotated_drifts);
         assert_eq!(explicit.len(), 1);
         assert_eq!(explicit[0].reason, "policy freeze-replace");
+    }
+}
+
+#[cfg(test)]
+mod require_approval_conformance {
+    use super::{effective_default_decision, plan_policy_outcome_with_floor, DestroyContext};
+    use crate::crd::{DriftDetail, InfrastructureTemplateSpec, PolicyDecision};
+    use crate::executor::destroy_posture::Declaration;
+
+    const REQUIRE: Option<PolicyDecision> = Some(PolicyDecision::RequireApproval);
+
+    fn spec() -> InfrastructureTemplateSpec {
+        serde_json::from_value(serde_json::json!({
+            "source": {"inline": "{}"},
+            "pangeaNamespace": "environments",
+            "destroyProtection": true,
+            "defaultDecision": "requireApproval",
+        }))
+        .expect("spec")
+    }
+
+    fn drift(address: &str, action: &str) -> DriftDetail {
+        serde_json::from_value(serde_json::json!({
+            "address": address,
+            "action": action,
+            "risk": "low",
+        }))
+        .expect("drift")
+    }
+
+    fn ctx() -> DestroyContext {
+        let decl = |rev: &str, names: &[&str]| {
+            let mut m = serde_json::Map::new();
+            for n in names {
+                m.insert(n.to_string(), serde_json::json!({"name": n}));
+            }
+            Declaration::from_rendered(
+                &serde_json::json!({"resource": {"aws_db_proxy": m}}),
+                Some(rev),
+            )
+        };
+        DestroyContext {
+            current: Some(decl("rev-b", &["kept", "replaced", "created"])),
+            baseline: Some(decl("rev-a", &["kept", "replaced", "removed"])),
+            withheld: Vec::new(),
+        }
+    }
+
+    fn each_action() -> [(&'static str, DriftDetail); 4] {
+        [
+            ("create", drift("aws_db_proxy.created", "create")),
+            ("update", drift("aws_db_proxy.kept", "update")),
+            ("replace", drift("aws_db_proxy.replaced", "replace")),
+            ("delete", drift("aws_db_proxy.removed", "delete")),
+        ]
+    }
+
+    #[test]
+    fn require_approval_gates_create_update_replace_and_delete() {
+        for (action, d) in each_action() {
+            let outcome =
+                plan_policy_outcome_with_floor(&spec(), REQUIRE, &ctx(), &[d], REQUIRE);
+            assert_eq!(
+                outcome.aggregate,
+                PolicyDecision::RequireApproval,
+                "{action} applied without approval under the template's own requireApproval: {:?}",
+                outcome.annotated_drifts
+            );
+        }
+    }
+
+    #[test]
+    fn no_cascade_default_loosens_the_templates_require_approval() {
+        for loosened in [None, Some(PolicyDecision::AutoApply)] {
+            for (action, d) in each_action() {
+                let outcome =
+                    plan_policy_outcome_with_floor(&spec(), loosened, &ctx(), &[d], REQUIRE);
+                assert_eq!(
+                    outcome.aggregate,
+                    PolicyDecision::RequireApproval,
+                    "{action} with a cascade default of {loosened:?}"
+                );
+            }
+        }
+        assert_eq!(
+            effective_default_decision(REQUIRE, Some(PolicyDecision::AutoApply)),
+            REQUIRE
+        );
+        assert_eq!(
+            effective_default_decision(None, Some(PolicyDecision::AutoApply)),
+            Some(PolicyDecision::AutoApply)
+        );
+    }
+
+    #[test]
+    fn a_clean_proof_never_lowers_require_approval() {
+        let clean = crate::executor::ProofPlan::default();
+        assert!(crate::controller::template::proof::adopts_without_change(&clean));
+        assert_eq!(
+            crate::controller::template::proof::decision(
+                PolicyDecision::RequireApproval,
+                &clean,
+                true
+            ),
+            PolicyDecision::RequireApproval
+        );
+    }
+
+    #[test]
+    fn operator_policy_has_no_decision_surface_to_loosen_with() {
+        use kube::CustomResourceExt;
+        let schema = serde_json::to_string(&crate::crd::OperatorPolicy::crd()).unwrap();
+        for field in ["defaultDecision", "driftReaction", "autoApply", "requireApproval", "policies"] {
+            assert!(
+                !schema.contains(&format!("\"{field}\":")),
+                "OperatorPolicy carries {field}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rule_the_template_wrote_itself_still_decides_for_its_match() {
+        let mut s = spec();
+        s.policies = vec![crate::crd::PolicyRule {
+            name: "creates-apply".to_string(),
+            match_: crate::crd::PolicyMatch {
+                actions: vec!["create".to_string()],
+                ..crate::crd::PolicyMatch::default()
+            },
+            decision: PolicyDecision::AutoApply,
+        }];
+        let outcome = plan_policy_outcome_with_floor(
+            &s,
+            REQUIRE,
+            &ctx(),
+            &[drift("aws_db_proxy.created", "create")],
+            REQUIRE,
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+    }
+
+    #[test]
+    fn with_the_floor_configured_off_the_prior_posture_returns() {
+        let outcome = plan_policy_outcome_with_floor(
+            &spec(),
+            REQUIRE,
+            &ctx(),
+            &[drift("aws_db_proxy.removed", "delete")],
+            None,
+        );
+        assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
     }
 }
