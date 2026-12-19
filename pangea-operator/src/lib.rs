@@ -66,6 +66,7 @@ pub mod leaf_queue;
 pub mod leaf_work;
 pub mod network;
 pub mod observability;
+pub mod rbac;
 pub mod ruby;
 pub mod scope;
 pub mod source;

@@ -46,31 +46,37 @@ impl ImagePipelineController {
 
         info!("Starting ImagePipeline controller");
 
-        crate::controller::generation_filter::filtered_controller::<ImagePipeline>(client)
-            .run(
-                move |pipeline, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move { reconcile_image_pipeline(pipeline, state).await }
-                },
-                error_policy,
-                state,
-            )
-            .for_each(|result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "ImagePipeline reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "ImagePipeline reconciliation failed");
-                    }
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<ImagePipeline>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
+                        move |pipeline, ctx| {
+                            let state = Arc::clone(&ctx);
+                            async move { reconcile_image_pipeline(pipeline, state).await }
+                        },
+                        error_policy,
+                        Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
+        .for_each(|result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "ImagePipeline reconciliation completed"
+                    );
                 }
-            })
-            .await;
+                Err(e) => {
+                    error!(error = %e, "ImagePipeline reconciliation failed");
+                }
+            }
+        })
+        .await;
 
         Ok(())
     }

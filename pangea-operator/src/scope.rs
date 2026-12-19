@@ -124,15 +124,25 @@ pub fn watch_scope() -> WatchScope {
     settings().watched()
 }
 
+pub async fn list<K>(client: &kube::Client, params: &kube::api::ListParams) -> kube::Result<Vec<K>>
+where
+    K: kube::Resource<Scope = kube::core::NamespaceResourceScope, DynamicType = ()>
+        + Clone
+        + serde::de::DeserializeOwned
+        + fmt::Debug,
+{
+    let mut out = Vec::new();
+    for api in watch_scope().apis::<K>(client) {
+        out.extend(api.list(params).await?.items);
+    }
+    Ok(out)
+}
+
 pub async fn list_templates(
     client: &kube::Client,
     params: &kube::api::ListParams,
 ) -> kube::Result<Vec<InfrastructureTemplate>> {
-    let mut out = Vec::new();
-    for api in watch_scope().apis::<InfrastructureTemplate>(client) {
-        out.extend(api.list(params).await?.items);
-    }
-    Ok(out)
+    list::<InfrastructureTemplate>(client, params).await
 }
 
 pub async fn list_template_names(

@@ -43,31 +43,37 @@ impl ComplianceBindingController {
 
         info!("Starting ComplianceBinding controller");
 
-        crate::controller::generation_filter::filtered_controller::<ComplianceBinding>(client)
-            .run(
-                move |binding, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move { reconcile(binding, state).await }
-                },
-                error_policy,
-                state,
-            )
-            .for_each(|result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "ComplianceBinding reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "ComplianceBinding reconciliation failed");
-                    }
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<ComplianceBinding>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
+                        move |binding, ctx| {
+                            let state = Arc::clone(&ctx);
+                            async move { reconcile(binding, state).await }
+                        },
+                        error_policy,
+                        Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
+        .for_each(|result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "ComplianceBinding reconciliation completed"
+                    );
                 }
-            })
-            .await;
+                Err(e) => {
+                    error!(error = %e, "ComplianceBinding reconciliation failed");
+                }
+            }
+        })
+        .await;
 
         Ok(())
     }

@@ -68,8 +68,7 @@ impl QueryRoot {
             let api: Api<CrdTemplate> = Api::namespaced(context.client.clone(), &ns);
             api.list(&Default::default()).await?.items
         } else {
-            let api: Api<CrdTemplate> = Api::all(context.client.clone());
-            api.list(&Default::default()).await?.items
+            crate::scope::list::<CrdTemplate>(&context.client, &Default::default()).await?
         };
 
         let result: Vec<InfrastructureTemplate> = templates

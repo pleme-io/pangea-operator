@@ -24,7 +24,18 @@ Two controls bound it: which namespaces the operator reads, and which resource c
 | `scope.enforce_watch_namespaces: false` | ignores the list |
 
 When set, the template controller lists and watches only those namespaces: one controller lane per namespace, with its own watchdog, ConfigMap watch and sibling listing.
-The chart's RBAC stays cluster-wide; narrow it separately if the identity itself must not read other namespaces.
+Every controller of a namespaced kind runs one lane per watched namespace, and every list of a namespaced kind goes through `scope::list`, so the operator never reads a namespaced kind cluster-wide.
+
+### RBAC follows the list
+
+| Chart values | Renders |
+|---|---|
+| `watchNamespaces` empty | the `rbac.rules` ClusterRole, as before |
+| `watchNamespaces: [a, b]` | a Role + RoleBinding in `a`, `b` and the release namespace; a ClusterRole for cluster-scoped kinds only, and `namespaces get` named to `a`, `b` |
+| `rbac.scopeToWatchNamespaces: false` | the `rbac.rules` ClusterRole even with a list |
+
+The rules come from one declaration, `rbac::NEEDS` (group, resources, verbs, reach), rendered by `chart-generate` into the chart's `rbac/access.yaml`.
+`chart-check` refuses a chart whose `rbac.rules` or `rbac/access.yaml` miss a need (`ungranted …`); `rbac::tests` refuse a typed `Api<K>` the declaration does not name, and a namespaced kind reached cluster-wide.
 
 ## Resource policy
 

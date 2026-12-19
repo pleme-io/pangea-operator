@@ -8,6 +8,8 @@ use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomRe
 
 pub const CRD_DIR: &str = "crds";
 pub const VALUES_SCHEMA: &str = "values.schema.json";
+pub const RBAC_ACCESS: &str = "rbac/access.yaml";
+pub const VALUES: &str = "values.yaml";
 const KEEP_ANNOTATION: (&str, &str) = ("helm.sh/resource-policy", "keep");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +31,7 @@ pub enum Drift {
     Differs(PathBuf),
     Orphan(PathBuf),
     Unreadable(PathBuf, String),
+    Ungranted(String),
 }
 
 impl fmt::Display for Drift {
@@ -38,6 +41,7 @@ impl fmt::Display for Drift {
             Drift::Differs(p) => write!(f, "differs  {}", p.display()),
             Drift::Orphan(p) => write!(f, "orphan   {}", p.display()),
             Drift::Unreadable(p, e) => write!(f, "unreadable {}: {e}", p.display()),
+            Drift::Ungranted(gap) => write!(f, "ungranted {gap}"),
         }
     }
 }
@@ -51,12 +55,23 @@ fn chart_crd(mut crd: CustomResourceDefinition) -> CustomResourceDefinition {
     crd
 }
 
-pub fn render_from(crds: Vec<CustomResourceDefinition>, values_schema: String) -> Vec<Artifact> {
+pub fn render_from(
+    crds: Vec<CustomResourceDefinition>,
+    values_schema: String,
+    rbac_access: String,
+) -> Vec<Artifact> {
     let mut out: Vec<Artifact> = crds
         .into_iter()
         .map(chart_crd)
         .map(|crd| Artifact {
-            path: Path::new(CRD_DIR).join(format!("{}.yaml", crd.spec.names.singular.clone().unwrap_or_else(|| crd.spec.names.kind.to_lowercase()))),
+            path: Path::new(CRD_DIR).join(format!(
+                "{}.yaml",
+                crd.spec.names.singular.clone().unwrap_or_else(|| crd
+                    .spec
+                    .names
+                    .kind
+                    .to_lowercase())
+            )),
             format: Format::Yaml,
             contents: serde_yaml::to_string(&crd).expect("a CRD serializes to YAML"),
         })
@@ -66,6 +81,11 @@ pub fn render_from(crds: Vec<CustomResourceDefinition>, values_schema: String) -
         format: Format::Json,
         contents: values_schema,
     });
+    out.push(Artifact {
+        path: PathBuf::from(RBAC_ACCESS),
+        format: Format::Yaml,
+        contents: rbac_access,
+    });
     out.sort_by(|a, b| a.path.cmp(&b.path));
     out
 }
@@ -74,6 +94,7 @@ pub fn render() -> Vec<Artifact> {
     render_from(
         crate::crd::crd_definitions(),
         crate::chart_values::generate_values_schema_json(),
+        crate::rbac::render_access_yaml(),
     )
 }
 
@@ -118,7 +139,40 @@ pub fn check(chart_dir: &Path, artifacts: &[Artifact]) -> io::Result<Vec<Drift>>
         .collect();
     present.sort();
     drift.extend(present.into_iter().map(Drift::Orphan));
+    drift.extend(rbac_gaps(chart_dir));
     Ok(drift)
+}
+
+fn rbac_gaps(chart_dir: &Path) -> Vec<Drift> {
+    let read = |rel: &str| -> Result<serde_json::Value, Drift> {
+        let path = chart_dir.join(rel);
+        let text = fs::read_to_string(&path)
+            .map_err(|e| Drift::Unreadable(PathBuf::from(rel), e.to_string()))?;
+        parse(Format::Yaml, &text).map_err(|e| Drift::Unreadable(PathBuf::from(rel), e))
+    };
+    let mut out = Vec::new();
+    match read(VALUES).map(|v| {
+        serde_json::from_value::<Vec<crate::rbac::Rule>>(v["rbac"]["rules"].clone())
+            .map_err(|e| Drift::Unreadable(PathBuf::from(VALUES), format!("rbac.rules: {e}")))
+    }) {
+        Ok(Ok(rules)) => out.extend(
+            crate::rbac::refusing(&crate::rbac::cluster_mode_gaps(&rules))
+                .into_iter()
+                .map(|g| Drift::Ungranted(g.to_string())),
+        ),
+        Ok(Err(d)) | Err(d) => out.push(d),
+    }
+    if let Ok(access) = read(RBAC_ACCESS) {
+        match serde_json::from_value(access) {
+            Ok(access) => out.extend(
+                crate::rbac::refusing(&crate::rbac::namespaced_mode_gaps(&access))
+                    .into_iter()
+                    .map(|g| Drift::Ungranted(g.to_string())),
+            ),
+            Err(e) => out.push(Drift::Unreadable(PathBuf::from(RBAC_ACCESS), e.to_string())),
+        }
+    }
+    out
 }
 
 pub fn write(chart_dir: &Path, artifacts: &[Artifact]) -> io::Result<Vec<Drift>> {
@@ -133,9 +187,15 @@ pub fn write(chart_dir: &Path, artifacts: &[Artifact]) -> io::Result<Vec<Drift>>
     for d in &drift {
         match d {
             Drift::Missing(p) | Drift::Differs(p) | Drift::Unreadable(p, _) => {
-                let artifact = artifacts.iter().find(|a| &a.path == p).expect("drift names a rendered artifact");
+                let Some(artifact) = artifacts.iter().find(|a| &a.path == p) else {
+                    continue;
+                };
+                if let Some(parent) = chart_dir.join(p).parent() {
+                    fs::create_dir_all(parent)?;
+                }
                 fs::write(chart_dir.join(p), &artifact.contents)?;
             }
+            Drift::Ungranted(_) => {}
             Drift::Orphan(p) => fs::remove_file(chart_dir.join(p))?,
         }
     }
@@ -190,20 +250,66 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let artifacts = fixture();
         fs::create_dir_all(dir.path().join(CRD_DIR)).unwrap();
+        values_granting(dir.path(), |_| true);
         write(dir.path(), &artifacts).unwrap();
         (dir, artifacts)
+    }
+
+    fn values_granting(chart: &Path, keep: impl Fn(&crate::rbac::Rule) -> bool) {
+        let rules: Vec<crate::rbac::Rule> = crate::rbac::NEEDS
+            .iter()
+            .filter(|n| n.absent == crate::rbac::Absent::Refuses)
+            .map(crate::rbac::Need::rule)
+            .filter(|r| keep(r))
+            .collect();
+        let values = serde_json::json!({"rbac": {"create": true, "rules": rules}});
+        fs::write(chart.join(VALUES), serde_yaml::to_string(&values).unwrap()).unwrap();
+    }
+
+    fn crds(artifacts: &[Artifact]) -> impl Iterator<Item = &Artifact> {
+        artifacts.iter().filter(|a| a.path.starts_with(CRD_DIR))
+    }
+
+    #[test]
+    fn a_values_cluster_role_missing_a_needed_verb_is_ungranted() {
+        let (dir, artifacts) = written();
+        values_granting(dir.path(), |r| !r.resources.contains(&"leases".to_string()));
+        let drift = check(dir.path(), &artifacts).unwrap();
+        assert!(!drift.is_empty());
+        assert!(
+            drift
+                .iter()
+                .all(|d| matches!(d, Drift::Ungranted(g) if g.contains("leases"))),
+            "{drift:?}"
+        );
+    }
+
+    #[test]
+    fn a_narrowed_rbac_access_file_is_drift_and_ungranted() {
+        let (dir, artifacts) = written();
+        let path = dir.path().join(RBAC_ACCESS);
+        let mut v: serde_json::Value =
+            serde_yaml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        v["operator"] = serde_json::json!([]);
+        fs::write(&path, serde_yaml::to_string(&v).unwrap()).unwrap();
+        let drift = check(dir.path(), &artifacts).unwrap();
+        assert!(drift.contains(&Drift::Differs(PathBuf::from(RBAC_ACCESS))));
+        assert!(drift.iter().any(|d| matches!(d, Drift::Ungranted(g) if g.contains("operator") && g.contains("leases"))), "{drift:?}");
+        assert_eq!(write(dir.path(), &artifacts).unwrap().len(), drift.len());
+        assert_eq!(check(dir.path(), &artifacts).unwrap(), vec![]);
     }
 
     #[test]
     fn every_generated_crd_and_the_values_schema_are_rendered() {
         let artifacts = fixture();
-        assert_eq!(artifacts.len(), crate::crd::crd_definitions().len() + 1);
+        assert_eq!(artifacts.len(), crate::crd::crd_definitions().len() + 2);
+        assert!(artifacts.iter().any(|a| a.path == Path::new(RBAC_ACCESS)));
         assert!(artifacts.iter().any(|a| a.path == Path::new(VALUES_SCHEMA)));
     }
 
     #[test]
     fn rendered_crds_carry_only_the_keep_annotation() {
-        for a in fixture().iter().filter(|a| a.format == Format::Yaml) {
+        for a in crds(&fixture()) {
             let v = parse(a.format, &a.contents).unwrap();
             assert_eq!(
                 v["metadata"]["annotations"],
@@ -211,7 +317,11 @@ mod tests {
                 "{}",
                 a.path.display()
             );
-            assert!(v["metadata"].get("labels").is_none(), "{}", a.path.display());
+            assert!(
+                v["metadata"].get("labels").is_none(),
+                "{}",
+                a.path.display()
+            );
         }
     }
 
@@ -221,9 +331,8 @@ mod tests {
             .iter()
             .map(|c| serde_json::to_value(&c.spec).unwrap())
             .collect();
-        let rendered: Vec<serde_json::Value> = fixture()
-            .iter()
-            .filter(|a| a.format == Format::Yaml)
+        let artifacts = fixture();
+        let rendered: Vec<serde_json::Value> = crds(&artifacts)
             .map(|a| parse(a.format, &a.contents).unwrap()["spec"].clone())
             .collect();
         for spec in &gen {
@@ -253,7 +362,9 @@ mod tests {
         fs::write(&path, serde_yaml::to_string(&v).unwrap()).unwrap();
         assert_eq!(
             check(dir.path(), &artifacts).unwrap(),
-            vec![Drift::Differs(PathBuf::from("crds/infrastructuretemplate.yaml"))]
+            vec![Drift::Differs(PathBuf::from(
+                "crds/infrastructuretemplate.yaml"
+            ))]
         );
     }
 

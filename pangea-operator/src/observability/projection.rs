@@ -754,23 +754,17 @@ impl ProjectionMetrics {
 pub async fn run(client: Client, metrics: Arc<super::Metrics>, operator_namespace: String) {
     let window = wedge_window_from_env();
     info!(window_seconds = window, namespace = %operator_namespace, "status projection running");
-    let templates: Api<InfrastructureTemplate> = Api::all(client.clone());
-    let cronjobs: Api<CronJob> = Api::all(client.clone());
-    let jobs: Api<Job> = Api::all(client.clone());
     let catalogs: Api<crate::crd::WorkspaceCatalog> = Api::all(client.clone());
-    let pods: Api<Pod> = Api::namespaced(client, &operator_namespace);
+    let pods: Api<Pod> = Api::namespaced(client.clone(), &operator_namespace);
     let owned = ListParams::default().labels(CRONJOB_OWNER_LABEL);
     let mut tick = tokio::time::interval(TICK);
     loop {
         tick.tick().await;
         let now = Utc::now();
-        match templates.list(&ListParams::default()).await {
-            Ok(list) => {
-                let rows: Vec<TemplateRow> = list
-                    .items
-                    .iter()
-                    .filter_map(|t| template_row(t, now))
-                    .collect();
+        match crate::scope::list::<InfrastructureTemplate>(&client, &ListParams::default()).await {
+            Ok(items) => {
+                let rows: Vec<TemplateRow> =
+                    items.iter().filter_map(|t| template_row(t, now)).collect();
                 metrics
                     .progress_gate
                     .pending_since(rows.iter().filter_map(|r| r.pending_since).min());
@@ -778,10 +772,10 @@ pub async fn run(client: Client, metrics: Arc<super::Metrics>, operator_namespac
                     metrics.progress_gate.reconciled(beat);
                 }
                 metrics.projection.publish_templates(&rows);
-                metrics.projection.publish_workspaces(&list.items);
+                metrics.projection.publish_workspaces(&items);
                 metrics
                     .projection
-                    .publish_leaf_work(crate::leaf_work::status(&list.items).as_ref());
+                    .publish_leaf_work(crate::leaf_work::status(&items).as_ref());
             }
             Err(e) => warn!(error = %e, "status projection could not list templates"),
         }
@@ -794,12 +788,10 @@ pub async fn run(client: Client, metrics: Arc<super::Metrics>, operator_namespac
             metrics.projection.workspace_catalog_suspended.reset();
         }
         match (
-            cronjobs.list(&owned).await,
-            jobs.list(&ListParams::default()).await,
+            crate::scope::list::<CronJob>(&client, &owned).await,
+            crate::scope::list::<Job>(&client, &ListParams::default()).await,
         ) {
-            (Ok(c), Ok(j)) => metrics
-                .projection
-                .publish_cronjobs(&cron_rows(&c.items, &j.items)),
+            (Ok(c), Ok(j)) => metrics.projection.publish_cronjobs(&cron_rows(&c, &j)),
             (Err(e), _) | (_, Err(e)) => {
                 warn!(error = %e, "status projection could not list cronjobs or jobs")
             }

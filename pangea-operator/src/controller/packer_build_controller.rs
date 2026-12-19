@@ -39,31 +39,37 @@ impl PackerBuildController {
 
         info!("Starting PackerBuild controller");
 
-        crate::controller::generation_filter::filtered_controller::<PackerBuild>(client)
-            .run(
-                move |build, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move { reconcile_packer_build(build, state).await }
-                },
-                error_policy,
-                state,
-            )
-            .for_each(|result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "PackerBuild reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "PackerBuild reconciliation failed");
-                    }
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<PackerBuild>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
+                        move |build, ctx| {
+                            let state = Arc::clone(&ctx);
+                            async move { reconcile_packer_build(build, state).await }
+                        },
+                        error_policy,
+                        Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
+        .for_each(|result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "PackerBuild reconciliation completed"
+                    );
                 }
-            })
-            .await;
+                Err(e) => {
+                    error!(error = %e, "PackerBuild reconciliation failed");
+                }
+            }
+        })
+        .await;
 
         Ok(())
     }

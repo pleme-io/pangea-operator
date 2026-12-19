@@ -45,31 +45,37 @@ impl AmiTestController {
 
         info!("Starting AmiTest controller");
 
-        crate::controller::generation_filter::filtered_controller::<AmiTest>(client)
-            .run(
-                move |test, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move { reconcile_ami_test(test, state).await }
-                },
-                error_policy,
-                state,
-            )
-            .for_each(|result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "AmiTest reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "AmiTest reconciliation failed");
-                    }
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<AmiTest>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
+                        move |test, ctx| {
+                            let state = Arc::clone(&ctx);
+                            async move { reconcile_ami_test(test, state).await }
+                        },
+                        error_policy,
+                        Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
+        .for_each(|result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "AmiTest reconciliation completed"
+                    );
                 }
-            })
-            .await;
+                Err(e) => {
+                    error!(error = %e, "AmiTest reconciliation failed");
+                }
+            }
+        })
+        .await;
 
         Ok(())
     }

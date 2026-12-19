@@ -130,6 +130,23 @@ where
     filtered_controller_for(Api::all(client))
 }
 
+pub fn scoped_controllers<K>(client: &Client) -> Vec<Controller<K>>
+where
+    K: Resource<DynamicType = (), Scope = kube::core::NamespaceResourceScope>
+        + Clone
+        + DeserializeOwned
+        + Debug
+        + Send
+        + Sync
+        + 'static,
+{
+    crate::scope::watch_scope()
+        .apis::<K>(client)
+        .into_iter()
+        .map(filtered_controller_for)
+        .collect()
+}
+
 pub fn filtered_controller_for<K>(api: Api<K>) -> Controller<K>
 where
     K: Resource<DynamicType = ()> + Clone + DeserializeOwned + Debug + Send + Sync + 'static,

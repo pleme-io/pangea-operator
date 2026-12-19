@@ -118,12 +118,42 @@ pub struct ChartValues {
     )]
     pub config: ConfigValues,
 
+    #[serde(default)]
+    #[schemars(
+        description = "Operator RBAC. create renders it; rules is the ClusterRole when every namespace is watched; scopeToWatchNamespaces renders, when watchNamespaces is set, a Role per watched namespace and one in the release namespace from the operator's declared needs (rbac/access.yaml), keeping a ClusterRole only for cluster-scoped kinds."
+    )]
+    pub rbac: RbacValues,
+
     /// Pass-through: every other top-level field. Untyped here because
     /// most of the deeper surface (image, resources, sidecars,
     /// podSecurityContext, etc.) is shared with upstream charts and
     /// shouldn't drift independently.
     #[serde(flatten, default)]
     pub other: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RbacValues {
+    #[serde(default = "default_true")]
+    pub create: bool,
+    #[serde(default = "default_true")]
+    pub scope_to_watch_namespaces: bool,
+    #[serde(default)]
+    pub rules: Vec<serde_json::Value>,
+    #[serde(flatten, default)]
+    pub other: BTreeMap<String, serde_json::Value>,
+}
+
+impl Default for RbacValues {
+    fn default() -> Self {
+        Self {
+            create: true,
+            scope_to_watch_namespaces: true,
+            rules: Vec::new(),
+            other: BTreeMap::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -1200,7 +1230,12 @@ mod tests {
         }))
         .is_err());
         let s = generate_values_schema_json();
-        for key in ["watchNamespaces", "digest_required", "allowedResourceTypes", "json_strip_comment_keys"] {
+        for key in [
+            "watchNamespaces",
+            "digest_required",
+            "allowedResourceTypes",
+            "json_strip_comment_keys",
+        ] {
             assert!(s.contains(key), "values schema lacks {key}");
         }
     }

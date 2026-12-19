@@ -207,18 +207,17 @@ async fn aggregate_fleet_status(
     let workspace_catalogs = aggregate_workspace_catalogs(&wcats.items);
 
     // ── InfrastructureTemplate ──
-    let it_api: Api<InfrastructureTemplate> = Api::all(client.clone());
-    let templates = it_api.list(&lp).await?;
-    let infrastructure_templates = aggregate_templates(&templates.items);
-    let leaf_work = crate::leaf_work::status(&templates.items);
-    let worker_memory = Some(crate::leaf_work::memory(&templates.items));
+    let templates = crate::scope::list::<InfrastructureTemplate>(client, &lp).await?;
+    let infrastructure_templates = aggregate_templates(&templates);
+    let leaf_work = crate::leaf_work::status(&templates);
+    let worker_memory = Some(crate::leaf_work::memory(&templates));
 
     // Fleet `pangea_templates_by_phase` gauge — the ONE place the operator
     // sees every template's phase at once. Count by phase (a template with no
     // status yet counts as its default phase), then reset-then-set every known
     // phase so an emptied phase reads 0.
     let mut phase_counts: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
-    for t in &templates.items {
+    for t in &templates {
         let phase = t.status.as_ref().and_then(|s| s.phase).unwrap_or_default();
         *phase_counts.entry(phase.to_string()).or_insert(0) += 1;
     }
@@ -235,59 +234,52 @@ async fn aggregate_fleet_status(
     let pangea_namespaces = aggregate_pangea_namespaces(&namespaces.items);
 
     // ── ImagePipeline ──
-    let ip_api: Api<ImagePipeline> = Api::all(client.clone());
-    let pipelines = ip_api.list(&lp).await?;
-    let image_pipelines = histogram_from(&pipelines.items, |p| {
+    let pipelines = crate::scope::list::<ImagePipeline>(client, &lp).await?;
+    let image_pipelines = histogram_from(&pipelines, |p| {
         p.status
             .as_ref()
             .and_then(|s| s.phase.as_ref().map(|x| format!("{:?}", x)))
     });
 
     // ── PackerBuild ──
-    let pb_api: Api<PackerBuild> = Api::all(client.clone());
-    let builds = pb_api.list(&lp).await?;
-    let packer_builds = histogram_from(&builds.items, |b: &PackerBuild| {
+    let builds = crate::scope::list::<PackerBuild>(client, &lp).await?;
+    let packer_builds = histogram_from(&builds, |b: &PackerBuild| {
         b.status
             .as_ref()
             .and_then(|s| s.phase.as_ref().map(|x| format!("{:?}", x)))
     });
 
     // ── AmiTest ──
-    let at_api: Api<AmiTest> = Api::all(client.clone());
-    let tests = at_api.list(&lp).await?;
-    let ami_tests = histogram_from(&tests.items, |t: &AmiTest| {
+    let tests = crate::scope::list::<AmiTest>(client, &lp).await?;
+    let ami_tests = histogram_from(&tests, |t: &AmiTest| {
         t.status
             .as_ref()
             .and_then(|s| s.phase.as_ref().map(|x| format!("{:?}", x)))
     });
 
     // ── ComplianceSchedule ──
-    let cs_api: Api<ComplianceSchedule> = Api::all(client.clone());
-    let schedules = cs_api.list(&lp).await?;
-    let compliance_schedules = histogram_from(&schedules.items, |s: &ComplianceSchedule| {
+    let schedules = crate::scope::list::<ComplianceSchedule>(client, &lp).await?;
+    let compliance_schedules = histogram_from(&schedules, |s: &ComplianceSchedule| {
         s.status
             .as_ref()
             .and_then(|st| st.phase.as_ref().map(|x| format!("{:?}", x)))
     });
 
     // ── ComplianceBinding ──
-    let cb_api: Api<ComplianceBinding> = Api::all(client.clone());
-    let bindings = cb_api.list(&lp).await?;
-    let compliance_bindings = aggregate_compliance_bindings(&bindings.items);
+    let bindings = crate::scope::list::<ComplianceBinding>(client, &lp).await?;
+    let compliance_bindings = aggregate_compliance_bindings(&bindings);
 
     // ── InfrastructureFlow ──
-    let if_api: Api<InfrastructureFlow> = Api::all(client.clone());
-    let flows = if_api.list(&lp).await?;
-    let infrastructure_flows = histogram_from(&flows.items, |f: &InfrastructureFlow| {
+    let flows = crate::scope::list::<InfrastructureFlow>(client, &lp).await?;
+    let infrastructure_flows = histogram_from(&flows, |f: &InfrastructureFlow| {
         f.status
             .as_ref()
             .and_then(|s| s.phase.as_ref().map(|x| format!("{:?}", x)))
     });
 
     // ── PangeaDashboard ──
-    let pd_api: Api<PangeaDashboard> = Api::all(client.clone());
-    let dashboards = pd_api.list(&lp).await?;
-    let pangea_dashboards = histogram_from(&dashboards.items, |d: &PangeaDashboard| {
+    let dashboards = crate::scope::list::<PangeaDashboard>(client, &lp).await?;
+    let pangea_dashboards = histogram_from(&dashboards, |d: &PangeaDashboard| {
         d.status
             .as_ref()
             .and_then(|s| s.phase.as_ref().map(|x| format!("{:?}", x)))

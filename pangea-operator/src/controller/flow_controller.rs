@@ -46,15 +46,21 @@ impl FlowController {
 
         info!("Starting InfrastructureFlow controller");
 
-        crate::controller::generation_filter::filtered_controller::<InfrastructureFlow>(client)
-            .run(
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<InfrastructureFlow>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
                 move |flow, ctx| {
                     let state = Arc::clone(&ctx);
                     async move { reconcile_flow(flow, state).await }
                 },
                 error_policy,
-                state,
-            )
+                    Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
             .for_each(|result| async move {
                 match result {
                     Ok((obj, action)) => {

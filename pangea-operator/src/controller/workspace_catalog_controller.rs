@@ -153,16 +153,13 @@ async fn reconcile(wsc: Arc<WorkspaceCatalog>, ctx: Arc<Context>) -> Result<Acti
     let gems_loaded = missing_gems.is_empty() && not_loaded_gems.is_empty();
 
     // Count templates labeled with this workspace.
-    let tmpl_api: Api<InfrastructureTemplate> = Api::all(ctx.client.clone());
     let label_selector = format!("{}={}", WORKSPACE_LABEL, name);
     let lp = ListParams::default().labels(&label_selector);
-    let mut templates = tmpl_api.list(&lp).await?;
+    let mut templates = crate::scope::list::<InfrastructureTemplate>(&ctx.client, &lp).await?;
     if crate::controller::template::leaf::settings().adopt {
-        let mut patches =
-            crate::controller::template::leaf::adoption_patches(&wsc, &templates.items);
+        let mut patches = crate::controller::template::leaf::adoption_patches(&wsc, &templates);
         patches.extend(crate::controller::template::leaf::release_patches(
-            &wsc,
-            &templates.items,
+            &wsc, &templates,
         ));
         if !patches.is_empty() {
             for (ns, leaf, patch) in &patches {
@@ -175,11 +172,11 @@ async fn reconcile(wsc: Arc<WorkspaceCatalog>, ctx: Arc<Context>) -> Result<Acti
                 }
             }
             info!(workspace = %name, patched = patches.len(), "reconciled declared leaves' catalog ownership");
-            templates = tmpl_api.list(&lp).await?;
+            templates = crate::scope::list::<InfrastructureTemplate>(&ctx.client, &lp).await?;
         }
     }
-    let template_count = templates.items.len() as u32;
-    request_changed_leaves(&ctx.client, &wsc, &templates.items).await;
+    let template_count = templates.len() as u32;
+    request_changed_leaves(&ctx.client, &wsc, &templates).await;
 
     let now = Utc::now();
     let conditions = vec![
@@ -221,11 +218,11 @@ async fn reconcile(wsc: Arc<WorkspaceCatalog>, ctx: Arc<Context>) -> Result<Acti
     ];
 
     let mut conditions = conditions;
-    if let Some(c) = leaf_migration_condition(&ctx, &wsc, &templates.items, now).await {
+    if let Some(c) = leaf_migration_condition(&ctx, &wsc, &templates, now).await {
         conditions.push(c);
     }
-    let leaves = crate::controller::template::leaf::catalog_rollup(&templates.items);
-    let views = crate::controller::template::leaf::leaf_views(&templates.items);
+    let leaves = crate::controller::template::leaf::catalog_rollup(&templates);
+    let views = crate::controller::template::leaf::leaf_views(&templates);
     let recent_events = record_leaf_transitions(
         &ctx.events,
         &wsc,

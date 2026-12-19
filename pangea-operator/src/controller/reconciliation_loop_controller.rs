@@ -30,11 +30,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 use futures::StreamExt;
-use kube::{
-    api::{Api, ListParams},
-    runtime::controller::Action,
-    Client,
-};
+use kube::{api::ListParams, runtime::controller::Action, Client};
 use tracing::{debug, error, info, warn};
 
 use crate::crd::reconciliation_loop::{LoopPhase, ReconciliationLoop, ReconciliationLoopStatus};
@@ -101,10 +97,9 @@ async fn reconcile(roda: Arc<ReconciliationLoop>, ctx: Arc<Context>) -> Result<A
 
     // Resolve membership: every InfrastructureTemplate whose labels satisfy
     // the selector. Empty selector matches nothing (no accidental fleet loop).
-    let tmpl_api: Api<InfrastructureTemplate> = Api::all(ctx.client.clone());
-    let templates = tmpl_api.list(&ListParams::default()).await?;
+    let templates =
+        crate::scope::list::<InfrastructureTemplate>(&ctx.client, &ListParams::default()).await?;
     let mut matched_workspaces: Vec<String> = templates
-        .items
         .iter()
         .filter(|t| {
             let labels = t.metadata.labels.clone().unwrap_or_default();

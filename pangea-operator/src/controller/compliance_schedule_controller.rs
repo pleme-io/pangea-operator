@@ -43,31 +43,37 @@ impl ComplianceScheduleController {
 
         info!("Starting ComplianceSchedule controller");
 
-        crate::controller::generation_filter::filtered_controller::<ComplianceSchedule>(client)
-            .run(
-                move |schedule, ctx| {
-                    let state = Arc::clone(&ctx);
-                    async move { reconcile(schedule, state).await }
-                },
-                error_policy,
-                state,
-            )
-            .for_each(|result| async move {
-                match result {
-                    Ok((obj, action)) => {
-                        debug!(
-                            name = %obj.name,
-                            namespace = ?obj.namespace,
-                            ?action,
-                            "ComplianceSchedule reconciliation completed"
-                        );
-                    }
-                    Err(e) => {
-                        error!(error = %e, "ComplianceSchedule reconciliation failed");
-                    }
+        futures::stream::select_all(
+            crate::controller::generation_filter::scoped_controllers::<ComplianceSchedule>(&client)
+                .into_iter()
+                .map(|c| {
+                    c.run(
+                        move |schedule, ctx| {
+                            let state = Arc::clone(&ctx);
+                            async move { reconcile(schedule, state).await }
+                        },
+                        error_policy,
+                        Arc::clone(&state),
+                    )
+                    .boxed()
+                }),
+        )
+        .for_each(|result| async move {
+            match result {
+                Ok((obj, action)) => {
+                    debug!(
+                        name = %obj.name,
+                        namespace = ?obj.namespace,
+                        ?action,
+                        "ComplianceSchedule reconciliation completed"
+                    );
                 }
-            })
-            .await;
+                Err(e) => {
+                    error!(error = %e, "ComplianceSchedule reconciliation failed");
+                }
+            }
+        })
+        .await;
 
         Ok(())
     }
