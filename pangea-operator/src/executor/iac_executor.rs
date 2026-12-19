@@ -169,6 +169,10 @@ pub trait IacExecutor: ExecutorInfo {
         Ok(None)
     }
 
+    async fn state_addresses(&self, _work_dir: &Path) -> Result<Option<Vec<String>>> {
+        Ok(None)
+    }
+
     async fn proof_plan(
         &self,
         _work_dir: &Path,

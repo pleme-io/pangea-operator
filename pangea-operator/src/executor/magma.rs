@@ -2733,6 +2733,21 @@ where
         })
     }
 
+    async fn state_addresses(&self, _work_dir: &Path) -> Result<Option<Vec<String>>> {
+        let backend = self.make_backend();
+        self.ensure_state_table().await?;
+        let state = magma_backend::Backend::read_state(&backend)
+            .await
+            .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
+        Ok(Some(
+            state
+                .resources
+                .iter()
+                .map(|r| r.address.to_string())
+                .collect(),
+        ))
+    }
+
     async fn show_plan(&self, work_dir: &Path, plan_file: &Path) -> Result<TofuResult> {
         let started = Instant::now();
         let bytes = tokio::fs::read(plan_file).await.map_err(Error::Io)?;

@@ -1217,6 +1217,55 @@ spec:
                 format: uint64
                 minimum: 0.0
                 type: integer
+              destroyLatch:
+                description: 'The destroy authorization this template''s destroy started under, written when the template enters `Destroying`. While it is held, expiry of `spec.destroyAuthorization.expiresAt` does not withdraw the destroy: it finishes or fails loudly. Any other change to the authorization withdraws it, and the finalizer stays held.'
+                nullable: true
+                properties:
+                  authorizedBy:
+                    type: string
+                  expiresAt:
+                    type: string
+                  latchedAt:
+                    format: date-time
+                    type: string
+                  reason:
+                    type: string
+                  template:
+                    type: string
+                required:
+                - authorizedBy
+                - expiresAt
+                - latchedAt
+                - reason
+                - template
+                type: object
+              destroyPlan:
+                description: What the destroy will remove, read from state before the first destroy call.
+                nullable: true
+                properties:
+                  count:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  executor:
+                    type: string
+                  observed:
+                    description: False when the executor cannot list its state; `resources` is then empty and says nothing.
+                    type: boolean
+                  plannedAt:
+                    format: date-time
+                    type: string
+                  resources:
+                    items:
+                      type: string
+                    type: array
+                required:
+                - count
+                - executor
+                - observed
+                - plannedAt
+                - resources
+                type: object
               driftDetails:
                 default: []
                 description: |-

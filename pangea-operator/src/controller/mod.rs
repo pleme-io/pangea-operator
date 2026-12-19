@@ -192,6 +192,41 @@ pub fn destroy_authority(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LatchedAuthority {
+    Fresh,
+    Latched,
+    Withdrawn,
+    Absent,
+}
+
+impl LatchedAuthority {
+    #[must_use]
+    pub const fn authority(self) -> DestroyAuthority {
+        match self {
+            Self::Fresh | Self::Latched => DestroyAuthority::Granted,
+            Self::Withdrawn | Self::Absent => DestroyAuthority::Absent,
+        }
+    }
+}
+
+#[must_use]
+pub fn latched_destroy_authority(
+    auth: Option<&crate::crd::infrastructure_template::DestroyAuthorization>,
+    latch: Option<&crate::crd::DestroyLatch>,
+    template_name: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> LatchedAuthority {
+    match (destroy_authority(auth, template_name, now), latch) {
+        (DestroyAuthority::Granted, _) => LatchedAuthority::Fresh,
+        (DestroyAuthority::Absent, None) => LatchedAuthority::Absent,
+        (DestroyAuthority::Absent, Some(l)) if l.holds(auth, template_name) => {
+            LatchedAuthority::Latched
+        }
+        (DestroyAuthority::Absent, Some(_)) => LatchedAuthority::Withdrawn,
+    }
+}
+
 /// The deletion decision, as a pure function of the three facts that matter.
 ///
 /// ## Two keys, not one
@@ -1105,6 +1140,57 @@ mod tests {
             DestroyAuthority::Absent,
             "an unparseable expiry must read as expired, never as valid"
         );
+    }
+
+    #[test]
+    fn a_destroy_started_under_authority_survives_the_authoritys_expiry() {
+        let granted_at = at("2026-12-19T10:00:00Z");
+        let expired_at = at("2026-12-19T12:00:00Z");
+        let a = auth("env-42-db", "2026-12-19T11:00:00Z");
+        let latch = crate::crd::DestroyLatch::of(&a, granted_at);
+
+        assert_eq!(
+            latched_destroy_authority(Some(&a), None, "env-42-db", granted_at),
+            LatchedAuthority::Fresh
+        );
+        let after_expiry = latched_destroy_authority(Some(&a), Some(&latch), "env-42-db", expired_at);
+        assert_eq!(after_expiry, LatchedAuthority::Latched);
+        assert_eq!(
+            deletion_decision(false, false, after_expiry.authority()),
+            DeletionDecision::Destroy,
+            "expiry during Destroying must finish the destroy, never release without it"
+        );
+        assert_eq!(
+            deletion_decision(false, true, after_expiry.authority()),
+            DeletionDecision::Destroy
+        );
+    }
+
+    #[test]
+    fn a_latch_never_authorizes_what_was_not_authorized() {
+        let now = at("2026-12-19T12:00:00Z");
+        let a = auth("env-42-db", "2026-12-19T11:00:00Z");
+        assert_eq!(
+            latched_destroy_authority(Some(&a), None, "env-42-db", now),
+            LatchedAuthority::Absent,
+            "no latch: an expired authorization is still no authorization"
+        );
+        let latch = crate::crd::DestroyLatch::of(&a, at("2026-12-19T10:00:00Z"));
+        let mut changed = a.clone();
+        changed.reason = "something else".into();
+        assert_eq!(
+            latched_destroy_authority(Some(&changed), Some(&latch), "env-42-db", now),
+            LatchedAuthority::Withdrawn
+        );
+        assert_eq!(
+            latched_destroy_authority(None, Some(&latch), "env-42-db", now),
+            LatchedAuthority::Withdrawn
+        );
+        assert_eq!(
+            latched_destroy_authority(Some(&a), Some(&latch), "another-template", now),
+            LatchedAuthority::Withdrawn
+        );
+        assert_eq!(LatchedAuthority::Withdrawn.authority(), DestroyAuthority::Absent);
     }
 
     #[test]

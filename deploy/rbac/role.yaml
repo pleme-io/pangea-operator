@@ -62,7 +62,7 @@ rules:
     verbs:
       - update
 
-  # ConfigMaps for template sources
+  # ConfigMaps for template sources, config status and destroy receipts
   - apiGroups:
       - ""
     resources:
@@ -71,6 +71,8 @@ rules:
       - get
       - list
       - watch
+      - create
+      - patch
 
   # Secrets for credentials
   - apiGroups:

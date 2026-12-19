@@ -945,6 +945,26 @@ pub async fn update_drift_check_timestamp(
     Ok(())
 }
 
+pub async fn update_destroy_latch(
+    template: &InfrastructureTemplate,
+    latch: &crate::crd::DestroyLatch,
+    state: &ControllerState,
+) -> Result<()> {
+    let patch = serde_json::json!({ "status": { "destroyLatch": latch } });
+    crate::controller::status_patch::patch_status(template, &state.client, patch).await?;
+    Ok(())
+}
+
+pub async fn update_destroy_plan(
+    template: &InfrastructureTemplate,
+    plan: &crate::crd::DestroyPlan,
+    state: &ControllerState,
+) -> Result<()> {
+    let patch = serde_json::json!({ "status": { "destroyPlan": plan } });
+    crate::controller::status_patch::patch_status(template, &state.client, patch).await?;
+    Ok(())
+}
+
 /// Update the pending plan hash for approval workflow.
 /// Reads the live approval and clears it only when it names a different
 /// plan than `plan_hash`, under the live resourceVersion, so an approval

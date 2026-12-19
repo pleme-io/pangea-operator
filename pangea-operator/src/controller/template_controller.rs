@@ -418,11 +418,31 @@ async fn reconcile_template(
             // and even an explicit `false` destroys nothing without a valid
             // DestroyAuthorization naming this template. Both keys, always
             // evaluated, on every deletion path.
-            let authority = crate::controller::destroy_authority(
+            let latch = template.status.as_ref().and_then(|s| s.destroy_latch.as_ref());
+            let latched = crate::controller::latched_destroy_authority(
                 template.spec.destroy_authorization.as_ref(),
+                latch,
                 &name,
                 chrono::Utc::now(),
             );
+            if latched == crate::controller::LatchedAuthority::Withdrawn {
+                let msg = "The destroy started under a destroyAuthorization that has since been \
+                           removed or changed. The finalizer stays held and nothing is released: \
+                           restore that authorization to finish the destroy, or write a new \
+                           unexpired one naming this template.";
+                warn!(namespace = %namespace, template = %name, "{msg}");
+                record_event(
+                    &template,
+                    &state,
+                    EventType::Warning,
+                    "DestroyAuthorizationWithdrawn",
+                    msg,
+                )
+                .await;
+                update_phase_with_error(&template, Phase::Failed, msg, &state).await?;
+                return Ok(Action::requeue(DEFAULT_REQUEUE_INTERVAL));
+            }
+            let authority = latched.authority();
             let namespace_terminating_now =
                 crate::controller::namespace_is_terminating(&state.client, &namespace).await;
             let gate = crate::controller::deletion_decision(
@@ -543,6 +563,16 @@ async fn reconcile_template(
                 .and_then(|s| s.phase)
                 .unwrap_or(Phase::Pending);
 
+            if latch.is_none() {
+                if let Some(auth) = template.spec.destroy_authorization.as_ref() {
+                    crate::controller::template::status::update_destroy_latch(
+                        &template,
+                        &crate::crd::DestroyLatch::of(auth, chrono::Utc::now()),
+                        &state,
+                    )
+                    .await?;
+                }
+            }
             if current_phase != Phase::Destroying {
                 update_phase(&template, Phase::Destroying, &state).await?;
                 return Ok(Action::requeue(SHORT_REQUEUE_INTERVAL));
@@ -7434,7 +7464,87 @@ async fn handle_destroying(
     // be destroyed" no-op instead of erroring. Backend-specific "was
     // this ever applied" logic lives in the backend's own runner impl,
     // never here.
+    let plan = match template.status.as_ref().and_then(|s| s.destroy_plan.clone()) {
+        Some(p) => p,
+        None => {
+            let preview = runner.state_addresses(&workspace).await?;
+            let p = crate::controller::template::destroy_receipt::destroy_plan(
+                runner.name(),
+                preview,
+                chrono::Utc::now(),
+            );
+            crate::controller::template::status::update_destroy_plan(template, &p, state).await?;
+            record_event(
+                template,
+                state,
+                EventType::Normal,
+                "DestroyPlanned",
+                &crate::controller::template::destroy_receipt::planned_message(&p),
+            )
+            .await;
+            p
+        }
+    };
+
     let r = runner.destroy(&workspace, true).await?;
+    let remaining = runner.state_addresses(&workspace).await.ok().flatten();
+    let authorization = template
+        .status
+        .as_ref()
+        .and_then(|s| s.destroy_latch.as_ref())
+        .map(|l| (l.authorized_by.clone(), l.reason.clone()))
+        .or_else(|| {
+            template
+                .spec
+                .destroy_authorization
+                .as_ref()
+                .map(|a| (a.authorized_by.clone(), a.reason.clone()))
+        });
+    let receipt = crate::controller::template::destroy_receipt::receipt(
+        template,
+        &plan,
+        remaining,
+        r.success,
+        (!r.success).then(|| r.raw_stdout.clone()),
+        authorization.as_ref().map(|a| a.0.clone()),
+        authorization.as_ref().map(|a| a.1.clone()),
+        chrono::Utc::now(),
+    );
+    let receipt_name = crate::controller::template::destroy_receipt::publish(
+        &receipt,
+        state.client.clone(),
+        &crate::config::operator_namespace(),
+    )
+    .await?;
+    record_event(
+        template,
+        state,
+        if r.success { EventType::Normal } else { EventType::Warning },
+        "DestroyReceipt",
+        &format!(
+            "Destroy receipt {}/{receipt_name}: {:?}, destroyed {}, remaining {}",
+            crate::config::operator_namespace(),
+            receipt.outcome,
+            receipt.destroyed.len(),
+            receipt.remaining.len()
+        ),
+    )
+    .await;
+
+    if receipt.outcome == crate::controller::template::destroy_receipt::DestroyOutcome::Failed
+        && r.success
+    {
+        let err_msg = format!(
+            "destroy reported success (runner={}) but {} resource(s) remain in state: {}",
+            runner.name(),
+            receipt.remaining.len(),
+            receipt.remaining.join(", ")
+        );
+        warn!(%err_msg);
+        update_phase_with_error(template, Phase::Failed, &err_msg, state).await?;
+        record_event(template, state, EventType::Warning, "DestroyFailed", &err_msg).await;
+        return Ok(ReconcileAction::Requeue(ERROR_REQUEUE_INTERVAL));
+    }
 
     if !r.success {
         // Combine stdout + stderr — tofu writes most diagnostics to

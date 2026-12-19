@@ -11,6 +11,7 @@
 
 pub mod approval;
 pub mod cycle_receipts;
+pub mod destroy_receipt;
 pub mod events;
 pub mod finalizer;
 pub mod freshness;

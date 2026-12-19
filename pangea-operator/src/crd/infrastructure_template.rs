@@ -2120,6 +2120,61 @@ pub struct InfrastructureTemplateStatus {
     pub leaf: Option<pangea_leaf::ratchet::LeafStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate_limited_until: Option<DateTime<Utc>>,
+
+    /// The destroy authorization this template's destroy started under, written when the template enters `Destroying`. While it is held, expiry of `spec.destroyAuthorization.expiresAt` does not withdraw the destroy: it finishes or fails loudly. Any other change to the authorization withdraws it, and the finalizer stays held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destroy_latch: Option<DestroyLatch>,
+
+    /// What the destroy will remove, read from state before the first destroy call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destroy_plan: Option<DestroyPlan>,
+}
+
+/// A destroy authorization held from the moment the destroy started.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DestroyLatch {
+    pub authorized_by: String,
+    pub reason: String,
+    pub template: String,
+    pub expires_at: String,
+    pub latched_at: DateTime<Utc>,
+}
+
+impl DestroyLatch {
+    #[must_use]
+    pub fn of(auth: &DestroyAuthorization, latched_at: DateTime<Utc>) -> Self {
+        Self {
+            authorized_by: auth.authorized_by.clone(),
+            reason: auth.reason.clone(),
+            template: auth.template.clone(),
+            expires_at: auth.expires_at.clone(),
+            latched_at,
+        }
+    }
+
+    #[must_use]
+    pub fn holds(&self, auth: Option<&DestroyAuthorization>, template_name: &str) -> bool {
+        auth.is_some_and(|a| {
+            self.template == template_name
+                && a.template == self.template
+                && a.authorized_by == self.authorized_by
+                && a.reason == self.reason
+                && a.expires_at == self.expires_at
+        })
+    }
+}
+
+/// The resources a destroy will remove, read from state before it runs.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DestroyPlan {
+    pub planned_at: DateTime<Utc>,
+    pub executor: String,
+    /// False when the executor cannot list its state; `resources` is then empty and says nothing.
+    pub observed: bool,
+    pub count: u32,
+    pub resources: Vec<String>,
 }
 
 /// Receipt for one reconcile cycle. Surfaces the answer to "what did

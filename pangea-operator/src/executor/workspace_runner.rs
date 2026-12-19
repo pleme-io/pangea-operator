@@ -212,6 +212,10 @@ pub trait WorkspaceRunner: Send + Sync + 'static {
     /// Returns diagnostics — empty vec means clean.
     async fn validate(&self, workspace: &Workspace) -> Result<Vec<Diagnostic>>;
 
+    async fn state_addresses(&self, workspace: &Workspace) -> Result<Option<Vec<String>>> {
+        self.iac_executor().state_addresses(&workspace.path).await
+    }
+
     /// Borrow the underlying `IacExecutor` for the verb-level callers
     /// that still need it (the import prepass, conflict resolver).
     /// New code should NOT reach for this — it's the escape hatch
