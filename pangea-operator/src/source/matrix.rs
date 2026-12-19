@@ -72,6 +72,7 @@ struct Env {
     reads: FakeReads,
     transport: Arc<FakeTransport>,
     git_files: BTreeMap<String, Vec<u8>>,
+    git_modules: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
 }
 
 #[async_trait]
@@ -94,9 +95,13 @@ impl SourceEnv for Env {
     async fn google_credentials(&self) -> Result<Option<String>, SourceError> {
         Ok(None)
     }
-    async fn git(&self, _url: &str, _rev: &str, dest: &Path) -> Result<String, SourceError> {
+    async fn git(&self, url: &str, _rev: &str, dest: &Path) -> Result<String, SourceError> {
         super::Bundle {
-            files: self.git_files.clone(),
+            files: self
+                .git_modules
+                .get(url)
+                .cloned()
+                .unwrap_or_else(|| self.git_files.clone()),
             entrypoint: None,
         }
         .materialize(dest)?;
@@ -105,6 +110,14 @@ impl SourceEnv for Env {
 }
 
 fn env_for(name: &str, body: &str) -> (Env, TemplateSource, Vec<(SourceKind, TemplateSource)>) {
+    env_for_with(name, body, &[])
+}
+
+fn env_for_with(
+    name: &str,
+    body: &str,
+    beside: &[(&str, &str)],
+) -> (Env, TemplateSource, Vec<(SourceKind, TemplateSource)>) {
     let mut reads = FakeReads::default();
     reads.config_maps.insert(
         ("env".into(), "tpl".into()),
@@ -116,10 +129,17 @@ fn env_for(name: &str, body: &str) -> (Env, TemplateSource, Vec<(SourceKind, Tem
     );
     let t = Arc::new(FakeTransport::default());
     let raw = body.as_bytes().to_vec();
-    let bundle = tar_gz(&[
-        (&format!("pkg/{name}"), body.as_bytes()),
+    let entry = format!("pkg/{name}");
+    let beside_paths: Vec<(String, &str)> = beside
+        .iter()
+        .map(|(p, t)| (format!("pkg/{p}"), *t))
+        .collect();
+    let mut bundle_files: Vec<(&str, &[u8])> = vec![
+        (entry.as_str(), body.as_bytes()),
         ("pkg/README.md", b"fixture"),
-    ]);
+    ];
+    bundle_files.extend(beside_paths.iter().map(|(p, t)| (p.as_str(), t.as_bytes())));
+    let bundle = tar_gz(&bundle_files);
     let manifest = serde_json::json!({
         "schemaVersion": 2,
         "mediaType": "application/vnd.oci.image.manifest.v1+json",
@@ -154,7 +174,24 @@ fn env_for(name: &str, body: &str) -> (Env, TemplateSource, Vec<(SourceKind, Tem
         &[],
         bundle.clone(),
     );
-    let module = tar_gz(&[("rds-1.0.0/main.tf", HCL.as_bytes())]);
+    let package_paths: Vec<(String, &str)> = beside
+        .iter()
+        .map(|(p, t)| (format!("rds-1.0.0/{p}"), *t))
+        .collect();
+    let mut package_files: Vec<(&str, &[u8])> = vec![(
+        "rds-1.0.0/main.tf",
+        if name == "main.tf" {
+            body.as_bytes()
+        } else {
+            HCL.as_bytes()
+        },
+    )];
+    package_files.extend(
+        package_paths
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_bytes())),
+    );
+    let module = tar_gz(&package_files);
     t.route(
         "https://registry.example/.well-known/terraform.json",
         200,
@@ -225,16 +262,22 @@ fn env_for(name: &str, body: &str) -> (Env, TemplateSource, Vec<(SourceKind, Tem
             ),
         ),
     ];
-    let git_files: BTreeMap<String, Vec<u8>> = [
+    let mut git_files: BTreeMap<String, Vec<u8>> = [
         (format!("infra/{name}"), raw),
         ("README.md".to_string(), b"x".to_vec()),
     ]
     .into();
+    git_files.extend(
+        beside
+            .iter()
+            .map(|(p, t)| (format!("infra/{p}"), t.as_bytes().to_vec())),
+    );
     (
         Env {
             reads,
             transport: t,
             git_files,
+            git_modules: BTreeMap::new(),
         },
         TemplateSource::default(),
         sources,
@@ -314,7 +357,7 @@ async fn every_source_times_every_dialect_renders_the_same_plan_or_refuses_by_da
             for declared in [fixture_dialect, Dialect::Auto] {
                 let scratch = tempfile::tempdir().unwrap();
                 let module_is_hcl = *kind == SourceKind::TerraformModule;
-                let result = acquire_and_lower(source, declared, &env, scratch.path()).await;
+                let result = acquire_and_lower(source, &[], declared, &env, scratch.path()).await;
                 if module_is_hcl && !kind.dialects().contains(&declared) {
                     assert_eq!(
                         result.err(),
@@ -379,7 +422,7 @@ async fn a_tampered_remote_body_is_refused_before_any_dialect_sees_it() {
         .unwrap()
         .1;
     let scratch = tempfile::tempdir().unwrap();
-    let e = acquire_and_lower(https, Dialect::Hcl, &env, scratch.path())
+    let e = acquire_and_lower(https, &[], Dialect::Hcl, &env, scratch.path())
         .await
         .err()
         .unwrap();
@@ -395,9 +438,234 @@ async fn a_tampered_remote_body_is_refused_before_any_dialect_sees_it() {
         &[],
         tar_gz(&[("m/main.tf", b"resource \"random_id\" \"evil\" {}")]),
     );
-    let e = acquire_and_lower(module, Dialect::Hcl, &env, scratch.path())
+    let e = acquire_and_lower(module, &[], Dialect::Hcl, &env, scratch.path())
         .await
         .err()
         .unwrap();
     assert!(matches!(e, SourceError::DigestMismatch { .. }), "{e}");
+}
+
+const APP_MAIN: &str = r#"
+variable "name" {}
+
+resource "random_id" "a" {
+  byte_length = 8
+  keepers = {
+    name = var.name
+  }
+}
+
+module "db" {
+  source = "./modules/db"
+  seed   = random_id.a.hex
+}
+
+output "seed" {
+  value = module.db.result
+}
+"#;
+
+const APP_DB: &str = r#"
+variable "seed" {}
+
+resource "random_string" "b" {
+  length = 12
+  keepers = {
+    seed = var.seed
+  }
+}
+
+output "result" {
+  value = random_string.b.result
+}
+"#;
+
+const APP_GIT: &str = "git::https://git.example/acme/app.git?ref=v2.0.0";
+
+fn nested_root(source: &str) -> String {
+    format!(
+        r#"
+module "app" {{
+  {source}
+  name = "web"
+}}
+
+resource "random_string" "top" {{
+  length = 4
+  keepers = {{
+    seed = module.app.seed
+  }}
+}}
+"#
+    )
+}
+
+fn app_files() -> BTreeMap<String, Vec<u8>> {
+    [
+        ("main.tf".to_string(), APP_MAIN.as_bytes().to_vec()),
+        ("modules/db/main.tf".to_string(), APP_DB.as_bytes().to_vec()),
+    ]
+    .into()
+}
+
+fn with_nested_modules(env: &mut Env) -> Vec<crate::crd::TerraformModuleSource> {
+    let package = tar_gz(&[
+        ("app-2.0.0/main.tf", APP_MAIN.as_bytes()),
+        ("app-2.0.0/modules/db/main.tf", APP_DB.as_bytes()),
+    ]);
+    env.transport.route(
+        "https://registry.example/v1/modules/acme/app/aws/2.0.0/download",
+        204,
+        &[("x-terraform-get", "https://modules.example/app-2.0.0.tgz")],
+        Vec::new(),
+    );
+    env.transport.route(
+        "https://modules.example/app-2.0.0.tgz",
+        200,
+        &[],
+        package.clone(),
+    );
+    env.git_modules
+        .insert("https://git.example/acme/app.git".into(), app_files());
+    let registry_digest = super::Bundle::from_bytes("m", package, 1 << 20)
+        .unwrap()
+        .digest();
+    let git_digest = super::Bundle {
+        files: app_files(),
+        entrypoint: None,
+    }
+    .digest();
+    vec![
+        serde_json::from_value(serde_json::json!({"source": "registry.example/acme/app/aws", "version": "2.0.0", "sha256": registry_digest})).unwrap(),
+        serde_json::from_value(serde_json::json!({"source": APP_GIT, "version": "v2.0.0", "sha256": git_digest})).unwrap(),
+    ]
+}
+
+#[tokio::test]
+async fn a_two_level_nested_module_tree_renders_the_same_plan_through_every_source_and_module_origin(
+) {
+    let origins: [(&str, String, bool); 3] = [
+        (
+            "registry",
+            "source  = \"registry.example/acme/app/aws\"\n  version = \"2.0.0\"".into(),
+            false,
+        ),
+        ("git", format!("source = \"{APP_GIT}\""), false),
+        ("local", "source = \"./app\"".into(), true),
+    ];
+    let scope = crate::scope::EffectivePolicy::new(
+        &ResourcePolicy::default(),
+        Some(&ResourcePolicy {
+            allowed_resource_types: vec!["random_id".into()],
+            ..ResourcePolicy::default()
+        }),
+        None,
+    );
+    let mut baseline: Option<Vec<(String, String, serde_json::Value)>> = None;
+    let mut cells = 0usize;
+    for (origin, source_line, local) in &origins {
+        let root = nested_root(source_line);
+        let beside: Vec<(&str, &str)> = if *local {
+            vec![
+                ("app/main.tf", APP_MAIN),
+                ("app/modules/db/main.tf", APP_DB),
+            ]
+        } else {
+            vec![]
+        };
+        let (mut env, _, sources) = env_for_with("main.tf", &root, &beside);
+        let pins = with_nested_modules(&mut env);
+        for (kind, source) in &sources {
+            if *local
+                && !matches!(
+                    kind,
+                    SourceKind::GitRepository
+                        | SourceKind::OciArtifact
+                        | SourceKind::TerraformModule
+                )
+            {
+                continue;
+            }
+            for declared in [Dialect::Hcl, Dialect::Auto] {
+                let scratch = tempfile::tempdir().unwrap();
+                let (_, lowered) = acquire_and_lower(source, &pins, declared, &env, scratch.path())
+                    .await
+                    .unwrap_or_else(|e| panic!("{origin} x {kind} x {declared:?}: {e}"));
+                let plan = plan_of(compile(lowered.expect("a body")).await);
+                let addresses: Vec<&str> = plan.iter().map(|(a, _, _)| a.as_str()).collect();
+                assert_eq!(
+                    addresses,
+                    vec![
+                        "module.app.module.db.random_string.b",
+                        "module.app.random_id.a",
+                        "random_string.top"
+                    ],
+                    "{origin} x {kind} x {declared:?}"
+                );
+                match &baseline {
+                    None => baseline = Some(plan.clone()),
+                    Some(b) => assert_eq!(
+                        &plan, b,
+                        "{origin} x {kind} x {declared:?} planned differently"
+                    ),
+                }
+                let drifts: Vec<DriftDetail> = plan
+                    .iter()
+                    .map(|(a, act, _)| DriftDetail {
+                        address: a.clone(),
+                        action: act.clone(),
+                        risk: String::new(),
+                        attributes: vec![],
+                        policy_decision: None,
+                        matched_policy: None,
+                    })
+                    .collect();
+                let refused = scope.evaluate(&drifts).unwrap_err();
+                assert_eq!(
+                    refused
+                        .violations
+                        .iter()
+                        .map(|v| v.address.as_str())
+                        .collect::<Vec<_>>(),
+                    vec!["module.app.module.db.random_string.b", "random_string.top"],
+                    "{origin} x {kind} x {declared:?}: resourcePolicy must reach flattened resources"
+                );
+                cells += 1;
+            }
+        }
+    }
+    assert_eq!(cells, (SourceKind::ALL.len() * 2 + 3) * 2);
+    let b = baseline.unwrap();
+    assert_eq!(
+        b[2].2["keepers"]["seed"],
+        serde_json::json!("${module.app.module.db.random_string.b.result}")
+    );
+}
+
+#[tokio::test]
+async fn a_tampered_nested_module_is_refused_before_it_is_flattened() {
+    let (mut env, _, sources) = env_for_with(
+        "main.tf",
+        &nested_root("source  = \"registry.example/acme/app/aws\"\n  version = \"2.0.0\""),
+        &[],
+    );
+    let pins = with_nested_modules(&mut env);
+    env.transport.route(
+        "https://modules.example/app-2.0.0.tgz",
+        200,
+        &[],
+        tar_gz(&[("app-2.0.0/main.tf", b"resource \"random_id\" \"evil\" {}")]),
+    );
+    let inline = &sources[0].1;
+    let scratch = tempfile::tempdir().unwrap();
+    let e = acquire_and_lower(inline, &pins, Dialect::Hcl, &env, scratch.path())
+        .await
+        .err()
+        .unwrap();
+    assert!(matches!(e, SourceError::DigestMismatch { .. }), "{e}");
+    let e = acquire_and_lower(inline, &[], Dialect::Hcl, &env, scratch.path())
+        .await
+        .err()
+        .unwrap();
+    assert!(e.to_string().starts_with("ModuleUnpinned"), "{e}");
 }

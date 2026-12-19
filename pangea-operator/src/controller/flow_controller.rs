@@ -281,6 +281,7 @@ async fn reconcile_flow(
                             secret_variables: Vec::new(),
                             parameters: Vec::new(),
                             resource_policy: None,
+                            modules: Vec::new(),
                             auto_approve: step.auto_approve.unwrap_or(true),
                             // Flow-spawned templates default auto_approve to
                             // true (see above) -- the GitOps-native manual

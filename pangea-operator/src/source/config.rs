@@ -157,6 +157,8 @@ pub struct DialectsConfig {
     pub hcl: bool,
     #[serde(default = "on")]
     pub json_strip_comment_keys: bool,
+    #[serde(default = "on")]
+    pub hcl_modules: bool,
 }
 
 impl Default for DialectsConfig {
@@ -169,6 +171,7 @@ impl Default for DialectsConfig {
             json: true,
             hcl: true,
             json_strip_comment_keys: true,
+            hcl_modules: true,
         }
     }
 }

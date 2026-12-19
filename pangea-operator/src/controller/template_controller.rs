@@ -1407,6 +1407,7 @@ async fn handle_compiling(
     let env = ControllerSourceEnv::new(template, state);
     let acquired = crate::source::resolve::acquire_and_lower(
         source,
+        &template.spec.modules,
         template.spec.dialect,
         &env,
         &workspace.path,
@@ -1451,7 +1452,10 @@ async fn handle_compiling(
             ));
         }
     };
-    if let Some(basis) = crate::source::pin_of(source).or(acquisition.basis.clone()) {
+    if let Some(basis) = crate::source::pin_of(source)
+        .or(acquisition.basis.clone())
+        .map(|b| crate::source::with_module_pins(b, &template.spec.modules))
+    {
         compiled_revision = Some(render_revision(
             template,
             &basis,
@@ -9004,6 +9008,7 @@ mod is_plan_approved_tests {
             secret_variables: Vec::new(),
             parameters: Vec::new(),
             resource_policy: None,
+            modules: Vec::new(),
             auto_approve: false,
             spec_approved_plan_hash: approved.map(str::to_string),
             plan_posture: Default::default(),
@@ -10343,6 +10348,7 @@ mod state_continuity_breach_tests {
             secret_variables: Vec::new(),
             parameters: Vec::new(),
             resource_policy: None,
+            modules: Vec::new(),
             auto_approve: true,
             spec_approved_plan_hash: None,
             plan_posture: Default::default(),
@@ -11408,6 +11414,7 @@ mod compile_front_end_tests {
                 secret_variables: Vec::new(),
                 parameters: Vec::new(),
                 resource_policy: None,
+                modules: Vec::new(),
                 retry_policy: None,
                 provider_credentials: None,
                 compliance_profiles: vec![],

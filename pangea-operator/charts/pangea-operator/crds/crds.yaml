@@ -284,6 +284,29 @@ spec:
                 - ephemeral
                 - persistent
                 type: string
+              modules:
+                description: 'Pins for nested module calls in an hcl template whose source is a registry address, a git URL or an archive URL: each entry names the call''s source as written, its version (the registry version, or the git ref), and the sha256 of the module tree. A remote call with no pin is refused; local ./ and ../ calls read the template bundle. Calls are flattened at compile time into module.<name>. addresses (dialects.hcl_modules).'
+                items:
+                  properties:
+                    sha256:
+                      description: 'sha256 of the module tree: the operator''s canonical digest of every file path and its bytes, reported in the refusal when it differs.'
+                      nullable: true
+                      type: string
+                    source:
+                      description: Registry module address, `<namespace>/<name>/<provider>`, optionally prefixed by a registry host.
+                      type: string
+                    subdir:
+                      description: Subdirectory of the module package to compile. Defaults to the package's own subdirectory, else its root.
+                      nullable: true
+                      type: string
+                    version:
+                      description: Exact module version.
+                      type: string
+                  required:
+                  - source
+                  - version
+                  type: object
+                type: array
               outputBindings:
                 description: |-
                   Publish selected `status.outputs` to user-defined K8s Secrets after every successful apply. Each binding picks a single output address and writes it to a named Secret/key in any namespace the operator has reach to.

@@ -40,10 +40,40 @@ The scope policy ([SCOPE.md](SCOPE.md)) applies the same way to every pairing.
 | `ruby` | Pangea Ruby DSL | a multi-file bundle is unpacked and loaded by path, like git |
 | `lava` | `(deflava-architecture …)` | |
 | `json` | Terraform JSON | CDK for Terraform `cdk.tf.json` is accepted; its `//` metadata keys are dropped. CloudFormation (AWS CDK) is refused: `CloudFormationTemplate` |
-| `hcl` | `.tf` / `.tf.json` | every top-level file of the entrypoint's directory, merged; a nested `module` call is refused: `ModuleCallUnsupported` |
+| `hcl` | `.tf` / `.tf.json` | every top-level file of the entrypoint's directory, merged; nested `module` calls are flattened (below) |
 
 The one constraint is data, not a code path: `SourceKind::dialects()` says a `terraformModule` yields only `hcl` (or `auto`).
 Any other pairing compiles. `source::matrix` proves it: each source times each dialect plans one fixture to the same magma plan.
+
+## Nested modules
+
+An `hcl` template's `module` calls are flattened at compile time into one root: each module's resources land at `module.<name>.<type>.<name>`, nested calls at `module.<a>.module.<b>.…`, the addresses Terraform plans.
+Inputs, locals and outputs are substituted; references inside a module are qualified to its path. `resourcePolicy` reads the flattened address, so it applies to module resources like any other.
+
+| Call source | Resolved from |
+|---|---|
+| `./x`, `../x` | the template bundle (git, OCI, tar, `terraformModule`); refused for a single-file body: `ModuleLocalUnreachable` |
+| `ns/name/provider` + `version` | `spec.modules[]` entry with the same `source`, `version` and `sha256`, fetched like `terraformModule` |
+| `git::https://…?ref=v1`, `https://…/x.tgz` | `spec.modules[]` entry with the same `source`, `version` (the ref) and `sha256` |
+
+A remote call without a pin is refused: `ModuleUnpinned`. `count`, `for_each`, `depends_on` and `providers` on a call are refused by name (`ModuleCountUnsupported`, …): the engine expands no count or for_each on resources.
+`dialects.hcl_modules: false` restores the refusal of every call: `ModuleCallUnsupported`.
+
+```yaml
+spec:
+  dialect: hcl
+  source:
+    inline: |
+      module "app" {
+        source  = "acme/app/aws"
+        version = "2.0.0"
+        name    = "web"
+      }
+  modules:
+    - source: acme/app/aws
+      version: 2.0.0
+      sha256: 4be1…64 hex…
+```
 
 ## Examples
 

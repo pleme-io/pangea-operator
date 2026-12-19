@@ -4,12 +4,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::config::{dialects, sources};
-use super::dialect::{lower, Acquired, Lowered};
+use super::dialect::{lower, Acquired, Lowered, Lowering};
 use super::fetch::{Fetcher, Transport};
+use super::module::{flatten, ModuleFetch};
 use super::params::{read_key, ClusterReads};
 use super::remote::{self, AwsSession, ModulePackage};
 use super::{admit, kind_of, Bundle, SourceError, SourceKind};
-use crate::crd::{Dialect, TemplateSource};
+use crate::crd::{Dialect, TemplateSource, TerraformModuleSource};
 
 #[async_trait]
 pub trait SourceEnv: Send + Sync {
@@ -157,22 +158,7 @@ pub async fn acquire(
                 .terraform_module
                 .as_ref()
                 .expect("kind_of saw terraformModule");
-            let bundle = match remote::module_package(&fetcher, s).await? {
-                ModulePackage::Archive { url, subdir } => {
-                    fetcher.admit(&host_of(&url))?;
-                    let b = remote::module_archive(&fetcher, &url).await?;
-                    remote::finish_module(b, subdir.as_deref(), s)?
-                }
-                ModulePackage::Git { url, rev, subdir } => {
-                    fetcher.admit(&host_of(&url))?;
-                    let rev = rev.unwrap_or_else(|| s.version.clone());
-                    let dir = scratch.join("_module");
-                    env.git(&url, &rev, &dir).await?;
-                    let b = Bundle::from_dir(&dir, fetcher.policy.max_bytes)?;
-                    remote::finish_module(b, subdir.as_deref(), s)?
-                }
-            };
-            Acquired::Bundle(bundle)
+            Acquired::Bundle(fetch_module(&fetcher, env, s, &scratch.join("_module")).await?)
         }
     };
     let basis = match &acquired {
@@ -187,8 +173,68 @@ pub async fn acquire(
     })
 }
 
+fn is_location(source: &str) -> bool {
+    source.starts_with("git::") || source.contains("://")
+}
+
+pub async fn fetch_module(
+    fetcher: &Fetcher,
+    env: &dyn SourceEnv,
+    pin: &TerraformModuleSource,
+    scratch: &Path,
+) -> Result<Bundle, SourceError> {
+    let package = if is_location(&pin.source) {
+        let base = url::Url::parse("https://modules.invalid/")
+            .map_err(|e| SourceError::Malformed(e.to_string()))?;
+        remote::parse_module_location(&base, &pin.source)?
+    } else {
+        remote::module_package(fetcher, pin).await?
+    };
+    match package {
+        ModulePackage::Archive { url, subdir } => {
+            fetcher.admit(&host_of(&url))?;
+            let b = remote::module_archive(fetcher, &url).await?;
+            remote::finish_module(b, subdir.as_deref(), pin)
+        }
+        ModulePackage::Git { url, rev, subdir } => {
+            fetcher.admit(&host_of(&url))?;
+            let rev = rev.unwrap_or_else(|| pin.version.clone());
+            env.git(&url, &rev, scratch).await?;
+            let b = Bundle::from_dir(scratch, fetcher.policy.max_bytes)?;
+            remote::finish_module(b, subdir.as_deref(), pin)
+        }
+    }
+}
+
+struct NestedModules<'a> {
+    env: &'a dyn SourceEnv,
+    scratch: &'a Path,
+    seq: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl ModuleFetch for NestedModules<'_> {
+    async fn fetch(&self, pin: &TerraformModuleSource) -> Result<Bundle, SourceError> {
+        let kind = SourceKind::TerraformModule;
+        let cfg = sources();
+        if cfg.enforce && !cfg.policy(kind).enabled {
+            return Err(SourceError::KindDisabled(kind));
+        }
+        let fetcher = Fetcher::new(self.env.transport(), kind, cfg.policy(kind).clone());
+        let n = self.seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        fetch_module(
+            &fetcher,
+            self.env,
+            pin,
+            &self.scratch.join(format!("_nested_{n}")),
+        )
+        .await
+    }
+}
+
 pub async fn acquire_and_lower(
     source: &TemplateSource,
+    modules: &[TerraformModuleSource],
     dialect: Dialect,
     env: &dyn SourceEnv,
     scratch: &Path,
@@ -200,6 +246,18 @@ pub async fn acquire_and_lower(
     let limit = acq.kind.map_or(super::config::DEFAULT_MAX_BYTES, |k| {
         sources().policy(k).max_bytes
     });
-    let lowered = lower(dialect, acquired, scratch, limit, &dialects())?;
+    let cfg = dialects();
+    let lowered = match lower(dialect, acquired, scratch, limit, &cfg)? {
+        Lowering::Done(l) => l,
+        Lowering::Modules(root) => {
+            let fetch = NestedModules {
+                env,
+                scratch,
+                seq: std::sync::atomic::AtomicUsize::new(0),
+            };
+            let flat = flatten(root, modules, &fetch, cfg.hcl_modules).await?;
+            Lowered::Json(flat.to_string())
+        }
+    };
     Ok((acq, Some(lowered)))
 }

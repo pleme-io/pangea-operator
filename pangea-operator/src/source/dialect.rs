@@ -176,6 +176,24 @@ impl Lowered {
     }
 }
 
+#[derive(Debug)]
+pub enum Lowering {
+    Done(Lowered),
+    Modules(super::module::ModuleRoot),
+}
+
+fn hcl_root(json: Value, bundle: Option<&Bundle>, dir: String) -> Lowering {
+    if json.get("module").is_some() {
+        Lowering::Modules(super::module::ModuleRoot {
+            json,
+            bundle: bundle.cloned(),
+            dir,
+        })
+    } else {
+        Lowering::Done(Lowered::Json(json.to_string()))
+    }
+}
+
 pub enum Acquired {
     Text(String),
     Bundle(Bundle),
@@ -211,7 +229,7 @@ pub fn lower(
     scratch: &Path,
     limit: u64,
     cfg: &DialectsConfig,
-) -> Result<Lowered, SourceError> {
+) -> Result<Lowering, SourceError> {
     let dialect = resolve_dialect(declared, &acquired)?;
     let resolved_name = match dialect {
         ResolvedDialect::Ruby => Dialect::Ruby,
@@ -223,17 +241,19 @@ pub fn lower(
         return Err(SourceError::DialectDisabled(resolved_name));
     }
     match (dialect, acquired) {
-        (ResolvedDialect::Ruby, Acquired::Tree { dir, entry }) => Ok(Lowered::RubyTree {
-            entry: dir.join(&entry),
-            dir,
-        }),
+        (ResolvedDialect::Ruby, Acquired::Tree { dir, entry }) => {
+            Ok(Lowering::Done(Lowered::RubyTree {
+                entry: dir.join(&entry),
+                dir,
+            }))
+        }
         (ResolvedDialect::Ruby, Acquired::Bundle(b)) if b.files.len() > 1 => {
             let entry = entry_for(&b, ResolvedDialect::Ruby)?;
             let dir = b.materialize(&scratch.join("_bundle"))?;
-            Ok(Lowered::RubyTree {
+            Ok(Lowering::Done(Lowered::RubyTree {
                 entry: dir.join(entry),
                 dir,
-            })
+            }))
         }
         (d, Acquired::Tree { dir, entry }) => {
             let full = dir.join(&entry);
@@ -245,17 +265,18 @@ pub fn lower(
             lower_bundle(d, &bundle, cfg)
         }
         (d, Acquired::Bundle(b)) => lower_bundle(d, &b, cfg),
-        (ResolvedDialect::Hcl, Acquired::Text(t)) => {
-            let v = hcl_to_json(&[("main.tf".to_string(), t)])?;
-            Ok(Lowered::Json(v.to_string()))
-        }
+        (ResolvedDialect::Hcl, Acquired::Text(t)) => Ok(hcl_root(
+            hcl_to_json(&[("main.tf".to_string(), t)])?,
+            None,
+            String::new(),
+        )),
         (ResolvedDialect::Json, Acquired::Text(t)) => {
-            Ok(Lowered::Json(normalize_json_text(&t, cfg)?))
+            Ok(Lowering::Done(Lowered::Json(normalize_json_text(&t, cfg)?)))
         }
-        (d, Acquired::Text(t)) => Ok(Lowered::Text {
+        (d, Acquired::Text(t)) => Ok(Lowering::Done(Lowered::Text {
             dialect: d,
             source: t,
-        }),
+        })),
     }
 }
 
@@ -263,7 +284,7 @@ fn lower_bundle(
     dialect: ResolvedDialect,
     b: &Bundle,
     cfg: &DialectsConfig,
-) -> Result<Lowered, SourceError> {
+) -> Result<Lowering, SourceError> {
     match dialect {
         ResolvedDialect::Hcl => {
             let dir = entry_dir(b);
@@ -277,18 +298,21 @@ fn lower_bundle(
                     if dir.is_empty() { "/" } else { dir.as_str() }
                 )));
             }
-            Ok(Lowered::Json(hcl_to_json(&files)?.to_string()))
+            Ok(hcl_root(hcl_to_json(&files)?, Some(b), dir))
         }
         ResolvedDialect::Json => {
             let entry = entry_for(b, dialect)?;
-            Ok(Lowered::Json(normalize_json_text(&b.text(&entry)?, cfg)?))
+            Ok(Lowering::Done(Lowered::Json(normalize_json_text(
+                &b.text(&entry)?,
+                cfg,
+            )?)))
         }
         d => {
             let entry = entry_for(b, d)?;
-            Ok(Lowered::Text {
+            Ok(Lowering::Done(Lowered::Text {
                 dialect: d,
                 source: b.text(&entry)?,
-            })
+            }))
         }
     }
 }
@@ -626,13 +650,6 @@ pub fn hcl_to_json(files: &[(String, String)]) -> Result<Value, SourceError> {
             merge_top(&mut acc, block, inner, name)?;
         }
     }
-    if let Some(Value::Object(modules)) = acc.get("module") {
-        if let Some(name) = modules.keys().next() {
-            return Err(SourceError::Compile(format!(
-                "ModuleCallUnsupported: module {name:?} is a nested module call; the engine plans one flat root, so compile the module itself (spec.source.terraformModule or its files) as the template"
-            )));
-        }
-    }
     Ok(Value::Object(acc))
 }
 
@@ -736,15 +753,17 @@ resource "aws_security_group" "db" {
     }
 
     #[test]
-    fn a_nested_module_call_is_refused_by_name() {
-        let e = hcl_to_json(&[(
+    fn a_nested_module_call_lowers_with_its_block_for_the_flattener() {
+        let v = hcl_to_json(&[(
             "main.tf".into(),
             "module \"rds\" {\n source = \"./rds\"\n}".into(),
         )])
-        .unwrap_err();
-        assert!(e
-            .to_string()
-            .contains("ModuleCallUnsupported: module \"rds\""));
+        .unwrap();
+        assert_eq!(v["module"]["rds"]["source"], json!("./rds"));
+        assert!(matches!(
+            hcl_root(v, None, String::new()),
+            Lowering::Modules(_)
+        ));
     }
 
     #[test]

@@ -311,6 +311,12 @@ pub struct InfrastructureTemplateSpec {
     )]
     pub resource_policy: Option<crate::crd::ResourcePolicy>,
 
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(
+        description = "Pins for nested module calls in an hcl template whose source is a registry address, a git URL or an archive URL: each entry names the call's source as written, its version (the registry version, or the git ref), and the sha256 of the module tree. A remote call with no pin is refused; local ./ and ../ calls read the template bundle. Calls are flattened at compile time into module.<name>. addresses (dialects.hcl_modules)."
+    )]
+    pub modules: Vec<TerraformModuleSource>,
+
     /// Retry policy for failed operations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_policy: Option<RetryPolicy>,

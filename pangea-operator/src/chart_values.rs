@@ -186,7 +186,7 @@ pub struct ConfigDataValues {
     pub sources: Option<crate::source::SourcesConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(
-        description = "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, and enforce."
+        description = "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, hcl_modules (flatten nested module calls at compile time), and enforce."
     )]
     pub dialects: Option<crate::source::DialectsConfig>,
     #[serde(flatten, default)]

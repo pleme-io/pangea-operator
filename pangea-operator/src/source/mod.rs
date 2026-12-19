@@ -3,6 +3,7 @@ pub mod config;
 pub mod creds;
 pub mod dialect;
 pub mod fetch;
+pub mod module;
 pub mod params;
 pub mod remote;
 pub mod resolve;
@@ -157,6 +158,7 @@ pub enum SourceError {
     Malformed(String),
     Credentials(String),
     Compile(String),
+    Module(module::ModuleRefusal),
 }
 
 impl fmt::Display for SourceError {
@@ -236,6 +238,7 @@ impl fmt::Display for SourceError {
             SourceError::Malformed(what) => write!(f, "SourceMalformed: {what}"),
             SourceError::Credentials(what) => write!(f, "SourceCredentials: {what}"),
             SourceError::Compile(what) => write!(f, "SourceCompile: {what}"),
+            SourceError::Module(r) => write!(f, "{r}"),
         }
     }
 }
@@ -330,6 +333,17 @@ pub fn pin_of(source: &TemplateSource) -> Option<String> {
         _ => return None,
     };
     v.ok().map(|s| format!("src:{}:{s}", kind.field()))
+}
+
+#[must_use]
+pub fn with_module_pins(basis: String, modules: &[crate::crd::TerraformModuleSource]) -> String {
+    if modules.is_empty() {
+        return basis;
+    }
+    format!(
+        "{basis}\u{1f}{}",
+        serde_json::to_string(modules).unwrap_or_default()
+    )
 }
 
 pub fn require_digest(
