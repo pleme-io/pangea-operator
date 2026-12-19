@@ -26,13 +26,13 @@ async fn ensure_table(
     template: &str,
 ) -> Result<String> {
     let folded = tofu_state_schema_ident(schema, template)?;
-    sqlx::query(&format!("CREATE SCHEMA IF NOT EXISTS {folded}"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA IF NOT EXISTS {folded}")))
         .execute(&mut **tx)
         .await
         .map_err(Error::Database)?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE TABLE IF NOT EXISTS {folded}.states (id BIGSERIAL PRIMARY KEY, name TEXT UNIQUE, data TEXT)"
-    ))
+    )))
     .execute(&mut **tx)
     .await
     .map_err(Error::Database)?;
@@ -45,7 +45,7 @@ async fn read_row(
     row: &str,
 ) -> Result<Option<Vec<u8>>> {
     let got: Option<(Option<String>,)> =
-        sqlx::query_as(&format!("SELECT data FROM {table} WHERE name = $1"))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT data FROM {table} WHERE name = $1")))
             .bind(row)
             .fetch_optional(&mut **tx)
             .await
@@ -61,7 +61,7 @@ async fn insert_row(
 ) -> Result<()> {
     let text = std::str::from_utf8(bytes)
         .map_err(|e| Error::Config(format!("state bytes are not UTF-8: {e}")))?;
-    sqlx::query(&format!("INSERT INTO {table} (name, data) VALUES ($1, $2)"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO {table} (name, data) VALUES ($1, $2)")))
         .bind(row)
         .bind(text)
         .execute(&mut **tx)
@@ -78,9 +78,9 @@ async fn upsert_row(
 ) -> Result<()> {
     let text = std::str::from_utf8(bytes)
         .map_err(|e| Error::Config(format!("state bytes are not UTF-8: {e}")))?;
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO {table} (name, data) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET data = EXCLUDED.data"
-    ))
+    )))
     .bind(row)
     .bind(text)
     .execute(&mut **tx)
@@ -284,7 +284,7 @@ pub async fn reverse(pool: &PgPool, schema: &str, fat: &str) -> Result<Outcome> 
     for leaf in &leaves {
         let table = tofu_state_table_ident(schema, &leaf.template)?;
         upsert_row(&mut tx, &table, REVERTED_ROW, &leaf.bytes).await?;
-        sqlx::query(&format!("DELETE FROM {table} WHERE name = $1"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE name = $1")))
             .bind(LIVE_ROW)
             .execute(&mut *tx)
             .await

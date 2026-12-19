@@ -857,7 +857,7 @@ pub(crate) mod test_keys {
     fn generated() -> &'static (String, String) {
         static KEYS: OnceLock<(String, String)> = OnceLock::new();
         KEYS.get_or_init(|| {
-            let key = rsa::RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048).unwrap();
+            let key = rsa::PrivateKey::new(&mut getrandom::SysRng, 2048).unwrap();
             (
                 key.to_pkcs1_pem(rsa::pkcs1::LineEnding::LF)
                     .unwrap()

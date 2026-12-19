@@ -4540,6 +4540,38 @@
         "preBuild": "export CARGO_CRATE_NAME=bao;"
       }
     },
+    "base16ct-1.0.0": {
+      "name": "base16ct",
+      "version": "1.0.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/base16ct/base16ct-1.0.0.crate",
+        "sha256": "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6",
+        "name_with_ext": "base16ct-1.0.0.tar.gz"
+      },
+      "features": [
+        "alloc"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "base16ct",
+        "version": "1.0.0",
+        "edition": "2024",
+        "features": [
+          "alloc"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=base16ct;"
+      }
+    },
     "base64-0.22.1": {
       "name": "base64",
       "version": "0.22.1",
@@ -5178,16 +5210,6 @@
           "optional": false,
           "target": null,
           "tree": "target"
-        },
-        {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.3.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_arch = \"x86\", target_arch = \"x86_64\"))",
-          "tree": "target"
         }
       ],
       "build_dependencies": [
@@ -5295,7 +5317,9 @@
         "sha256": "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa",
         "name_with_ext": "block-buffer-0.12.1.tar.gz"
       },
-      "features": [],
+      "features": [
+        "zeroize"
+      ],
       "proc_macro": false,
       "build_script": null,
       "links": null,
@@ -5309,6 +5333,16 @@
           "features": [],
           "uses_default_features": true,
           "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "zeroize",
+          "package_key": "zeroize-1.8.2",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         }
@@ -5326,6 +5360,9 @@
         "crateName": "block-buffer",
         "version": "0.12.1",
         "edition": "2024",
+        "features": [
+          "zeroize"
+        ],
         "crateRenames": {
           "hybrid-array": [
             {
@@ -5609,19 +5646,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "rustix",
-          "package_key": "rustix-1.1.4",
-          "kind": "normal",
-          "features": [
-            "process",
-            "std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(target_os = \"linux\")",
           "tree": "target"
         },
         {
@@ -6383,18 +6407,13 @@
           "tree": "target"
         },
         {
-          "name": "rustix",
-          "package_key": "rustix-1.1.4",
+          "name": "libc",
+          "package_key": "libc-0.2.191",
           "kind": "normal",
-          "features": [
-            "event",
-            "process",
-            "std",
-            "thread"
-          ],
-          "uses_default_features": false,
+          "features": [],
+          "uses_default_features": true,
           "optional": false,
-          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
+          "target": "cfg(target_vendor = \"apple\")",
           "tree": "target"
         },
         {
@@ -7803,16 +7822,6 @@
           "tree": "target"
         },
         {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.3.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
-          "tree": "target"
-        },
-        {
           "name": "rand_core",
           "package_key": "rand_core-0.10.1",
           "kind": "normal",
@@ -7888,16 +7897,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.2.17",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
           "tree": "target"
         }
       ],
@@ -8685,6 +8684,33 @@
         "preBuild": "export CARGO_CRATE_NAME=cmake;"
       }
     },
+    "cmov-0.5.4": {
+      "name": "cmov",
+      "version": "0.5.4",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/cmov/cmov-0.5.4.crate",
+        "sha256": "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a",
+        "name_with_ext": "cmov-0.5.4.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "cmov",
+        "version": "0.5.4",
+        "edition": "2024",
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=cmov;"
+      }
+    },
     "cofre-fs-0.1.32": {
       "name": "cofre-fs",
       "version": "0.1.32",
@@ -9088,16 +9114,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.3.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_arch = \"x86\", target_arch = \"x86_64\"))",
           "tree": "target"
         }
       ],
@@ -9693,6 +9709,33 @@
         "preBuild": "export CARGO_CRATE_NAME=countme;"
       }
     },
+    "cpubits-0.1.1": {
+      "name": "cpubits",
+      "version": "0.1.1",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/cpubits/cpubits-0.1.1.crate",
+        "sha256": "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae",
+        "name_with_ext": "cpubits-0.1.1.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "cpubits",
+        "version": "0.1.1",
+        "edition": "2024",
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=cpubits;"
+      }
+    },
     "cpufeatures-0.2.17": {
       "name": "cpufeatures",
       "version": "0.2.17",
@@ -9709,7 +9752,48 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [],
+      "runtime_dependencies": [
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "aarch64-linux-android",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"linux\"))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"aarch64\", target_vendor = \"apple\"))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"loongarch64\", target_os = \"linux\"))",
+          "tree": "target"
+        }
+      ],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
@@ -9736,7 +9820,48 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [],
+      "runtime_dependencies": [
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"android\"))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"aarch64\", target_os = \"linux\"))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"aarch64\", target_vendor = \"apple\"))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(target_arch = \"loongarch64\", target_os = \"linux\"))",
+          "tree": "target"
+        }
+      ],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
@@ -10057,6 +10182,122 @@
         "preBuild": "export CARGO_CRATE_NAME=crossbeam_utils;"
       }
     },
+    "crypto-bigint-0.7.12": {
+      "name": "crypto-bigint",
+      "version": "0.7.12",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/crypto-bigint/crypto-bigint-0.7.12.crate",
+        "sha256": "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd",
+        "name_with_ext": "crypto-bigint-0.7.12.tar.gz"
+      },
+      "features": [
+        "alloc",
+        "getrandom",
+        "rand_core",
+        "zeroize"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "cpubits",
+          "package_key": "cpubits-0.1.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "ctutils",
+          "package_key": "ctutils-0.4.9",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "getrandom",
+          "package_key": "getrandom-0.4.2",
+          "kind": "normal",
+          "features": [
+            "sys_rng"
+          ],
+          "uses_default_features": true,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "num_traits",
+          "package_key": "num-traits-0.2.19",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "rand_core",
+          "package_key": "rand_core-0.10.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "zeroize",
+          "package_key": "zeroize-1.8.2",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "num-traits": [
+          {
+            "version": "0.2.19",
+            "rename": "num_traits"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "crypto-bigint",
+        "version": "0.7.12",
+        "edition": "2024",
+        "features": [
+          "alloc",
+          "getrandom",
+          "rand_core",
+          "zeroize"
+        ],
+        "crateRenames": {
+          "num-traits": [
+            {
+              "version": "0.2.19",
+              "rename": "num_traits"
+            }
+          ]
+        },
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=crypto_bigint;"
+      }
+    },
     "crypto-common-0.1.7": {
       "name": "crypto-common",
       "version": "0.1.7",
@@ -10137,7 +10378,10 @@
         "sha256": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
         "name_with_ext": "crypto-common-0.2.2.tar.gz"
       },
-      "features": [],
+      "features": [
+        "getrandom",
+        "rand_core"
+      ],
       "proc_macro": false,
       "build_script": null,
       "links": null,
@@ -10145,12 +10389,34 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
+          "name": "getrandom",
+          "package_key": "getrandom-0.4.2",
+          "kind": "normal",
+          "features": [
+            "sys_rng"
+          ],
+          "uses_default_features": true,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
           "name": "hybrid_array",
           "package_key": "hybrid-array-0.4.15",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
           "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "rand_core",
+          "package_key": "rand_core-0.10.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": true,
           "target": null,
           "tree": "target"
         }
@@ -10168,6 +10434,10 @@
         "crateName": "crypto-common",
         "version": "0.2.2",
         "edition": "2024",
+        "features": [
+          "getrandom",
+          "rand_core"
+        ],
         "crateRenames": {
           "hybrid-array": [
             {
@@ -10178,6 +10448,109 @@
         },
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=crypto_common;"
+      }
+    },
+    "crypto-primes-0.7.2": {
+      "name": "crypto-primes",
+      "version": "0.7.2",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/crypto-primes/crypto-primes-0.7.2.crate",
+        "sha256": "3633a51a39c69ebbaa4feaa694bd83d241e4093901c84a0963b19d9bb3f0cf8f",
+        "name_with_ext": "crypto-primes-0.7.2.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "crypto_bigint",
+          "package_key": "crypto-bigint-0.7.12",
+          "kind": "normal",
+          "features": [
+            "rand_core"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "rand_core",
+          "package_key": "rand_core-0.10.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "crypto-bigint": [
+          {
+            "version": "0.7.12",
+            "rename": "crypto_bigint"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "crypto-primes",
+        "version": "0.7.2",
+        "edition": "2024",
+        "crateRenames": {
+          "crypto-bigint": [
+            {
+              "version": "0.7.12",
+              "rename": "crypto_bigint"
+            }
+          ]
+        },
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=crypto_primes;"
+      }
+    },
+    "ctutils-0.4.9": {
+      "name": "ctutils",
+      "version": "0.4.9",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/ctutils/ctutils-0.4.9.crate",
+        "sha256": "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13",
+        "name_with_ext": "ctutils-0.4.9.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "cmov",
+          "package_key": "cmov-0.5.4",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "ctutils",
+        "version": "0.4.9",
+        "edition": "2024",
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=ctutils;"
       }
     },
     "curve25519-dalek-4.1.3": {
@@ -10211,26 +10584,6 @@
           "optional": false,
           "target": null,
           "tree": "target"
-        },
-        {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.2.17",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(target_arch = \"x86_64\")",
-          "tree": "target"
-        },
-        {
-          "name": "curve25519_dalek_derive",
-          "package_key": "curve25519-dalek-derive-0.1.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(all(not(curve25519_dalek_backend = \"fiat\"), not(curve25519_dalek_backend = \"serial\"), target_arch = \"x86_64\"))",
-          "tree": "host"
         },
         {
           "name": "digest",
@@ -12011,7 +12364,6 @@
       "features": [
         "alloc",
         "oid",
-        "pem",
         "std",
         "zeroize"
       ],
@@ -12032,8 +12384,83 @@
           "tree": "target"
         },
         {
+          "name": "zeroize",
+          "package_key": "zeroize-1.8.2",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "const-oid": [
+          {
+            "version": "0.9.6",
+            "rename": "const_oid"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "der",
+        "version": "0.7.10",
+        "edition": "2021",
+        "features": [
+          "alloc",
+          "oid",
+          "std",
+          "zeroize"
+        ],
+        "crateRenames": {
+          "const-oid": [
+            {
+              "version": "0.9.6",
+              "rename": "const_oid"
+            }
+          ]
+        },
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=der;"
+      }
+    },
+    "der-0.8.3": {
+      "name": "der",
+      "version": "0.8.3",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/der/der-0.8.3.crate",
+        "sha256": "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004",
+        "name_with_ext": "der-0.8.3.tar.gz"
+      },
+      "features": [
+        "alloc",
+        "oid",
+        "pem",
+        "std",
+        "zeroize"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "const_oid",
+          "package_key": "const-oid-0.10.3",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
           "name": "pem_rfc7468",
-          "package_key": "pem-rfc7468-0.7.0",
+          "package_key": "pem-rfc7468-1.0.0",
           "kind": "normal",
           "features": [
             "alloc"
@@ -12058,21 +12485,21 @@
       "crate_renames": {
         "const-oid": [
           {
-            "version": "0.9.6",
+            "version": "0.10.3",
             "rename": "const_oid"
           }
         ],
         "pem-rfc7468": [
           {
-            "version": "0.7.0",
+            "version": "1.0.0",
             "rename": "pem_rfc7468"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "der",
-        "version": "0.7.10",
-        "edition": "2021",
+        "version": "0.8.3",
+        "edition": "2024",
         "features": [
           "alloc",
           "oid",
@@ -12083,13 +12510,13 @@
         "crateRenames": {
           "const-oid": [
             {
-              "version": "0.9.6",
+              "version": "0.10.3",
               "rename": "const_oid"
             }
           ],
           "pem-rfc7468": [
             {
-              "version": "0.7.0",
+              "version": "1.0.0",
               "rename": "pem_rfc7468"
             }
           ]
@@ -12415,11 +12842,9 @@
       "features": [
         "alloc",
         "block-buffer",
-        "const-oid",
         "core-api",
         "default",
         "mac",
-        "oid",
         "std",
         "subtle"
       ],
@@ -12432,16 +12857,6 @@
         {
           "name": "block_buffer",
           "package_key": "block-buffer-0.10.4",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "const_oid",
-          "package_key": "const-oid-0.9.6",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -12478,12 +12893,6 @@
             "rename": "block_buffer"
           }
         ],
-        "const-oid": [
-          {
-            "version": "0.9.6",
-            "rename": "const_oid"
-          }
-        ],
         "crypto-common": [
           {
             "version": "0.1.7",
@@ -12498,11 +12907,9 @@
         "features": [
           "alloc",
           "block-buffer",
-          "const-oid",
           "core-api",
           "default",
           "mac",
-          "oid",
           "std",
           "subtle"
         ],
@@ -12511,12 +12918,6 @@
             {
               "version": "0.10.4",
               "rename": "block_buffer"
-            }
-          ],
-          "const-oid": [
-            {
-              "version": "0.9.6",
-              "rename": "const_oid"
             }
           ],
           "crypto-common": [
@@ -12544,7 +12945,9 @@
         "alloc",
         "block-api",
         "default",
-        "oid"
+        "mac",
+        "oid",
+        "zeroize"
       ],
       "proc_macro": false,
       "build_script": null,
@@ -12581,6 +12984,26 @@
           "optional": false,
           "target": null,
           "tree": "target"
+        },
+        {
+          "name": "ctutils",
+          "package_key": "ctutils-0.4.9",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "zeroize",
+          "package_key": "zeroize-1.8.2",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -12612,7 +13035,9 @@
           "alloc",
           "block-api",
           "default",
-          "oid"
+          "mac",
+          "oid",
+          "zeroize"
         ],
         "crateRenames": {
           "block-buffer": [
@@ -14360,15 +14785,15 @@
         "preBuild": "export CARGO_CRATE_NAME=float_cmp;"
       }
     },
-    "flume-0.11.1": {
+    "flume-0.12.0": {
       "name": "flume",
-      "version": "0.11.1",
+      "version": "0.12.0",
       "edition": "2018",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/flume/flume-0.11.1.crate",
-        "sha256": "da0e4dd2a88388a1f4ccc7c9ce104604dab68d9f408dc34cd45823d5a9069095",
-        "name_with_ext": "flume-0.11.1.tar.gz"
+        "url": "https://static.crates.io/crates/flume/flume-0.12.0.crate",
+        "sha256": "5e139bc46ca777eb5efaf62df0ab8cc5fd400866427e56c68b22e414e53bd3be",
+        "name_with_ext": "flume-0.12.0.tar.gz"
       },
       "features": [
         "async",
@@ -14437,7 +14862,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "flume",
-        "version": "0.11.1",
+        "version": "0.12.0",
         "edition": "2018",
         "features": [
           "async",
@@ -21017,7 +21442,7 @@
         },
         {
           "name": "hashbrown",
-          "package_key": "hashbrown-0.16.1",
+          "package_key": "hashbrown-0.17.1",
           "kind": "normal",
           "features": [
             "default-hasher",
@@ -27497,6 +27922,7 @@
         "name_with_ext": "hashbrown-0.17.1.tar.gz"
       },
       "features": [
+        "default-hasher",
         "inline-more"
       ],
       "proc_macro": false,
@@ -27504,7 +27930,18 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [],
+      "runtime_dependencies": [
+        {
+          "name": "foldhash",
+          "package_key": "foldhash-0.2.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        }
+      ],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
@@ -27512,21 +27949,22 @@
         "version": "0.17.1",
         "edition": "2024",
         "features": [
+          "default-hasher",
           "inline-more"
         ],
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=hashbrown;"
       }
     },
-    "hashlink-0.10.0": {
+    "hashlink-0.11.1": {
       "name": "hashlink",
-      "version": "0.10.0",
-      "edition": "2018",
+      "version": "0.11.1",
+      "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/hashlink/hashlink-0.10.0.crate",
-        "sha256": "7382cf6263419f2d8df38c55d7da83da5c18aef87fc7a7fc1fb1e344edfe14c1",
-        "name_with_ext": "hashlink-0.10.0.tar.gz"
+        "url": "https://static.crates.io/crates/hashlink/hashlink-0.11.1.crate",
+        "sha256": "824e001ac4f3012dd16a264bec811403a67ca9deb6c102fc5049b32c4574b35f",
+        "name_with_ext": "hashlink-0.11.1.tar.gz"
       },
       "features": [],
       "proc_macro": false,
@@ -27537,11 +27975,10 @@
       "runtime_dependencies": [
         {
           "name": "hashbrown",
-          "package_key": "hashbrown-0.15.5",
+          "package_key": "hashbrown-0.16.1",
           "kind": "normal",
           "features": [
-            "default-hasher",
-            "inline-more"
+            "default-hasher"
           ],
           "uses_default_features": false,
           "optional": false,
@@ -27553,8 +27990,8 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "hashlink",
-        "version": "0.10.0",
-        "edition": "2018",
+        "version": "0.11.1",
+        "edition": "2021",
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=hashlink;"
       }
@@ -27960,15 +28397,15 @@
         "preBuild": "export CARGO_CRATE_NAME=hex;"
       }
     },
-    "hkdf-0.12.4": {
+    "hkdf-0.13.0": {
       "name": "hkdf",
-      "version": "0.12.4",
-      "edition": "2018",
+      "version": "0.13.0",
+      "edition": "2024",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/hkdf/hkdf-0.12.4.crate",
-        "sha256": "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7",
-        "name_with_ext": "hkdf-0.12.4.tar.gz"
+        "url": "https://static.crates.io/crates/hkdf/hkdf-0.13.0.crate",
+        "sha256": "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018",
+        "name_with_ext": "hkdf-0.13.0.tar.gz"
       },
       "features": [],
       "proc_macro": false,
@@ -27979,7 +28416,7 @@
       "runtime_dependencies": [
         {
           "name": "hmac",
-          "package_key": "hmac-0.12.1",
+          "package_key": "hmac-0.13.0",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -27992,8 +28429,8 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "hkdf",
-        "version": "0.12.4",
-        "edition": "2018",
+        "version": "0.13.0",
+        "edition": "2024",
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=hkdf;"
       }
@@ -28008,9 +28445,7 @@
         "sha256": "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e",
         "name_with_ext": "hmac-0.12.1.tar.gz"
       },
-      "features": [
-        "reset"
-      ],
+      "features": [],
       "proc_macro": false,
       "build_script": null,
       "links": null,
@@ -28036,8 +28471,50 @@
         "crateName": "hmac",
         "version": "0.12.1",
         "edition": "2018",
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=hmac;"
+      }
+    },
+    "hmac-0.13.0": {
+      "name": "hmac",
+      "version": "0.13.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/hmac/hmac-0.13.0.crate",
+        "sha256": "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f",
+        "name_with_ext": "hmac-0.13.0.tar.gz"
+      },
+      "features": [
+        "zeroize"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "digest",
+          "package_key": "digest-0.11.3",
+          "kind": "normal",
+          "features": [
+            "mac"
+          ],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "hmac",
+        "version": "0.13.0",
+        "edition": "2024",
         "features": [
-          "reset"
+          "zeroize"
         ],
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=hmac;"
@@ -29460,6 +29937,16 @@
           "tree": "target"
         },
         {
+          "name": "system_configuration",
+          "package_key": "system-configuration-0.7.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": true,
+          "target": "cfg(target_os = \"macos\")",
+          "tree": "target"
+        },
+        {
           "name": "tokio",
           "package_key": "tokio-1.54.1",
           "kind": "normal",
@@ -29620,7 +30107,18 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [],
+      "runtime_dependencies": [
+        {
+          "name": "core_foundation_sys",
+          "package_key": "core-foundation-sys-0.8.7",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(target_vendor = \"apple\")",
+          "tree": "target"
+        }
+      ],
       "build_dependencies": [],
       "crate_renames": {
         "core-foundation-sys": [
@@ -33791,39 +34289,19 @@
         "sha256": "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe",
         "name_with_ext": "lazy_static-1.5.0.tar.gz"
       },
-      "features": [
-        "spin",
-        "spin_no_std"
-      ],
+      "features": [],
       "proc_macro": false,
       "build_script": null,
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "spin",
-          "package_key": "spin-0.9.8",
-          "kind": "normal",
-          "features": [
-            "once"
-          ],
-          "uses_default_features": false,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        }
-      ],
+      "runtime_dependencies": [],
       "build_dependencies": [],
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "lazy_static",
         "version": "1.5.0",
         "edition": "2015",
-        "features": [
-          "spin",
-          "spin_no_std"
-        ],
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=lazy_static;"
       }
@@ -34040,41 +34518,6 @@
         "preBuild": "export CARGO_CRATE_NAME=libloading;"
       }
     },
-    "libm-0.2.16": {
-      "name": "libm",
-      "version": "0.2.16",
-      "edition": "2021",
-      "source": {
-        "kind": "registry",
-        "url": "https://static.crates.io/crates/libm/libm-0.2.16.crate",
-        "sha256": "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981",
-        "name_with_ext": "libm-0.2.16.tar.gz"
-      },
-      "features": [
-        "arch",
-        "default"
-      ],
-      "proc_macro": false,
-      "build_script": "build.rs",
-      "links": null,
-      "binaries": [],
-      "lib_target": null,
-      "runtime_dependencies": [],
-      "build_dependencies": [],
-      "crate_renames": {},
-      "build_rust_crate_args": {
-        "crateName": "libm",
-        "version": "0.2.16",
-        "edition": "2021",
-        "features": [
-          "arch",
-          "default"
-        ],
-        "release": true,
-        "build": "build.rs",
-        "preBuild": "export CARGO_CRATE_NAME=libm;"
-      }
-    },
     "libsqlite3-sys-0.30.1": {
       "name": "libsqlite3-sys",
       "version": "0.30.1",
@@ -34086,13 +34529,7 @@
         "name_with_ext": "libsqlite3-sys-0.30.1.tar.gz"
       },
       "features": [
-        "bundled",
-        "bundled_bindings",
-        "cc",
-        "default",
-        "min_sqlite_version_3_14_0",
         "pkg-config",
-        "unlock_notify",
         "vcpkg"
       ],
       "proc_macro": false,
@@ -34102,16 +34539,6 @@
       "lib_target": null,
       "runtime_dependencies": [],
       "build_dependencies": [
-        {
-          "name": "cc",
-          "package_key": "cc-1.2.62",
-          "kind": "build",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": null,
-          "tree": "host"
-        },
         {
           "name": "pkg_config",
           "package_key": "pkg-config-0.3.33",
@@ -34146,13 +34573,7 @@
         "version": "0.30.1",
         "edition": "2021",
         "features": [
-          "bundled",
-          "bundled_bindings",
-          "cc",
-          "default",
-          "min_sqlite_version_3_14_0",
           "pkg-config",
-          "unlock_notify",
           "vcpkg"
         ],
         "crateRenames": {
@@ -39381,6 +39802,74 @@
         "preBuild": "export CARGO_CRATE_NAME=md5;"
       }
     },
+    "md-5-0.11.0": {
+      "name": "md-5",
+      "version": "0.11.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/md-5/md-5-0.11.0.crate",
+        "sha256": "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98",
+        "name_with_ext": "md-5-0.11.0.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": {
+        "name": "md5",
+        "path": "src/lib.rs"
+      },
+      "runtime_dependencies": [
+        {
+          "name": "cfg_if",
+          "package_key": "cfg-if-1.0.4",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "digest",
+          "package_key": "digest-0.11.3",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "cfg-if": [
+          {
+            "version": "1.0.4",
+            "rename": "cfg_if"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "md-5",
+        "version": "0.11.0",
+        "edition": "2024",
+        "crateRenames": {
+          "cfg-if": [
+            {
+              "version": "1.0.4",
+              "rename": "cfg_if"
+            }
+          ]
+        },
+        "release": true,
+        "libName": "md5",
+        "libPath": "src/lib.rs",
+        "preBuild": "export CARGO_CRATE_NAME=md5;"
+      }
+    },
     "memchr-2.8.1": {
       "name": "memchr",
       "version": "2.8.1",
@@ -39997,13 +40486,23 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "inotify",
-          "package_key": "inotify-0.11.3",
+          "name": "bitflags",
+          "package_key": "bitflags-2.11.1",
           "kind": "normal",
           "features": [],
-          "uses_default_features": false,
+          "uses_default_features": true,
           "optional": false,
-          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
+          "target": "cfg(target_os = \"macos\")",
+          "tree": "target"
+        },
+        {
+          "name": "fsevent_sys",
+          "package_key": "fsevent-sys-4.1.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": true,
+          "target": "cfg(target_os = \"macos\")",
           "tree": "target"
         },
         {
@@ -40024,30 +40523,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "mio",
-          "package_key": "mio-1.2.1",
-          "kind": "normal",
-          "features": [
-            "os-ext"
-          ],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\", target_os = \"dragonflybsd\", target_os = \"ios\"))",
-          "tree": "target"
-        },
-        {
-          "name": "mio",
-          "package_key": "mio-1.2.1",
-          "kind": "normal",
-          "features": [
-            "os-ext"
-          ],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_os = \"linux\", target_os = \"android\"))",
           "tree": "target"
         },
         {
@@ -40184,173 +40659,6 @@
         "preBuild": "export CARGO_CRATE_NAME=nu_ansi_term;"
       }
     },
-    "num-bigint-dig-0.8.6": {
-      "name": "num-bigint-dig",
-      "version": "0.8.6",
-      "edition": "2021",
-      "source": {
-        "kind": "registry",
-        "url": "https://static.crates.io/crates/num-bigint-dig/num-bigint-dig-0.8.6.crate",
-        "sha256": "e661dda6640fad38e827a6d4a310ff4763082116fe217f279885c97f511bb0b7",
-        "name_with_ext": "num-bigint-dig-0.8.6.tar.gz"
-      },
-      "features": [
-        "i128",
-        "prime",
-        "rand",
-        "u64_digit",
-        "zeroize"
-      ],
-      "proc_macro": false,
-      "build_script": "build.rs",
-      "links": null,
-      "binaries": [],
-      "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "lazy_static",
-          "package_key": "lazy_static-1.5.0",
-          "kind": "normal",
-          "features": [
-            "spin_no_std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "libm",
-          "package_key": "libm-0.2.16",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "num_integer",
-          "package_key": "num-integer-0.1.46",
-          "kind": "normal",
-          "features": [
-            "i128"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "num_iter",
-          "package_key": "num-iter-0.1.45",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "num_traits",
-          "package_key": "num-traits-0.2.19",
-          "kind": "normal",
-          "features": [
-            "i128"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "rand",
-          "package_key": "rand-0.8.6",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "smallvec",
-          "package_key": "smallvec-1.15.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "zeroize",
-          "package_key": "zeroize-1.8.2",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        }
-      ],
-      "build_dependencies": [],
-      "crate_renames": {
-        "num-integer": [
-          {
-            "version": "0.1.46",
-            "rename": "num_integer"
-          }
-        ],
-        "num-iter": [
-          {
-            "version": "0.1.45",
-            "rename": "num_iter"
-          }
-        ],
-        "num-traits": [
-          {
-            "version": "0.2.19",
-            "rename": "num_traits"
-          }
-        ]
-      },
-      "build_rust_crate_args": {
-        "crateName": "num-bigint-dig",
-        "version": "0.8.6",
-        "edition": "2021",
-        "features": [
-          "i128",
-          "prime",
-          "rand",
-          "u64_digit",
-          "zeroize"
-        ],
-        "crateRenames": {
-          "num-integer": [
-            {
-              "version": "0.1.46",
-              "rename": "num_integer"
-            }
-          ],
-          "num-iter": [
-            {
-              "version": "0.1.45",
-              "rename": "num_iter"
-            }
-          ],
-          "num-traits": [
-            {
-              "version": "0.2.19",
-              "rename": "num_traits"
-            }
-          ]
-        },
-        "release": true,
-        "build": "build.rs",
-        "preBuild": "export CARGO_CRATE_NAME=num_bigint_dig;"
-      }
-    },
     "num-conv-0.2.2": {
       "name": "num-conv",
       "version": "0.2.2",
@@ -40376,156 +40684,6 @@
         "edition": "2021",
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=num_conv;"
-      }
-    },
-    "num-integer-0.1.46": {
-      "name": "num-integer",
-      "version": "0.1.46",
-      "edition": "2018",
-      "source": {
-        "kind": "registry",
-        "url": "https://static.crates.io/crates/num-integer/num-integer-0.1.46.crate",
-        "sha256": "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
-        "name_with_ext": "num-integer-0.1.46.tar.gz"
-      },
-      "features": [
-        "i128"
-      ],
-      "proc_macro": false,
-      "build_script": null,
-      "links": null,
-      "binaries": [],
-      "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "num_traits",
-          "package_key": "num-traits-0.2.19",
-          "kind": "normal",
-          "features": [
-            "i128"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        }
-      ],
-      "build_dependencies": [],
-      "crate_renames": {
-        "num-traits": [
-          {
-            "version": "0.2.19",
-            "rename": "num_traits"
-          }
-        ]
-      },
-      "build_rust_crate_args": {
-        "crateName": "num-integer",
-        "version": "0.1.46",
-        "edition": "2018",
-        "features": [
-          "i128"
-        ],
-        "crateRenames": {
-          "num-traits": [
-            {
-              "version": "0.2.19",
-              "rename": "num_traits"
-            }
-          ]
-        },
-        "release": true,
-        "preBuild": "export CARGO_CRATE_NAME=num_integer;"
-      }
-    },
-    "num-iter-0.1.45": {
-      "name": "num-iter",
-      "version": "0.1.45",
-      "edition": "2018",
-      "source": {
-        "kind": "registry",
-        "url": "https://static.crates.io/crates/num-iter/num-iter-0.1.45.crate",
-        "sha256": "1429034a0490724d0075ebb2bc9e875d6503c3cf69e235a8941aa757d83ef5bf",
-        "name_with_ext": "num-iter-0.1.45.tar.gz"
-      },
-      "features": [],
-      "proc_macro": false,
-      "build_script": null,
-      "links": null,
-      "binaries": [],
-      "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "num_integer",
-          "package_key": "num-integer-0.1.46",
-          "kind": "normal",
-          "features": [
-            "i128"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "num_traits",
-          "package_key": "num-traits-0.2.19",
-          "kind": "normal",
-          "features": [
-            "i128"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        }
-      ],
-      "build_dependencies": [
-        {
-          "name": "autocfg",
-          "package_key": "autocfg-1.5.1",
-          "kind": "build",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "host"
-        }
-      ],
-      "crate_renames": {
-        "num-integer": [
-          {
-            "version": "0.1.46",
-            "rename": "num_integer"
-          }
-        ],
-        "num-traits": [
-          {
-            "version": "0.2.19",
-            "rename": "num_traits"
-          }
-        ]
-      },
-      "build_rust_crate_args": {
-        "crateName": "num-iter",
-        "version": "0.1.45",
-        "edition": "2018",
-        "crateRenames": {
-          "num-integer": [
-            {
-              "version": "0.1.46",
-              "rename": "num_integer"
-            }
-          ],
-          "num-traits": [
-            {
-              "version": "0.2.19",
-              "rename": "num_traits"
-            }
-          ]
-        },
-        "release": true,
-        "preBuild": "export CARGO_CRATE_NAME=num_iter;"
       }
     },
     "num-modular-0.6.1": {
@@ -40625,8 +40783,6 @@
       },
       "features": [
         "default",
-        "i128",
-        "libm",
         "std"
       ],
       "proc_macro": false,
@@ -40634,18 +40790,7 @@
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [
-        {
-          "name": "libm",
-          "package_key": "libm-0.2.16",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        }
-      ],
+      "runtime_dependencies": [],
       "build_dependencies": [
         {
           "name": "autocfg",
@@ -40665,8 +40810,6 @@
         "edition": "2021",
         "features": [
           "default",
-          "i128",
-          "libm",
           "std"
         ],
         "release": true,
@@ -40710,6 +40853,123 @@
         "edition": "2015",
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=num_cpus;"
+      }
+    },
+    "objc2-core-foundation-0.3.2": {
+      "name": "objc2-core-foundation",
+      "version": "0.3.2",
+      "edition": "2021",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/objc2-core-foundation/objc2-core-foundation-0.3.2.crate",
+        "sha256": "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536",
+        "name_with_ext": "objc2-core-foundation-0.3.2.tar.gz"
+      },
+      "features": [
+        "CFArray",
+        "CFDictionary",
+        "CFError",
+        "CFRunLoop",
+        "CFString",
+        "bitflags"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "bitflags",
+          "package_key": "bitflags-2.11.1",
+          "kind": "normal",
+          "features": [
+            "std"
+          ],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "objc2-core-foundation",
+        "version": "0.3.2",
+        "edition": "2021",
+        "features": [
+          "CFArray",
+          "CFDictionary",
+          "CFError",
+          "CFRunLoop",
+          "CFString",
+          "bitflags"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=objc2_core_foundation;"
+      }
+    },
+    "objc2-system-configuration-0.3.2": {
+      "name": "objc2-system-configuration",
+      "version": "0.3.2",
+      "edition": "2021",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/objc2-system-configuration/objc2-system-configuration-0.3.2.crate",
+        "sha256": "7216bd11cbda54ccabcab84d523dc93b858ec75ecfb3a7d89513fa22464da396",
+        "name_with_ext": "objc2-system-configuration-0.3.2.tar.gz"
+      },
+      "features": [
+        "SCDynamicStore",
+        "SCDynamicStoreCopySpecific"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "objc2_core_foundation",
+          "package_key": "objc2-core-foundation-0.3.2",
+          "kind": "normal",
+          "features": [
+            "CFError"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "objc2-core-foundation": [
+          {
+            "version": "0.3.2",
+            "rename": "objc2_core_foundation"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "objc2-system-configuration",
+        "version": "0.3.2",
+        "edition": "2021",
+        "features": [
+          "SCDynamicStore",
+          "SCDynamicStoreCopySpecific"
+        ],
+        "crateRenames": {
+          "objc2-core-foundation": [
+            {
+              "version": "0.3.2",
+              "rename": "objc2_core_foundation"
+            }
+          ]
+        },
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=objc2_system_configuration;"
       }
     },
     "object-0.39.1": {
@@ -42592,18 +42852,6 @@
           "tree": "target"
         },
         {
-          "name": "libsqlite3_sys",
-          "package_key": "libsqlite3-sys-0.30.1",
-          "kind": "normal",
-          "features": [
-            "bundled"
-          ],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "magma_apply",
           "package_key": "magma-apply-0.1.49-fd681b90847f8409db2be20a5a9fffd8cdd9cc10",
           "kind": "normal",
@@ -43005,12 +43253,11 @@
         },
         {
           "name": "sqlx",
-          "package_key": "sqlx-0.8.6",
+          "package_key": "sqlx-0.9.1",
           "kind": "normal",
           "features": [
             "chrono",
             "json",
-            "macros",
             "migrate",
             "postgres",
             "runtime-tokio",
@@ -43291,12 +43538,6 @@
             "rename": "lava_ruby"
           }
         ],
-        "libsqlite3-sys": [
-          {
-            "version": "0.30.1",
-            "rename": "libsqlite3_sys"
-          }
-        ],
         "magma-apply": [
           {
             "version": "0.1.49",
@@ -43562,12 +43803,6 @@
             {
               "version": "0.1.0",
               "rename": "lava_ruby"
-            }
-          ],
-          "libsqlite3-sys": [
-            {
-              "version": "0.30.1",
-              "rename": "libsqlite3_sys"
             }
           ],
           "magma-apply": [
@@ -44729,15 +44964,15 @@
         "preBuild": "export CARGO_CRATE_NAME=pem;"
       }
     },
-    "pem-rfc7468-0.7.0": {
+    "pem-rfc7468-1.0.0": {
       "name": "pem-rfc7468",
-      "version": "0.7.0",
-      "edition": "2021",
+      "version": "1.0.0",
+      "edition": "2024",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/pem-rfc7468/pem-rfc7468-0.7.0.crate",
-        "sha256": "88b39c9bfcfc231068454382784bb460aae594343fb030d46e9f50a645418412",
-        "name_with_ext": "pem-rfc7468-0.7.0.tar.gz"
+        "url": "https://static.crates.io/crates/pem-rfc7468/pem-rfc7468-1.0.0.crate",
+        "sha256": "a6305423e0e7738146434843d1694d621cce767262b2a86910beab705e4493d9",
+        "name_with_ext": "pem-rfc7468-1.0.0.tar.gz"
       },
       "features": [
         "alloc"
@@ -44763,8 +44998,8 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "pem-rfc7468",
-        "version": "0.7.0",
-        "edition": "2021",
+        "version": "1.0.0",
+        "edition": "2024",
         "features": [
           "alloc"
         ],
@@ -45609,20 +45844,19 @@
         "preBuild": "export CARGO_CRATE_NAME=pin_project_lite;"
       }
     },
-    "pkcs1-0.7.5": {
+    "pkcs1-0.8.0": {
       "name": "pkcs1",
-      "version": "0.7.5",
-      "edition": "2021",
+      "version": "0.8.0",
+      "edition": "2024",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/pkcs1/pkcs1-0.7.5.crate",
-        "sha256": "c8ffb9f10fa047879315e6625af03c164b16962a5368d724ed16323b68ace47f",
-        "name_with_ext": "pkcs1-0.7.5.tar.gz"
+        "url": "https://static.crates.io/crates/pkcs1/pkcs1-0.8.0.crate",
+        "sha256": "6250dd7321adbe93d12b750aee0ced159fd13e77f625edcdf1cb6f83cd99f650",
+        "name_with_ext": "pkcs1-0.8.0.tar.gz"
       },
       "features": [
         "alloc",
         "pem",
-        "pkcs8",
         "std",
         "zeroize"
       ],
@@ -45634,7 +45868,7 @@
       "runtime_dependencies": [
         {
           "name": "der",
-          "package_key": "der-0.7.10",
+          "package_key": "der-0.8.3",
           "kind": "normal",
           "features": [
             "oid"
@@ -45645,18 +45879,8 @@
           "tree": "target"
         },
         {
-          "name": "pkcs8",
-          "package_key": "pkcs8-0.10.2",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": true,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "spki",
-          "package_key": "spki-0.7.3",
+          "package_key": "spki-0.8.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -45669,12 +45893,11 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "pkcs1",
-        "version": "0.7.5",
-        "edition": "2021",
+        "version": "0.8.0",
+        "edition": "2024",
         "features": [
           "alloc",
           "pem",
-          "pkcs8",
           "std",
           "zeroize"
         ],
@@ -45694,7 +45917,6 @@
       },
       "features": [
         "alloc",
-        "pem",
         "std"
       ],
       "proc_macro": false,
@@ -45732,6 +45954,64 @@
         "crateName": "pkcs8",
         "version": "0.10.2",
         "edition": "2021",
+        "features": [
+          "alloc",
+          "std"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=pkcs8;"
+      }
+    },
+    "pkcs8-0.11.0": {
+      "name": "pkcs8",
+      "version": "0.11.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/pkcs8/pkcs8-0.11.0.crate",
+        "sha256": "451913da69c775a56034ea8d9003d27ee8948e12443eae7c038ba100a4f21cb7",
+        "name_with_ext": "pkcs8-0.11.0.tar.gz"
+      },
+      "features": [
+        "alloc",
+        "pem",
+        "std"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "der",
+          "package_key": "der-0.8.3",
+          "kind": "normal",
+          "features": [
+            "oid"
+          ],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "spki",
+          "package_key": "spki-0.8.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "pkcs8",
+        "version": "0.11.0",
+        "edition": "2024",
         "features": [
           "alloc",
           "pem",
@@ -45855,16 +46135,6 @@
       "binaries": [],
       "lib_target": null,
       "runtime_dependencies": [
-        {
-          "name": "cpufeatures",
-          "package_key": "cpufeatures-0.2.17",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(any(target_arch = \"x86_64\", target_arch = \"x86\"))",
-          "tree": "target"
-        },
         {
           "name": "opaque_debug",
           "package_key": "opaque-debug-0.3.1",
@@ -47076,16 +47346,6 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "procfs",
-          "package_key": "procfs-0.16.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": true,
-          "target": "cfg(target_os = \"linux\")",
           "tree": "target"
         },
         {
@@ -51718,6 +51978,26 @@
           "tree": "target"
         },
         {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(all(target_arch = \"aarch64\", target_endian = \"little\"), target_vendor = \"apple\", any(target_os = \"ios\", target_os = \"macos\", target_os = \"tvos\", target_os = \"visionos\", target_os = \"watchos\")))",
+          "tree": "target"
+        },
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": "cfg(all(any(all(target_arch = \"aarch64\", target_endian = \"little\"), all(target_arch = \"arm\", target_endian = \"little\")), any(target_os = \"android\", target_os = \"linux\")))",
+          "tree": "target"
+        },
+        {
           "name": "untrusted",
           "package_key": "untrusted-0.9.0",
           "kind": "normal",
@@ -52532,21 +52812,21 @@
         "preBuild": "export CARGO_CRATE_NAME=rs_merkle;"
       }
     },
-    "rsa-0.9.10": {
+    "rsa-0.10.0": {
       "name": "rsa",
-      "version": "0.9.10",
-      "edition": "2021",
+      "version": "0.10.0",
+      "edition": "2024",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/rsa/rsa-0.9.10.crate",
-        "sha256": "b8573f03f5883dcaebdfcf4725caa1ecb9c15b2ef50c43a07b816e06799bb12d",
-        "name_with_ext": "rsa-0.9.10.tar.gz"
+        "url": "https://static.crates.io/crates/rsa/rsa-0.10.0.crate",
+        "sha256": "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699",
+        "name_with_ext": "rsa-0.10.0.tar.gz"
       },
       "features": [
         "default",
-        "pem",
-        "std",
-        "u64_digit"
+        "encoding",
+        "getrandom",
+        "std"
       ],
       "proc_macro": false,
       "build_script": null,
@@ -52556,7 +52836,42 @@
       "runtime_dependencies": [
         {
           "name": "const_oid",
-          "package_key": "const-oid-0.9.6",
+          "package_key": "const-oid-0.10.3",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "crypto_bigint",
+          "package_key": "crypto-bigint-0.7.12",
+          "kind": "normal",
+          "features": [
+            "alloc",
+            "zeroize"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "crypto_common",
+          "package_key": "crypto-common-0.2.2",
+          "kind": "normal",
+          "features": [
+            "rand_core"
+          ],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "crypto_primes",
+          "package_key": "crypto-primes-0.7.2",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -52566,7 +52881,7 @@
         },
         {
           "name": "digest",
-          "package_key": "digest-0.10.7",
+          "package_key": "digest-0.11.3",
           "kind": "normal",
           "features": [
             "alloc",
@@ -52578,12 +52893,10 @@
           "tree": "target"
         },
         {
-          "name": "num_bigint",
-          "package_key": "num-bigint-dig-0.8.6",
+          "name": "hmac",
+          "package_key": "hmac-0.13.0",
           "kind": "normal",
           "features": [
-            "i128",
-            "prime",
             "zeroize"
           ],
           "uses_default_features": false,
@@ -52592,57 +52905,49 @@
           "tree": "target"
         },
         {
-          "name": "num_integer",
-          "package_key": "num-integer-0.1.46",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "num_traits",
-          "package_key": "num-traits-0.2.19",
-          "kind": "normal",
-          "features": [
-            "libm"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "pkcs1",
-          "package_key": "pkcs1-0.7.5",
+          "package_key": "pkcs1-0.8.0",
           "kind": "normal",
           "features": [
             "alloc",
-            "pkcs8"
+            "pem"
           ],
           "uses_default_features": false,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
         {
           "name": "pkcs8",
-          "package_key": "pkcs8-0.10.2",
+          "package_key": "pkcs8-0.11.0",
           "kind": "normal",
           "features": [
-            "alloc"
+            "alloc",
+            "pem"
           ],
+          "uses_default_features": false,
+          "optional": true,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "rand_core",
+          "package_key": "rand_core-0.10.1",
+          "kind": "normal",
+          "features": [],
           "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
         },
         {
-          "name": "rand_core",
-          "package_key": "rand_core-0.6.4",
+          "name": "sha2",
+          "package_key": "sha2-0.11.1",
           "kind": "normal",
-          "features": [],
+          "features": [
+            "oid",
+            "zeroize"
+          ],
           "uses_default_features": false,
           "optional": false,
           "target": null,
@@ -52650,7 +52955,7 @@
         },
         {
           "name": "signature",
-          "package_key": "signature-2.2.0",
+          "package_key": "signature-3.0.0",
           "kind": "normal",
           "features": [
             "alloc",
@@ -52664,23 +52969,13 @@
         },
         {
           "name": "spki",
-          "package_key": "spki-0.7.3",
+          "package_key": "spki-0.8.1",
           "kind": "normal",
           "features": [
             "alloc"
           ],
           "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "subtle",
-          "package_key": "subtle-2.6.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
@@ -52701,62 +52996,62 @@
       "crate_renames": {
         "const-oid": [
           {
-            "version": "0.9.6",
+            "version": "0.10.3",
             "rename": "const_oid"
           }
         ],
-        "num-bigint-dig": [
+        "crypto-bigint": [
           {
-            "version": "0.8.6",
-            "rename": "num_bigint"
+            "version": "0.7.12",
+            "rename": "crypto_bigint"
           }
         ],
-        "num-integer": [
+        "crypto-common": [
           {
-            "version": "0.1.46",
-            "rename": "num_integer"
+            "version": "0.2.2",
+            "rename": "crypto_common"
           }
         ],
-        "num-traits": [
+        "crypto-primes": [
           {
-            "version": "0.2.19",
-            "rename": "num_traits"
+            "version": "0.7.2",
+            "rename": "crypto_primes"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "rsa",
-        "version": "0.9.10",
-        "edition": "2021",
+        "version": "0.10.0",
+        "edition": "2024",
         "features": [
           "default",
-          "pem",
-          "std",
-          "u64_digit"
+          "encoding",
+          "getrandom",
+          "std"
         ],
         "crateRenames": {
           "const-oid": [
             {
-              "version": "0.9.6",
+              "version": "0.10.3",
               "rename": "const_oid"
             }
           ],
-          "num-bigint-dig": [
+          "crypto-bigint": [
             {
-              "version": "0.8.6",
-              "rename": "num_bigint"
+              "version": "0.7.12",
+              "rename": "crypto_bigint"
             }
           ],
-          "num-integer": [
+          "crypto-common": [
             {
-              "version": "0.1.46",
-              "rename": "num_integer"
+              "version": "0.2.2",
+              "rename": "crypto_common"
             }
           ],
-          "num-traits": [
+          "crypto-primes": [
             {
-              "version": "0.2.19",
-              "rename": "num_traits"
+              "version": "0.7.2",
+              "rename": "crypto_primes"
             }
           ]
         },
@@ -53269,36 +53564,6 @@
           "optional": false,
           "target": "cfg(all(not(windows), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
           "tree": "target"
-        },
-        {
-          "name": "linux_raw_sys",
-          "package_key": "linux-raw-sys-0.4.15",
-          "kind": "normal",
-          "features": [
-            "general",
-            "ioctl",
-            "no_std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(any(target_os = \"android\", target_os = \"linux\"), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
-          "tree": "target"
-        },
-        {
-          "name": "linux_raw_sys",
-          "package_key": "linux-raw-sys-0.4.15",
-          "kind": "normal",
-          "features": [
-            "elf",
-            "errno",
-            "general",
-            "ioctl",
-            "no_std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(not(rustix_use_libc), not(miri), target_os = \"linux\", any(target_endian = \"little\", target_arch = \"s390x\"), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\"))))",
-          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -53318,10 +53583,6 @@
           }
         ],
         "linux-raw-sys": [
-          {
-            "version": "0.4.15",
-            "rename": "linux_raw_sys"
-          },
           {
             "version": "0.4.15",
             "rename": "linux_raw_sys"
@@ -53360,10 +53621,6 @@
             }
           ],
           "linux-raw-sys": [
-            {
-              "version": "0.4.15",
-              "rename": "linux_raw_sys"
-            },
             {
               "version": "0.4.15",
               "rename": "linux_raw_sys"
@@ -53463,37 +53720,6 @@
           "optional": false,
           "target": "cfg(all(not(windows), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
           "tree": "target"
-        },
-        {
-          "name": "linux_raw_sys",
-          "package_key": "linux-raw-sys-0.12.1",
-          "kind": "normal",
-          "features": [
-            "general",
-            "ioctl",
-            "no_std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(any(target_os = \"linux\", target_os = \"android\"), any(rustix_use_libc, miri, not(all(target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\")))))))",
-          "tree": "target"
-        },
-        {
-          "name": "linux_raw_sys",
-          "package_key": "linux-raw-sys-0.12.1",
-          "kind": "normal",
-          "features": [
-            "auxvec",
-            "elf",
-            "errno",
-            "general",
-            "ioctl",
-            "no_std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(all(not(rustix_use_libc), not(miri), target_os = \"linux\", any(target_endian = \"little\", any(target_arch = \"s390x\", target_arch = \"powerpc\")), any(target_arch = \"arm\", all(target_arch = \"aarch64\", target_pointer_width = \"64\"), target_arch = \"riscv64\", all(rustix_use_experimental_asm, target_arch = \"powerpc\"), all(rustix_use_experimental_asm, target_arch = \"powerpc64\"), all(rustix_use_experimental_asm, target_arch = \"s390x\"), all(rustix_use_experimental_asm, target_arch = \"mips\"), all(rustix_use_experimental_asm, target_arch = \"mips32r6\"), all(rustix_use_experimental_asm, target_arch = \"mips64\"), all(rustix_use_experimental_asm, target_arch = \"mips64r6\"), target_arch = \"x86\", all(target_arch = \"x86_64\", target_pointer_width = \"64\"))))",
-          "tree": "target"
         }
       ],
       "build_dependencies": [],
@@ -53513,10 +53739,6 @@
           }
         ],
         "linux-raw-sys": [
-          {
-            "version": "0.12.1",
-            "rename": "linux_raw_sys"
-          },
           {
             "version": "0.12.1",
             "rename": "linux_raw_sys"
@@ -53556,10 +53778,6 @@
             }
           ],
           "linux-raw-sys": [
-            {
-              "version": "0.12.1",
-              "rename": "linux_raw_sys"
-            },
             {
               "version": "0.12.1",
               "rename": "linux_raw_sys"
@@ -53765,16 +53983,6 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "openssl_probe",
-          "package_key": "openssl-probe-0.1.6",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(all(unix, not(target_os = \"macos\")))",
-          "tree": "target"
-        },
-        {
           "name": "rustls_pemfile",
           "package_key": "rustls-pemfile-2.2.0",
           "kind": "normal",
@@ -53792,6 +54000,16 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "security_framework",
+          "package_key": "security-framework-2.11.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(target_os = \"macos\")",
           "tree": "target"
         }
       ],
@@ -53874,16 +54092,6 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "openssl_probe",
-          "package_key": "openssl-probe-0.2.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": "cfg(all(unix, not(target_os = \"macos\")))",
-          "tree": "target"
-        },
-        {
           "name": "pki_types",
           "package_key": "rustls-pki-types-1.14.1",
           "kind": "normal",
@@ -53893,6 +54101,16 @@
           "uses_default_features": true,
           "optional": false,
           "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "security_framework",
+          "package_key": "security-framework-3.7.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(target_os = \"macos\")",
           "tree": "target"
         }
       ],
@@ -54074,6 +54292,26 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
+          "name": "core_foundation",
+          "package_key": "core-foundation-0.10.1",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_vendor = \"apple\"))",
+          "tree": "target"
+        },
+        {
+          "name": "core_foundation_sys",
+          "package_key": "core-foundation-sys-0.8.7",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_vendor = \"apple\"))",
+          "tree": "target"
+        },
+        {
           "name": "log",
           "package_key": "log-0.4.35",
           "kind": "normal",
@@ -54096,43 +54334,23 @@
           "tree": "target"
         },
         {
-          "name": "rustls_native_certs",
-          "package_key": "rustls-native-certs-0.8.3",
+          "name": "security_framework",
+          "package_key": "security-framework-3.7.0",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
           "optional": false,
-          "target": "cfg(all(unix, not(target_os = \"android\"), not(target_vendor = \"apple\"), not(target_arch = \"wasm32\")))",
+          "target": "cfg(any(target_vendor = \"apple\"))",
           "tree": "target"
         },
         {
-          "name": "webpki",
-          "package_key": "rustls-webpki-0.103.15",
+          "name": "security_framework_sys",
+          "package_key": "security-framework-sys-2.17.0",
           "kind": "normal",
           "features": [],
-          "uses_default_features": false,
+          "uses_default_features": true,
           "optional": false,
-          "target": "cfg(all(unix, not(target_os = \"android\"), not(target_vendor = \"apple\"), not(target_arch = \"wasm32\")))",
-          "tree": "target"
-        },
-        {
-          "name": "webpki",
-          "package_key": "rustls-webpki-0.103.15",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(target_arch = \"wasm32\")",
-          "tree": "target"
-        },
-        {
-          "name": "webpki",
-          "package_key": "rustls-webpki-0.103.15",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": "cfg(target_os = \"android\")",
+          "target": "cfg(any(target_vendor = \"apple\"))",
           "tree": "target"
         }
       ],
@@ -54157,14 +54375,6 @@
           }
         ],
         "rustls-webpki": [
-          {
-            "version": "0.103.15",
-            "rename": "webpki"
-          },
-          {
-            "version": "0.103.15",
-            "rename": "webpki"
-          },
           {
             "version": "0.103.15",
             "rename": "webpki"
@@ -54207,14 +54417,6 @@
             }
           ],
           "rustls-webpki": [
-            {
-              "version": "0.103.15",
-              "rename": "webpki"
-            },
-            {
-              "version": "0.103.15",
-              "rename": "webpki"
-            },
             {
               "version": "0.103.15",
               "rename": "webpki"
@@ -56453,6 +56655,59 @@
         "preBuild": "export CARGO_CRATE_NAME=serde_yaml;"
       }
     },
+    "serdect-0.4.3": {
+      "name": "serdect",
+      "version": "0.4.3",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/serdect/serdect-0.4.3.crate",
+        "sha256": "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e",
+        "name_with_ext": "serdect-0.4.3.tar.gz"
+      },
+      "features": [
+        "alloc"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "base16ct",
+          "package_key": "base16ct-1.0.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "serde",
+          "package_key": "serde-1.0.229",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "serdect",
+        "version": "0.4.3",
+        "edition": "2024",
+        "features": [
+          "alloc"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=serdect;"
+      }
+    },
     "sha1-0.10.6": {
       "name": "sha1",
       "version": "0.10.6",
@@ -56523,6 +56778,79 @@
           "default",
           "std"
         ],
+        "crateRenames": {
+          "cfg-if": [
+            {
+              "version": "1.0.4",
+              "rename": "cfg_if"
+            }
+          ]
+        },
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=sha1;"
+      }
+    },
+    "sha1-0.11.0": {
+      "name": "sha1",
+      "version": "0.11.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/sha1/sha1-0.11.0.crate",
+        "sha256": "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214",
+        "name_with_ext": "sha1-0.11.0.tar.gz"
+      },
+      "features": [],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "cfg_if",
+          "package_key": "cfg-if-1.0.4",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "cpufeatures",
+          "package_key": "cpufeatures-0.3.0",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": "cfg(any(target_arch = \"aarch64\", target_arch = \"x86\", target_arch = \"x86_64\"))",
+          "tree": "target"
+        },
+        {
+          "name": "digest",
+          "package_key": "digest-0.11.3",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {
+        "cfg-if": [
+          {
+            "version": "1.0.4",
+            "rename": "cfg_if"
+          }
+        ]
+      },
+      "build_rust_crate_args": {
+        "crateName": "sha1",
+        "version": "0.11.0",
+        "edition": "2024",
         "crateRenames": {
           "cfg-if": [
             {
@@ -56678,7 +57006,8 @@
       "features": [
         "alloc",
         "default",
-        "oid"
+        "oid",
+        "zeroize"
       ],
       "proc_macro": false,
       "build_script": null,
@@ -56733,7 +57062,8 @@
         "features": [
           "alloc",
           "default",
-          "oid"
+          "oid",
+          "zeroize"
         ],
         "crateRenames": {
           "cfg-if": [
@@ -58274,9 +58604,42 @@
       },
       "features": [
         "alloc",
-        "digest",
-        "rand_core",
         "std"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "signature",
+        "version": "2.2.0",
+        "edition": "2021",
+        "features": [
+          "alloc",
+          "std"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=signature;"
+      }
+    },
+    "signature-3.0.0": {
+      "name": "signature",
+      "version": "3.0.0",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/signature/signature-3.0.0.crate",
+        "sha256": "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5",
+        "name_with_ext": "signature-3.0.0.tar.gz"
+      },
+      "features": [
+        "alloc",
+        "digest",
+        "rand_core"
       ],
       "proc_macro": false,
       "build_script": null,
@@ -58286,7 +58649,7 @@
       "runtime_dependencies": [
         {
           "name": "digest",
-          "package_key": "digest-0.10.7",
+          "package_key": "digest-0.11.3",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -58296,7 +58659,7 @@
         },
         {
           "name": "rand_core",
-          "package_key": "rand_core-0.6.4",
+          "package_key": "rand_core-0.10.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -58309,13 +58672,12 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "signature",
-        "version": "2.2.0",
-        "edition": "2021",
+        "version": "3.0.0",
+        "edition": "2024",
         "features": [
           "alloc",
           "digest",
-          "rand_core",
-          "std"
+          "rand_core"
         ],
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=signature;"
@@ -58637,7 +58999,6 @@
       },
       "features": [
         "alloc",
-        "pem",
         "std"
       ],
       "proc_macro": false,
@@ -58667,6 +59028,54 @@
         "edition": "2021",
         "features": [
           "alloc",
+          "std"
+        ],
+        "release": true,
+        "preBuild": "export CARGO_CRATE_NAME=spki;"
+      }
+    },
+    "spki-0.8.1": {
+      "name": "spki",
+      "version": "0.8.1",
+      "edition": "2024",
+      "source": {
+        "kind": "registry",
+        "url": "https://static.crates.io/crates/spki/spki-0.8.1.crate",
+        "sha256": "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9",
+        "name_with_ext": "spki-0.8.1.tar.gz"
+      },
+      "features": [
+        "alloc",
+        "pem",
+        "std"
+      ],
+      "proc_macro": false,
+      "build_script": null,
+      "links": null,
+      "binaries": [],
+      "lib_target": null,
+      "runtime_dependencies": [
+        {
+          "name": "der",
+          "package_key": "der-0.8.3",
+          "kind": "normal",
+          "features": [
+            "oid"
+          ],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        }
+      ],
+      "build_dependencies": [],
+      "crate_renames": {},
+      "build_rust_crate_args": {
+        "crateName": "spki",
+        "version": "0.8.1",
+        "edition": "2024",
+        "features": [
+          "alloc",
           "pem",
           "std"
         ],
@@ -58674,26 +59083,23 @@
         "preBuild": "export CARGO_CRATE_NAME=spki;"
       }
     },
-    "sqlx-0.8.6": {
+    "sqlx-0.9.1": {
       "name": "sqlx",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx/sqlx-0.8.6.crate",
-        "sha256": "1fefb893899429669dcdd979aff487bd78f4064e5e7907e4269081e0ef7d97dc",
-        "name_with_ext": "sqlx-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx/sqlx-0.9.1.crate",
+        "sha256": "edb1dddfbdfe5fb99dba0541a87b2edb8adbd59e45815db22d32d4fbbb8813dd",
+        "name_with_ext": "sqlx-0.9.1.tar.gz"
       },
       "features": [
         "_rt-tokio",
         "chrono",
-        "derive",
         "json",
-        "macros",
         "migrate",
         "postgres",
         "runtime-tokio",
-        "sqlx-macros",
         "sqlx-postgres",
         "tls-rustls",
         "tls-rustls-ring",
@@ -58708,11 +59114,10 @@
       "runtime_dependencies": [
         {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
           "features": [
-            "migrate",
-            "offline"
+            "migrate"
           ],
           "uses_default_features": true,
           "optional": false,
@@ -58720,18 +59125,8 @@
           "tree": "target"
         },
         {
-          "name": "sqlx_macros",
-          "package_key": "sqlx-macros-0.8.6",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": true,
-          "target": null,
-          "tree": "host"
-        },
-        {
           "name": "sqlx_postgres",
-          "package_key": "sqlx-postgres-0.8.6",
+          "package_key": "sqlx-postgres-0.9.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -58744,37 +59139,28 @@
       "crate_renames": {
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
-          }
-        ],
-        "sqlx-macros": [
-          {
-            "version": "0.8.6",
-            "rename": "sqlx_macros"
           }
         ],
         "sqlx-postgres": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_postgres"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "_rt-tokio",
           "chrono",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "runtime-tokio",
-          "sqlx-macros",
           "sqlx-postgres",
           "tls-rustls",
           "tls-rustls-ring",
@@ -58784,19 +59170,13 @@
         "crateRenames": {
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
-            }
-          ],
-          "sqlx-macros": [
-            {
-              "version": "0.8.6",
-              "rename": "sqlx_macros"
             }
           ],
           "sqlx-postgres": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_postgres"
             }
           ]
@@ -58805,15 +59185,15 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx;"
       }
     },
-    "sqlx-core-0.8.6": {
+    "sqlx-core-0.9.1": {
       "name": "sqlx-core",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-core/sqlx-core-0.8.6.crate",
-        "sha256": "ee6798b1838b6a0f69c007c133b8df5866302197e404e8b6ee8ed3e3a5e68dc6",
-        "name_with_ext": "sqlx-core-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-core/sqlx-core-0.9.1.crate",
+        "sha256": "c08f9787cc5aff062567dea2205f8ae37a617b04342633ab4f74944858ea6072",
+        "name_with_ext": "sqlx-core-0.9.1.tar.gz"
       },
       "features": [
         "_rt-tokio",
@@ -58846,7 +59226,7 @@
           "package_key": "base64-0.22.1",
           "kind": "normal",
           "features": [
-            "std"
+            "alloc"
           ],
           "uses_default_features": false,
           "optional": false,
@@ -58864,11 +59244,22 @@
           "tree": "target"
         },
         {
+          "name": "cfg_if",
+          "package_key": "cfg-if-1.0.4",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
           "name": "chrono",
           "package_key": "chrono-0.4.45",
           "kind": "normal",
           "features": [
-            "clock"
+            "clock",
+            "std"
           ],
           "uses_default_features": false,
           "optional": true,
@@ -58961,7 +59352,7 @@
         },
         {
           "name": "hashbrown",
-          "package_key": "hashbrown-0.15.5",
+          "package_key": "hashbrown-0.16.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -58971,7 +59362,7 @@
         },
         {
           "name": "hashlink",
-          "package_key": "hashlink-0.10.0",
+          "package_key": "hashlink-0.11.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -59005,16 +59396,6 @@
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "once_cell",
-          "package_key": "once_cell-1.21.4",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -59069,7 +59450,7 @@
         },
         {
           "name": "sha2",
-          "package_key": "sha2-0.10.9",
+          "package_key": "sha2-0.11.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -59091,8 +59472,10 @@
           "name": "thiserror",
           "package_key": "thiserror-2.0.21",
           "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
+          "features": [
+            "std"
+          ],
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -59160,7 +59543,7 @@
         },
         {
           "name": "webpki_roots",
-          "package_key": "webpki-roots-0.26.11",
+          "package_key": "webpki-roots-1.0.7",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -59171,6 +59554,12 @@
       ],
       "build_dependencies": [],
       "crate_renames": {
+        "cfg-if": [
+          {
+            "version": "1.0.4",
+            "rename": "cfg_if"
+          }
+        ],
         "crossbeam-queue": [
           {
             "version": "0.3.12",
@@ -59221,14 +59610,14 @@
         ],
         "webpki-roots": [
           {
-            "version": "0.26.11",
+            "version": "1.0.7",
             "rename": "webpki_roots"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-core",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "_rt-tokio",
@@ -59251,6 +59640,12 @@
           "webpki-roots"
         ],
         "crateRenames": {
+          "cfg-if": [
+            {
+              "version": "1.0.4",
+              "rename": "cfg_if"
+            }
+          ],
           "crossbeam-queue": [
             {
               "version": "0.3.12",
@@ -59301,7 +59696,7 @@
           ],
           "webpki-roots": [
             {
-              "version": "0.26.11",
+              "version": "1.0.7",
               "rename": "webpki_roots"
             }
           ]
@@ -59310,24 +59705,22 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx_core;"
       }
     },
-    "sqlx-macros-0.8.6": {
+    "sqlx-macros-0.9.1": {
       "name": "sqlx-macros",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-macros/sqlx-macros-0.8.6.crate",
-        "sha256": "a2d452988ccaacfbf5e0bdbc348fb91d7c8af5bee192173ac3636b5fb6e6715d",
-        "name_with_ext": "sqlx-macros-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-macros/sqlx-macros-0.9.1.crate",
+        "sha256": "bf62c58a1e7fd6031ee684eee21d07572f5aebe71c273a01ae4f04eeeba47c47",
+        "name_with_ext": "sqlx-macros-0.9.1.tar.gz"
       },
       "features": [
         "_rt-tokio",
         "_tls-rustls-ring-webpki",
         "chrono",
         "default",
-        "derive",
         "json",
-        "macros",
         "migrate",
         "postgres",
         "uuid"
@@ -59360,7 +59753,7 @@
         },
         {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
           "features": [
             "any"
@@ -59372,7 +59765,7 @@
         },
         {
           "name": "sqlx_macros_core",
-          "package_key": "sqlx-macros-core-0.8.6",
+          "package_key": "sqlx-macros-core-0.9.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -59404,29 +59797,27 @@
         ],
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
           }
         ],
         "sqlx-macros-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_macros_core"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-macros",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "_rt-tokio",
           "_tls-rustls-ring-webpki",
           "chrono",
           "default",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "uuid"
@@ -59440,13 +59831,13 @@
           ],
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
             }
           ],
           "sqlx-macros-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_macros_core"
             }
           ]
@@ -59456,24 +59847,22 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx_macros;"
       }
     },
-    "sqlx-macros-core-0.8.6": {
+    "sqlx-macros-core-0.9.1": {
       "name": "sqlx-macros-core",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-macros-core/sqlx-macros-core-0.8.6.crate",
-        "sha256": "19a9c1841124ac5a61741f96e1d9e2ec77424bf323962dd894bdb93f37d5219b",
-        "name_with_ext": "sqlx-macros-core-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-macros-core/sqlx-macros-core-0.9.1.crate",
+        "sha256": "c1ff75c9d609ac84aa8a3e0d92b5c0c54bf541a7f70db492fb40c9a4bea792c8",
+        "name_with_ext": "sqlx-macros-core-0.9.1.tar.gz"
       },
       "features": [
         "_rt-tokio",
         "_tls-rustls-ring-webpki",
         "chrono",
         "default",
-        "derive",
         "json",
-        "macros",
         "migrate",
         "postgres",
         "sqlx-postgres",
@@ -59486,6 +59875,16 @@
       "binaries": [],
       "lib_target": null,
       "runtime_dependencies": [
+        {
+          "name": "cfg_if",
+          "package_key": "cfg-if-1.0.4",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
         {
           "name": "dotenvy",
           "package_key": "dotenvy-0.15.7",
@@ -59519,16 +59918,6 @@
         {
           "name": "hex",
           "package_key": "hex-0.4.3",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "once_cell",
-          "package_key": "once_cell-1.21.4",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -59580,17 +59969,17 @@
         },
         {
           "name": "sha2",
-          "package_key": "sha2-0.10.9",
+          "package_key": "sha2-0.11.1",
           "kind": "normal",
           "features": [],
-          "uses_default_features": true,
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
         },
         {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
           "features": [
             "offline"
@@ -59602,7 +59991,7 @@
         },
         {
           "name": "sqlx_postgres",
-          "package_key": "sqlx-postgres-0.8.6",
+          "package_key": "sqlx-postgres-0.9.1",
           "kind": "normal",
           "features": [
             "migrate",
@@ -59659,6 +60048,12 @@
       ],
       "build_dependencies": [],
       "crate_renames": {
+        "cfg-if": [
+          {
+            "version": "1.0.4",
+            "rename": "cfg_if"
+          }
+        ],
         "proc-macro2": [
           {
             "version": "1.0.106",
@@ -59667,29 +60062,27 @@
         ],
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
           }
         ],
         "sqlx-postgres": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_postgres"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-macros-core",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "_rt-tokio",
           "_tls-rustls-ring-webpki",
           "chrono",
           "default",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "sqlx-postgres",
@@ -59697,6 +60090,12 @@
           "uuid"
         ],
         "crateRenames": {
+          "cfg-if": [
+            {
+              "version": "1.0.4",
+              "rename": "cfg_if"
+            }
+          ],
           "proc-macro2": [
             {
               "version": "1.0.106",
@@ -59705,13 +60104,13 @@
           ],
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
             }
           ],
           "sqlx-postgres": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_postgres"
             }
           ]
@@ -59720,15 +60119,15 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx_macros_core;"
       }
     },
-    "sqlx-mysql-0.8.6": {
+    "sqlx-mysql-0.9.1": {
       "name": "sqlx-mysql",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-mysql/sqlx-mysql-0.8.6.crate",
-        "sha256": "aa003f0038df784eb8fecbbac13affe3da23b45194bd57dba231c8f48199c526",
-        "name_with_ext": "sqlx-mysql-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-mysql/sqlx-mysql-0.9.1.crate",
+        "sha256": "19eeb93b96eb10a3a59dfb436f3daf87d2fc41168ed9e9dc153ec8257dd6a761",
+        "name_with_ext": "sqlx-mysql-0.9.1.tar.gz"
       },
       "features": [
         "chrono",
@@ -59745,34 +60144,10 @@
       "lib_target": null,
       "runtime_dependencies": [
         {
-          "name": "atoi",
-          "package_key": "atoi-2.0.0",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "base64",
-          "package_key": "base64-0.22.1",
-          "kind": "normal",
-          "features": [
-            "std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "bitflags",
           "package_key": "bitflags-2.11.1",
           "kind": "normal",
-          "features": [
-            "serde"
-          ],
+          "features": [],
           "uses_default_features": false,
           "optional": false,
           "target": null,
@@ -59819,16 +60194,16 @@
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
         {
           "name": "digest",
-          "package_key": "digest-0.10.7",
+          "package_key": "digest-0.11.3",
           "kind": "normal",
           "features": [
-            "std"
+            "alloc"
           ],
           "uses_default_features": false,
           "optional": false,
@@ -59840,7 +60215,7 @@
           "package_key": "dotenvy-0.15.7",
           "kind": "normal",
           "features": [],
-          "uses_default_features": true,
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -59856,35 +60231,11 @@
           "tree": "target"
         },
         {
-          "name": "futures_channel",
-          "package_key": "futures-channel-0.3.34",
-          "kind": "normal",
-          "features": [
-            "alloc",
-            "sink",
-            "std"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "futures_core",
           "package_key": "futures-core-0.3.34",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "futures_io",
-          "package_key": "futures-io-0.3.34",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -59914,46 +60265,6 @@
           "tree": "target"
         },
         {
-          "name": "hex",
-          "package_key": "hex-0.4.3",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "hkdf",
-          "package_key": "hkdf-0.12.4",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "hmac",
-          "package_key": "hmac-0.12.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "itoa",
-          "package_key": "itoa-1.0.18",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "log",
           "package_key": "log-0.4.35",
           "kind": "normal",
@@ -59964,61 +60275,8 @@
           "tree": "target"
         },
         {
-          "name": "md5",
-          "package_key": "md-5-0.10.6",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "memchr",
-          "package_key": "memchr-2.8.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "once_cell",
-          "package_key": "once_cell-1.21.4",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "percent_encoding",
           "package_key": "percent-encoding-2.3.2",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "rand",
-          "package_key": "rand-0.8.6",
-          "kind": "normal",
-          "features": [
-            "std",
-            "std_rng"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "rsa",
-          "package_key": "rsa-0.9.10",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -60038,7 +60296,7 @@
         },
         {
           "name": "sha1",
-          "package_key": "sha1-0.10.6",
+          "package_key": "sha1-0.11.0",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -60048,7 +60306,7 @@
         },
         {
           "name": "sha2",
-          "package_key": "sha2-0.10.9",
+          "package_key": "sha2-0.11.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -60057,28 +60315,8 @@
           "tree": "target"
         },
         {
-          "name": "smallvec",
-          "package_key": "smallvec-1.15.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "stringprep",
-          "package_key": "stringprep-0.1.5",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -60090,8 +60328,10 @@
           "name": "thiserror",
           "package_key": "thiserror-2.0.21",
           "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
+          "features": [
+            "std"
+          ],
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -60117,36 +60357,14 @@
           "optional": true,
           "target": null,
           "tree": "target"
-        },
-        {
-          "name": "whoami",
-          "package_key": "whoami-1.6.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
         }
       ],
       "build_dependencies": [],
       "crate_renames": {
-        "futures-channel": [
-          {
-            "version": "0.3.34",
-            "rename": "futures_channel"
-          }
-        ],
         "futures-core": [
           {
             "version": "0.3.34",
             "rename": "futures_core"
-          }
-        ],
-        "futures-io": [
-          {
-            "version": "0.3.34",
-            "rename": "futures_io"
           }
         ],
         "futures-util": [
@@ -60161,12 +60379,6 @@
             "rename": "generic_array"
           }
         ],
-        "md-5": [
-          {
-            "version": "0.10.6",
-            "rename": "md5"
-          }
-        ],
         "percent-encoding": [
           {
             "version": "2.3.2",
@@ -60175,14 +60387,14 @@
         ],
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-mysql",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "chrono",
@@ -60193,22 +60405,10 @@
           "uuid"
         ],
         "crateRenames": {
-          "futures-channel": [
-            {
-              "version": "0.3.34",
-              "rename": "futures_channel"
-            }
-          ],
           "futures-core": [
             {
               "version": "0.3.34",
               "rename": "futures_core"
-            }
-          ],
-          "futures-io": [
-            {
-              "version": "0.3.34",
-              "rename": "futures_io"
             }
           ],
           "futures-util": [
@@ -60223,12 +60423,6 @@
               "rename": "generic_array"
             }
           ],
-          "md-5": [
-            {
-              "version": "0.10.6",
-              "rename": "md5"
-            }
-          ],
           "percent-encoding": [
             {
               "version": "2.3.2",
@@ -60237,7 +60431,7 @@
           ],
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
             }
           ]
@@ -60246,15 +60440,15 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx_mysql;"
       }
     },
-    "sqlx-postgres-0.8.6": {
+    "sqlx-postgres-0.9.1": {
       "name": "sqlx-postgres",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-postgres/sqlx-postgres-0.8.6.crate",
-        "sha256": "db58fcd5a53cf07c184b154801ff91347e4c30d17a3562a635ff028ad5deda46",
-        "name_with_ext": "sqlx-postgres-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-postgres/sqlx-postgres-0.9.1.crate",
+        "sha256": "b0e9e02f764a1fe640eeefc8eb33eeddd274204654ec9f2db8ff851a1dee2364",
+        "name_with_ext": "sqlx-postgres-0.9.1.tar.gz"
       },
       "features": [
         "chrono",
@@ -60284,7 +60478,7 @@
           "package_key": "base64-0.22.1",
           "kind": "normal",
           "features": [
-            "std"
+            "alloc"
           ],
           "uses_default_features": false,
           "optional": false,
@@ -60332,7 +60526,7 @@
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
@@ -60396,7 +60590,7 @@
         },
         {
           "name": "hkdf",
-          "package_key": "hkdf-0.12.4",
+          "package_key": "hkdf-0.13.0",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -60406,22 +60600,10 @@
         },
         {
           "name": "hmac",
-          "package_key": "hmac-0.12.1",
-          "kind": "normal",
-          "features": [
-            "reset"
-          ],
-          "uses_default_features": false,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
-          "name": "home",
-          "package_key": "home-0.5.12",
+          "package_key": "hmac-0.13.0",
           "kind": "normal",
           "features": [],
-          "uses_default_features": true,
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -60448,7 +60630,7 @@
         },
         {
           "name": "md5",
-          "package_key": "md-5-0.10.6",
+          "package_key": "md-5-0.11.0",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -60467,22 +60649,11 @@
           "tree": "target"
         },
         {
-          "name": "once_cell",
-          "package_key": "once_cell-1.21.4",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "rand",
-          "package_key": "rand-0.8.6",
+          "package_key": "rand-0.10.3",
           "kind": "normal",
           "features": [
-            "std",
-            "std_rng"
+            "thread_rng"
           ],
           "uses_default_features": false,
           "optional": false,
@@ -60497,7 +60668,7 @@
             "derive"
           ],
           "uses_default_features": true,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
@@ -60509,13 +60680,13 @@
             "raw_value"
           ],
           "uses_default_features": true,
-          "optional": false,
+          "optional": true,
           "target": null,
           "tree": "target"
         },
         {
           "name": "sha2",
-          "package_key": "sha2-0.10.9",
+          "package_key": "sha2-0.11.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -60527,9 +60698,7 @@
           "name": "smallvec",
           "package_key": "smallvec-1.15.1",
           "kind": "normal",
-          "features": [
-            "serde"
-          ],
+          "features": [],
           "uses_default_features": true,
           "optional": false,
           "target": null,
@@ -60537,11 +60706,9 @@
         },
         {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
-          "features": [
-            "json"
-          ],
+          "features": [],
           "uses_default_features": true,
           "optional": false,
           "target": null,
@@ -60561,8 +60728,10 @@
           "name": "thiserror",
           "package_key": "thiserror-2.0.21",
           "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
+          "features": [
+            "std"
+          ],
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -60591,9 +60760,11 @@
         },
         {
           "name": "whoami",
-          "package_key": "whoami-1.6.1",
+          "package_key": "whoami-2.1.3",
           "kind": "normal",
-          "features": [],
+          "features": [
+            "std"
+          ],
           "uses_default_features": false,
           "optional": false,
           "target": null,
@@ -60622,20 +60793,20 @@
         ],
         "md-5": [
           {
-            "version": "0.10.6",
+            "version": "0.11.0",
             "rename": "md5"
           }
         ],
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-postgres",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "chrono",
@@ -60665,13 +60836,13 @@
           ],
           "md-5": [
             {
-              "version": "0.10.6",
+              "version": "0.11.0",
               "rename": "md5"
             }
           ],
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
             }
           ]
@@ -60680,15 +60851,15 @@
         "preBuild": "export CARGO_CRATE_NAME=sqlx_postgres;"
       }
     },
-    "sqlx-sqlite-0.8.6": {
+    "sqlx-sqlite-0.9.1": {
       "name": "sqlx-sqlite",
-      "version": "0.8.6",
+      "version": "0.9.1",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/sqlx-sqlite/sqlx-sqlite-0.8.6.crate",
-        "sha256": "c2d12fe70b2c1b4401038055f90f151b78208de1f9f89a7dbfd41587a10c3eea",
-        "name_with_ext": "sqlx-sqlite-0.8.6.tar.gz"
+        "url": "https://static.crates.io/crates/sqlx-sqlite/sqlx-sqlite-0.9.1.crate",
+        "sha256": "88b6b78a34ddcb1db4046d462db8f79cee811019d7297b99fca8fac5de26672e",
+        "name_with_ext": "sqlx-sqlite-0.9.1.tar.gz"
       },
       "features": [
         "chrono",
@@ -60729,12 +60900,22 @@
         },
         {
           "name": "flume",
-          "package_key": "flume-0.11.1",
+          "package_key": "flume-0.12.0",
           "kind": "normal",
           "features": [
             "async"
           ],
           "uses_default_features": false,
+          "optional": false,
+          "target": null,
+          "tree": "target"
+        },
+        {
+          "name": "form_urlencoded",
+          "package_key": "form_urlencoded-1.2.2",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": true,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -60802,7 +60983,6 @@
           "kind": "normal",
           "features": [
             "pkg-config",
-            "unlock_notify",
             "vcpkg"
           ],
           "uses_default_features": false,
@@ -60843,18 +61023,8 @@
           "tree": "target"
         },
         {
-          "name": "serde_urlencoded",
-          "package_key": "serde_urlencoded-0.7.1",
-          "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
-          "optional": false,
-          "target": null,
-          "tree": "target"
-        },
-        {
           "name": "sqlx_core",
-          "package_key": "sqlx-core-0.8.6",
+          "package_key": "sqlx-core-0.9.1",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -60866,8 +61036,10 @@
           "name": "thiserror",
           "package_key": "thiserror-2.0.21",
           "kind": "normal",
-          "features": [],
-          "uses_default_features": true,
+          "features": [
+            "std"
+          ],
+          "uses_default_features": false,
           "optional": false,
           "target": null,
           "tree": "target"
@@ -60951,14 +61123,14 @@
         ],
         "sqlx-core": [
           {
-            "version": "0.8.6",
+            "version": "0.9.1",
             "rename": "sqlx_core"
           }
         ]
       },
       "build_rust_crate_args": {
         "crateName": "sqlx-sqlite",
-        "version": "0.8.6",
+        "version": "0.9.1",
         "edition": "2021",
         "features": [
           "chrono",
@@ -61013,7 +61185,7 @@
           ],
           "sqlx-core": [
             {
-              "version": "0.8.6",
+              "version": "0.9.1",
               "rename": "sqlx_core"
             }
           ]
@@ -69640,29 +69812,73 @@
         "preBuild": "export CARGO_CRATE_NAME=which;"
       }
     },
-    "whoami-1.6.1": {
+    "whoami-2.1.3": {
       "name": "whoami",
-      "version": "1.6.1",
-      "edition": "2018",
+      "version": "2.1.3",
+      "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/whoami/whoami-1.6.1.crate",
-        "sha256": "5d4a4db5077702ca3015d3d02d74974948aba2ad9e12ab7df718ee64ccd7e97d",
-        "name_with_ext": "whoami-1.6.1.tar.gz"
+        "url": "https://static.crates.io/crates/whoami/whoami-2.1.3.crate",
+        "sha256": "626c4bac6755d76ffc12cb01b2eac751db1996b9e0041de9aa02c8c211ddc82c",
+        "name_with_ext": "whoami-2.1.3.tar.gz"
       },
-      "features": [],
+      "features": [
+        "std"
+      ],
       "proc_macro": false,
       "build_script": null,
       "links": null,
       "binaries": [],
       "lib_target": null,
-      "runtime_dependencies": [],
+      "runtime_dependencies": [
+        {
+          "name": "libc",
+          "package_key": "libc-0.2.191",
+          "kind": "normal",
+          "features": [],
+          "uses_default_features": false,
+          "optional": true,
+          "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+          "tree": "target"
+        },
+        {
+          "name": "objc2_system_configuration",
+          "package_key": "objc2-system-configuration-0.3.2",
+          "kind": "normal",
+          "features": [
+            "SCDynamicStore",
+            "SCDynamicStoreCopySpecific"
+          ],
+          "uses_default_features": false,
+          "optional": true,
+          "target": "cfg(target_vendor = \"apple\")",
+          "tree": "target"
+        }
+      ],
       "build_dependencies": [],
-      "crate_renames": {},
+      "crate_renames": {
+        "objc2-system-configuration": [
+          {
+            "version": "0.3.2",
+            "rename": "objc2_system_configuration"
+          }
+        ]
+      },
       "build_rust_crate_args": {
         "crateName": "whoami",
-        "version": "1.6.1",
-        "edition": "2018",
+        "version": "2.1.3",
+        "edition": "2021",
+        "features": [
+          "std"
+        ],
+        "crateRenames": {
+          "objc2-system-configuration": [
+            {
+              "version": "0.3.2",
+              "rename": "objc2_system_configuration"
+            }
+          ]
+        },
         "release": true,
         "preBuild": "export CARGO_CRATE_NAME=whoami;"
       }
@@ -73465,6 +73681,13 @@
         "build_dependencies": [],
         "features": []
       },
+      "base16ct-1.0.0": {
+        "runtime_dependencies": [],
+        "build_dependencies": [],
+        "features": [
+          "alloc"
+        ]
+      },
       "base64-0.22.1": {
         "runtime_dependencies": [],
         "build_dependencies": [],
@@ -73721,10 +73944,22 @@
             "optional": false,
             "target": null,
             "tree": "target"
+          },
+          {
+            "name": "zeroize",
+            "package_key": "zeroize-1.8.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": []
+        "features": [
+          "zeroize"
+        ]
       },
       "blue-lang-bidama-0.0.214": {
         "runtime_dependencies": [
@@ -75084,6 +75319,11 @@
         "build_dependencies": [],
         "features": []
       },
+      "cmov-0.5.4": {
+        "runtime_dependencies": [],
+        "build_dependencies": [],
+        "features": []
+      },
       "cofre-fs-0.1.32": {
         "runtime_dependencies": [],
         "build_dependencies": [],
@@ -75408,6 +75648,11 @@
         "build_dependencies": [],
         "features": []
       },
+      "cpubits-0.1.1": {
+        "runtime_dependencies": [],
+        "build_dependencies": [],
+        "features": []
+      },
       "crc-3.4.0": {
         "runtime_dependencies": [
           {
@@ -75526,6 +75771,79 @@
           "std"
         ]
       },
+      "crypto-bigint-0.7.12": {
+        "runtime_dependencies": [
+          {
+            "name": "cpubits",
+            "package_key": "cpubits-0.1.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "ctutils",
+            "package_key": "ctutils-0.4.9",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "getrandom",
+            "package_key": "getrandom-0.4.2",
+            "kind": "normal",
+            "features": [
+              "sys_rng"
+            ],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "num_traits",
+            "package_key": "num-traits-0.2.19",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "rand_core",
+            "package_key": "rand_core-0.10.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "zeroize",
+            "package_key": "zeroize-1.8.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "getrandom",
+          "rand_core",
+          "zeroize"
+        ]
+      },
       "crypto-common-0.1.7": {
         "runtime_dependencies": [
           {
@@ -75559,8 +75877,77 @@
       "crypto-common-0.2.2": {
         "runtime_dependencies": [
           {
+            "name": "getrandom",
+            "package_key": "getrandom-0.4.2",
+            "kind": "normal",
+            "features": [
+              "sys_rng"
+            ],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "hybrid_array",
             "package_key": "hybrid-array-0.4.15",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "rand_core",
+            "package_key": "rand_core-0.10.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "getrandom",
+          "rand_core"
+        ]
+      },
+      "crypto-primes-0.7.2": {
+        "runtime_dependencies": [
+          {
+            "name": "crypto_bigint",
+            "package_key": "crypto-bigint-0.7.12",
+            "kind": "normal",
+            "features": [
+              "rand_core"
+            ],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "rand_core",
+            "package_key": "rand_core-0.10.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
+      },
+      "ctutils-0.4.9": {
+        "runtime_dependencies": [
+          {
+            "name": "cmov",
+            "package_key": "cmov-0.5.4",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -76475,8 +76862,39 @@
             "tree": "target"
           },
           {
+            "name": "zeroize",
+            "package_key": "zeroize-1.8.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "oid",
+          "std",
+          "zeroize"
+        ]
+      },
+      "der-0.8.3": {
+        "runtime_dependencies": [
+          {
+            "name": "const_oid",
+            "package_key": "const-oid-0.10.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "pem_rfc7468",
-            "package_key": "pem-rfc7468-0.7.0",
+            "package_key": "pem-rfc7468-1.0.0",
             "kind": "normal",
             "features": [
               "alloc"
@@ -76660,16 +77078,6 @@
             "tree": "target"
           },
           {
-            "name": "const_oid",
-            "package_key": "const-oid-0.9.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "crypto_common",
             "package_key": "crypto-common-0.1.7",
             "kind": "normal",
@@ -76694,11 +77102,9 @@
         "features": [
           "alloc",
           "block-buffer",
-          "const-oid",
           "core-api",
           "default",
           "mac",
-          "oid",
           "std",
           "subtle"
         ]
@@ -76734,6 +77140,26 @@
             "optional": false,
             "target": null,
             "tree": "target"
+          },
+          {
+            "name": "ctutils",
+            "package_key": "ctutils-0.4.9",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "zeroize",
+            "package_key": "zeroize-1.8.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
           }
         ],
         "build_dependencies": [],
@@ -76741,7 +77167,9 @@
           "alloc",
           "block-api",
           "default",
-          "oid"
+          "mac",
+          "oid",
+          "zeroize"
         ]
       },
       "directories-6.0.0": {
@@ -77455,7 +77883,7 @@
           "ratio"
         ]
       },
-      "flume-0.11.1": {
+      "flume-0.12.0": {
         "runtime_dependencies": [
           {
             "name": "futures_core",
@@ -80623,7 +81051,7 @@
           },
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.16.1",
+            "package_key": "hashbrown-0.17.1",
             "kind": "normal",
             "features": [
               "default-hasher",
@@ -83872,21 +84300,32 @@
         ]
       },
       "hashbrown-0.17.1": {
-        "runtime_dependencies": [],
+        "runtime_dependencies": [
+          {
+            "name": "foldhash",
+            "package_key": "foldhash-0.2.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          }
+        ],
         "build_dependencies": [],
         "features": [
+          "default-hasher",
           "inline-more"
         ]
       },
-      "hashlink-0.10.0": {
+      "hashlink-0.11.1": {
         "runtime_dependencies": [
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.15.5",
+            "package_key": "hashbrown-0.16.1",
             "kind": "normal",
             "features": [
-              "default-hasher",
-              "inline-more"
+              "default-hasher"
             ],
             "uses_default_features": false,
             "optional": false,
@@ -84095,11 +84534,11 @@
           "std"
         ]
       },
-      "hkdf-0.12.4": {
+      "hkdf-0.13.0": {
         "runtime_dependencies": [
           {
             "name": "hmac",
-            "package_key": "hmac-0.12.1",
+            "package_key": "hmac-0.13.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84127,8 +84566,26 @@
           }
         ],
         "build_dependencies": [],
+        "features": []
+      },
+      "hmac-0.13.0": {
+        "runtime_dependencies": [
+          {
+            "name": "digest",
+            "package_key": "digest-0.11.3",
+            "kind": "normal",
+            "features": [
+              "mac"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
         "features": [
-          "reset"
+          "zeroize"
         ]
       },
       "home-0.5.12": {
@@ -87072,25 +87529,9 @@
         "features": []
       },
       "lazy_static-1.5.0": {
-        "runtime_dependencies": [
-          {
-            "name": "spin",
-            "package_key": "spin-0.9.8",
-            "kind": "normal",
-            "features": [
-              "once"
-            ],
-            "uses_default_features": false,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          }
-        ],
+        "runtime_dependencies": [],
         "build_dependencies": [],
-        "features": [
-          "spin",
-          "spin_no_std"
-        ]
+        "features": []
       },
       "lib-ruby-parser-4.0.6+ruby-3.1.2": {
         "runtime_dependencies": [
@@ -87152,27 +87593,9 @@
         "build_dependencies": [],
         "features": []
       },
-      "libm-0.2.16": {
-        "runtime_dependencies": [],
-        "build_dependencies": [],
-        "features": [
-          "arch",
-          "default"
-        ]
-      },
       "libsqlite3-sys-0.30.1": {
         "runtime_dependencies": [],
         "build_dependencies": [
-          {
-            "name": "cc",
-            "package_key": "cc-1.2.62",
-            "kind": "build",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "host"
-          },
           {
             "name": "pkg_config",
             "package_key": "pkg-config-0.3.33",
@@ -87195,13 +87618,7 @@
           }
         ],
         "features": [
-          "bundled",
-          "bundled_bindings",
-          "cc",
-          "default",
-          "min_sqlite_version_3_14_0",
           "pkg-config",
-          "unlock_notify",
           "vcpkg"
         ]
       },
@@ -90145,6 +90562,32 @@
           "std"
         ]
       },
+      "md-5-0.11.0": {
+        "runtime_dependencies": [
+          {
+            "name": "cfg_if",
+            "package_key": "cfg-if-1.0.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "digest",
+            "package_key": "digest-0.11.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
+      },
       "memchr-2.8.1": {
         "runtime_dependencies": [],
         "build_dependencies": [],
@@ -90422,168 +90865,9 @@
           "std"
         ]
       },
-      "num-bigint-dig-0.8.6": {
-        "runtime_dependencies": [
-          {
-            "name": "lazy_static",
-            "package_key": "lazy_static-1.5.0",
-            "kind": "normal",
-            "features": [
-              "spin_no_std"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "libm",
-            "package_key": "libm-0.2.16",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "num_integer",
-            "package_key": "num-integer-0.1.46",
-            "kind": "normal",
-            "features": [
-              "i128"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "num_iter",
-            "package_key": "num-iter-0.1.45",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "num_traits",
-            "package_key": "num-traits-0.2.19",
-            "kind": "normal",
-            "features": [
-              "i128"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "rand",
-            "package_key": "rand-0.8.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "zeroize",
-            "package_key": "zeroize-1.8.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "i128",
-          "prime",
-          "rand",
-          "u64_digit",
-          "zeroize"
-        ]
-      },
       "num-conv-0.2.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
-        "features": []
-      },
-      "num-integer-0.1.46": {
-        "runtime_dependencies": [
-          {
-            "name": "num_traits",
-            "package_key": "num-traits-0.2.19",
-            "kind": "normal",
-            "features": [
-              "i128"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "i128"
-        ]
-      },
-      "num-iter-0.1.45": {
-        "runtime_dependencies": [
-          {
-            "name": "num_integer",
-            "package_key": "num-integer-0.1.46",
-            "kind": "normal",
-            "features": [
-              "i128"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "num_traits",
-            "package_key": "num-traits-0.2.19",
-            "kind": "normal",
-            "features": [
-              "i128"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [
-          {
-            "name": "autocfg",
-            "package_key": "autocfg-1.5.1",
-            "kind": "build",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "host"
-          }
-        ],
         "features": []
       },
       "num-modular-0.6.1": {
@@ -90610,18 +90894,7 @@
         ]
       },
       "num-traits-0.2.19": {
-        "runtime_dependencies": [
-          {
-            "name": "libm",
-            "package_key": "libm-0.2.16",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          }
-        ],
+        "runtime_dependencies": [],
         "build_dependencies": [
           {
             "name": "autocfg",
@@ -90636,8 +90909,6 @@
         ],
         "features": [
           "default",
-          "i128",
-          "libm",
           "std"
         ]
       },
@@ -91814,18 +92085,6 @@
             "tree": "target"
           },
           {
-            "name": "libsqlite3_sys",
-            "package_key": "libsqlite3-sys-0.30.1",
-            "kind": "normal",
-            "features": [
-              "bundled"
-            ],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "magma_apply",
             "package_key": "magma-apply-0.1.49-fd681b90847f8409db2be20a5a9fffd8cdd9cc10",
             "kind": "normal",
@@ -92227,12 +92486,11 @@
           },
           {
             "name": "sqlx",
-            "package_key": "sqlx-0.8.6",
+            "package_key": "sqlx-0.9.1",
             "kind": "normal",
             "features": [
               "chrono",
               "json",
-              "macros",
               "migrate",
               "postgres",
               "runtime-tokio",
@@ -93003,7 +93261,7 @@
           "std"
         ]
       },
-      "pem-rfc7468-0.7.0": {
+      "pem-rfc7468-1.0.0": {
         "runtime_dependencies": [
           {
             "name": "base64ct",
@@ -93432,11 +93690,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "pkcs1-0.7.5": {
+      "pkcs1-0.8.0": {
         "runtime_dependencies": [
           {
             "name": "der",
-            "package_key": "der-0.7.10",
+            "package_key": "der-0.8.3",
             "kind": "normal",
             "features": [
               "oid"
@@ -93447,18 +93705,8 @@
             "tree": "target"
           },
           {
-            "name": "pkcs8",
-            "package_key": "pkcs8-0.10.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "spki",
-            "package_key": "spki-0.7.3",
+            "package_key": "spki-0.8.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -93471,7 +93719,6 @@
         "features": [
           "alloc",
           "pem",
-          "pkcs8",
           "std",
           "zeroize"
         ]
@@ -93493,6 +93740,37 @@
           {
             "name": "spki",
             "package_key": "spki-0.7.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "std"
+        ]
+      },
+      "pkcs8-0.11.0": {
+        "runtime_dependencies": [
+          {
+            "name": "der",
+            "package_key": "der-0.8.3",
+            "kind": "normal",
+            "features": [
+              "oid"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "spki",
+            "package_key": "spki-0.8.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -96806,11 +97084,46 @@
           "std"
         ]
       },
-      "rsa-0.9.10": {
+      "rsa-0.10.0": {
         "runtime_dependencies": [
           {
             "name": "const_oid",
-            "package_key": "const-oid-0.9.6",
+            "package_key": "const-oid-0.10.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crypto_bigint",
+            "package_key": "crypto-bigint-0.7.12",
+            "kind": "normal",
+            "features": [
+              "alloc",
+              "zeroize"
+            ],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crypto_common",
+            "package_key": "crypto-common-0.2.2",
+            "kind": "normal",
+            "features": [
+              "rand_core"
+            ],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crypto_primes",
+            "package_key": "crypto-primes-0.7.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -96820,7 +97133,7 @@
           },
           {
             "name": "digest",
-            "package_key": "digest-0.10.7",
+            "package_key": "digest-0.11.3",
             "kind": "normal",
             "features": [
               "alloc",
@@ -96832,12 +97145,10 @@
             "tree": "target"
           },
           {
-            "name": "num_bigint",
-            "package_key": "num-bigint-dig-0.8.6",
+            "name": "hmac",
+            "package_key": "hmac-0.13.0",
             "kind": "normal",
             "features": [
-              "i128",
-              "prime",
               "zeroize"
             ],
             "uses_default_features": false,
@@ -96846,57 +97157,49 @@
             "tree": "target"
           },
           {
-            "name": "num_integer",
-            "package_key": "num-integer-0.1.46",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "num_traits",
-            "package_key": "num-traits-0.2.19",
-            "kind": "normal",
-            "features": [
-              "libm"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "pkcs1",
-            "package_key": "pkcs1-0.7.5",
+            "package_key": "pkcs1-0.8.0",
             "kind": "normal",
             "features": [
               "alloc",
-              "pkcs8"
+              "pem"
             ],
             "uses_default_features": false,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
           {
             "name": "pkcs8",
-            "package_key": "pkcs8-0.10.2",
+            "package_key": "pkcs8-0.11.0",
             "kind": "normal",
             "features": [
-              "alloc"
+              "alloc",
+              "pem"
             ],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "rand_core",
+            "package_key": "rand_core-0.10.1",
+            "kind": "normal",
+            "features": [],
             "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
           },
           {
-            "name": "rand_core",
-            "package_key": "rand_core-0.6.4",
+            "name": "sha2",
+            "package_key": "sha2-0.11.1",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "oid",
+              "zeroize"
+            ],
             "uses_default_features": false,
             "optional": false,
             "target": null,
@@ -96904,7 +97207,7 @@
           },
           {
             "name": "signature",
-            "package_key": "signature-2.2.0",
+            "package_key": "signature-3.0.0",
             "kind": "normal",
             "features": [
               "alloc",
@@ -96918,23 +97221,13 @@
           },
           {
             "name": "spki",
-            "package_key": "spki-0.7.3",
+            "package_key": "spki-0.8.1",
             "kind": "normal",
             "features": [
               "alloc"
             ],
             "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "subtle",
-            "package_key": "subtle-2.6.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
@@ -96954,9 +97247,9 @@
         "build_dependencies": [],
         "features": [
           "default",
-          "pem",
-          "std",
-          "u64_digit"
+          "encoding",
+          "getrandom",
+          "std"
         ]
       },
       "rstest-0.24.0": {
@@ -98257,6 +98550,34 @@
         "build_dependencies": [],
         "features": []
       },
+      "serdect-0.4.3": {
+        "runtime_dependencies": [
+          {
+            "name": "base16ct",
+            "package_key": "base16ct-1.0.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "serde",
+            "package_key": "serde-1.0.229",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc"
+        ]
+      },
       "sha1-0.10.6": {
         "runtime_dependencies": [
           {
@@ -98296,6 +98617,42 @@
           "default",
           "std"
         ]
+      },
+      "sha1-0.11.0": {
+        "runtime_dependencies": [
+          {
+            "name": "cfg_if",
+            "package_key": "cfg-if-1.0.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "cpufeatures",
+            "package_key": "cpufeatures-0.3.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": "cfg(any(target_arch = \"aarch64\", target_arch = \"x86\", target_arch = \"x86_64\"))",
+            "tree": "target"
+          },
+          {
+            "name": "digest",
+            "package_key": "digest-0.11.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
       },
       "sha1-checked-0.10.0": {
         "runtime_dependencies": [
@@ -98401,7 +98758,8 @@
         "features": [
           "alloc",
           "default",
-          "oid"
+          "oid",
+          "zeroize"
         ]
       },
       "sharded-slab-0.1.7": {
@@ -99192,10 +99550,18 @@
         "features": []
       },
       "signature-2.2.0": {
+        "runtime_dependencies": [],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "std"
+        ]
+      },
+      "signature-3.0.0": {
         "runtime_dependencies": [
           {
             "name": "digest",
-            "package_key": "digest-0.10.7",
+            "package_key": "digest-0.11.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -99205,7 +99571,7 @@
           },
           {
             "name": "rand_core",
-            "package_key": "rand_core-0.6.4",
+            "package_key": "rand_core-0.10.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -99218,8 +99584,7 @@
         "features": [
           "alloc",
           "digest",
-          "rand_core",
-          "std"
+          "rand_core"
         ]
       },
       "simd-adler32-0.3.10": {
@@ -99344,19 +99709,39 @@
         "build_dependencies": [],
         "features": [
           "alloc",
+          "std"
+        ]
+      },
+      "spki-0.8.1": {
+        "runtime_dependencies": [
+          {
+            "name": "der",
+            "package_key": "der-0.8.3",
+            "kind": "normal",
+            "features": [
+              "oid"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
           "pem",
           "std"
         ]
       },
-      "sqlx-0.8.6": {
+      "sqlx-0.9.1": {
         "runtime_dependencies": [
           {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
             "features": [
-              "migrate",
-              "offline"
+              "migrate"
             ],
             "uses_default_features": true,
             "optional": false,
@@ -99364,18 +99749,8 @@
             "tree": "target"
           },
           {
-            "name": "sqlx_macros",
-            "package_key": "sqlx-macros-0.8.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "host"
-          },
-          {
             "name": "sqlx_postgres",
-            "package_key": "sqlx-postgres-0.8.6",
+            "package_key": "sqlx-postgres-0.9.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99388,13 +99763,10 @@
         "features": [
           "_rt-tokio",
           "chrono",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "runtime-tokio",
-          "sqlx-macros",
           "sqlx-postgres",
           "tls-rustls",
           "tls-rustls-ring",
@@ -99402,14 +99774,14 @@
           "uuid"
         ]
       },
-      "sqlx-core-0.8.6": {
+      "sqlx-core-0.9.1": {
         "runtime_dependencies": [
           {
             "name": "base64",
             "package_key": "base64-0.22.1",
             "kind": "normal",
             "features": [
-              "std"
+              "alloc"
             ],
             "uses_default_features": false,
             "optional": false,
@@ -99427,11 +99799,22 @@
             "tree": "target"
           },
           {
+            "name": "cfg_if",
+            "package_key": "cfg-if-1.0.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "chrono",
             "package_key": "chrono-0.4.45",
             "kind": "normal",
             "features": [
-              "clock"
+              "clock",
+              "std"
             ],
             "uses_default_features": false,
             "optional": true,
@@ -99524,7 +99907,7 @@
           },
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.15.5",
+            "package_key": "hashbrown-0.16.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99534,7 +99917,7 @@
           },
           {
             "name": "hashlink",
-            "package_key": "hashlink-0.10.0",
+            "package_key": "hashlink-0.11.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99568,16 +99951,6 @@
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -99632,7 +100005,7 @@
           },
           {
             "name": "sha2",
-            "package_key": "sha2-0.10.9",
+            "package_key": "sha2-0.11.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -99654,8 +100027,10 @@
             "name": "thiserror",
             "package_key": "thiserror-2.0.21",
             "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
+            "features": [
+              "std"
+            ],
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -99723,7 +100098,7 @@
           },
           {
             "name": "webpki_roots",
-            "package_key": "webpki-roots-0.26.11",
+            "package_key": "webpki-roots-1.0.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99754,7 +100129,7 @@
           "webpki-roots"
         ]
       },
-      "sqlx-macros-0.8.6": {
+      "sqlx-macros-0.9.1": {
         "runtime_dependencies": [
           {
             "name": "proc_macro2",
@@ -99778,7 +100153,7 @@
           },
           {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
             "features": [
               "any"
@@ -99790,7 +100165,7 @@
           },
           {
             "name": "sqlx_macros_core",
-            "package_key": "sqlx-macros-core-0.8.6",
+            "package_key": "sqlx-macros-core-0.9.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99818,16 +100193,24 @@
           "_tls-rustls-ring-webpki",
           "chrono",
           "default",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "uuid"
         ]
       },
-      "sqlx-macros-core-0.8.6": {
+      "sqlx-macros-core-0.9.1": {
         "runtime_dependencies": [
+          {
+            "name": "cfg_if",
+            "package_key": "cfg-if-1.0.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
           {
             "name": "dotenvy",
             "package_key": "dotenvy-0.15.7",
@@ -99861,16 +100244,6 @@
           {
             "name": "hex",
             "package_key": "hex-0.4.3",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -99922,17 +100295,17 @@
           },
           {
             "name": "sha2",
-            "package_key": "sha2-0.10.9",
+            "package_key": "sha2-0.11.1",
             "kind": "normal",
             "features": [],
-            "uses_default_features": true,
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
           },
           {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
             "features": [
               "offline"
@@ -99944,7 +100317,7 @@
           },
           {
             "name": "sqlx_postgres",
-            "package_key": "sqlx-postgres-0.8.6",
+            "package_key": "sqlx-postgres-0.9.1",
             "kind": "normal",
             "features": [
               "migrate",
@@ -100005,9 +100378,7 @@
           "_tls-rustls-ring-webpki",
           "chrono",
           "default",
-          "derive",
           "json",
-          "macros",
           "migrate",
           "postgres",
           "sqlx-postgres",
@@ -100015,37 +100386,13 @@
           "uuid"
         ]
       },
-      "sqlx-mysql-0.8.6": {
+      "sqlx-mysql-0.9.1": {
         "runtime_dependencies": [
-          {
-            "name": "atoi",
-            "package_key": "atoi-2.0.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "base64",
-            "package_key": "base64-0.22.1",
-            "kind": "normal",
-            "features": [
-              "std"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
           {
             "name": "bitflags",
             "package_key": "bitflags-2.11.1",
             "kind": "normal",
-            "features": [
-              "serde"
-            ],
+            "features": [],
             "uses_default_features": false,
             "optional": false,
             "target": null,
@@ -100092,16 +100439,16 @@
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
           {
             "name": "digest",
-            "package_key": "digest-0.10.7",
+            "package_key": "digest-0.11.3",
             "kind": "normal",
             "features": [
-              "std"
+              "alloc"
             ],
             "uses_default_features": false,
             "optional": false,
@@ -100113,7 +100460,7 @@
             "package_key": "dotenvy-0.15.7",
             "kind": "normal",
             "features": [],
-            "uses_default_features": true,
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100129,35 +100476,11 @@
             "tree": "target"
           },
           {
-            "name": "futures_channel",
-            "package_key": "futures-channel-0.3.34",
-            "kind": "normal",
-            "features": [
-              "alloc",
-              "sink",
-              "std"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "futures_core",
             "package_key": "futures-core-0.3.34",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "futures_io",
-            "package_key": "futures-io-0.3.34",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100187,46 +100510,6 @@
             "tree": "target"
           },
           {
-            "name": "hex",
-            "package_key": "hex-0.4.3",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "hkdf",
-            "package_key": "hkdf-0.12.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "hmac",
-            "package_key": "hmac-0.12.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "itoa",
-            "package_key": "itoa-1.0.18",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "log",
             "package_key": "log-0.4.35",
             "kind": "normal",
@@ -100237,61 +100520,8 @@
             "tree": "target"
           },
           {
-            "name": "md5",
-            "package_key": "md-5-0.10.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "memchr",
-            "package_key": "memchr-2.8.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "percent_encoding",
             "package_key": "percent-encoding-2.3.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "rand",
-            "package_key": "rand-0.8.6",
-            "kind": "normal",
-            "features": [
-              "std",
-              "std_rng"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "rsa",
-            "package_key": "rsa-0.9.10",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -100311,7 +100541,7 @@
           },
           {
             "name": "sha1",
-            "package_key": "sha1-0.10.6",
+            "package_key": "sha1-0.11.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -100321,7 +100551,7 @@
           },
           {
             "name": "sha2",
-            "package_key": "sha2-0.10.9",
+            "package_key": "sha2-0.11.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -100330,28 +100560,8 @@
             "tree": "target"
           },
           {
-            "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "stringprep",
-            "package_key": "stringprep-0.1.5",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -100363,8 +100573,10 @@
             "name": "thiserror",
             "package_key": "thiserror-2.0.21",
             "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
+            "features": [
+              "std"
+            ],
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100390,16 +100602,6 @@
             "optional": true,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "whoami",
-            "package_key": "whoami-1.6.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
@@ -100412,7 +100614,7 @@
           "uuid"
         ]
       },
-      "sqlx-postgres-0.8.6": {
+      "sqlx-postgres-0.9.1": {
         "runtime_dependencies": [
           {
             "name": "atoi",
@@ -100429,7 +100631,7 @@
             "package_key": "base64-0.22.1",
             "kind": "normal",
             "features": [
-              "std"
+              "alloc"
             ],
             "uses_default_features": false,
             "optional": false,
@@ -100477,7 +100679,7 @@
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
@@ -100541,7 +100743,7 @@
           },
           {
             "name": "hkdf",
-            "package_key": "hkdf-0.12.4",
+            "package_key": "hkdf-0.13.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -100551,22 +100753,10 @@
           },
           {
             "name": "hmac",
-            "package_key": "hmac-0.12.1",
-            "kind": "normal",
-            "features": [
-              "reset"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "home",
-            "package_key": "home-0.5.12",
+            "package_key": "hmac-0.13.0",
             "kind": "normal",
             "features": [],
-            "uses_default_features": true,
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100593,7 +100783,7 @@
           },
           {
             "name": "md5",
-            "package_key": "md-5-0.10.6",
+            "package_key": "md-5-0.11.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -100612,22 +100802,11 @@
             "tree": "target"
           },
           {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "rand",
-            "package_key": "rand-0.8.6",
+            "package_key": "rand-0.10.3",
             "kind": "normal",
             "features": [
-              "std",
-              "std_rng"
+              "thread_rng"
             ],
             "uses_default_features": false,
             "optional": false,
@@ -100642,7 +100821,7 @@
               "derive"
             ],
             "uses_default_features": true,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
@@ -100654,13 +100833,13 @@
               "raw_value"
             ],
             "uses_default_features": true,
-            "optional": false,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
           {
             "name": "sha2",
-            "package_key": "sha2-0.10.9",
+            "package_key": "sha2-0.11.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -100672,9 +100851,7 @@
             "name": "smallvec",
             "package_key": "smallvec-1.15.1",
             "kind": "normal",
-            "features": [
-              "serde"
-            ],
+            "features": [],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -100682,11 +100859,9 @@
           },
           {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
-            "features": [
-              "json"
-            ],
+            "features": [],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -100706,8 +100881,10 @@
             "name": "thiserror",
             "package_key": "thiserror-2.0.21",
             "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
+            "features": [
+              "std"
+            ],
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100736,9 +100913,11 @@
           },
           {
             "name": "whoami",
-            "package_key": "whoami-1.6.1",
+            "package_key": "whoami-2.1.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "std"
+            ],
             "uses_default_features": false,
             "optional": false,
             "target": null,
@@ -100754,7 +100933,7 @@
           "uuid"
         ]
       },
-      "sqlx-sqlite-0.8.6": {
+      "sqlx-sqlite-0.9.1": {
         "runtime_dependencies": [
           {
             "name": "atoi",
@@ -100781,12 +100960,22 @@
           },
           {
             "name": "flume",
-            "package_key": "flume-0.11.1",
+            "package_key": "flume-0.12.0",
             "kind": "normal",
             "features": [
               "async"
             ],
             "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "form_urlencoded",
+            "package_key": "form_urlencoded-1.2.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -100854,7 +101043,6 @@
             "kind": "normal",
             "features": [
               "pkg-config",
-              "unlock_notify",
               "vcpkg"
             ],
             "uses_default_features": false,
@@ -100895,18 +101083,8 @@
             "tree": "target"
           },
           {
-            "name": "serde_urlencoded",
-            "package_key": "serde_urlencoded-0.7.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "sqlx_core",
-            "package_key": "sqlx-core-0.8.6",
+            "package_key": "sqlx-core-0.9.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -100918,8 +101096,10 @@
             "name": "thiserror",
             "package_key": "thiserror-2.0.21",
             "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
+            "features": [
+              "std"
+            ],
+            "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
@@ -105141,11 +105321,6 @@
         "build_dependencies": [],
         "features": []
       },
-      "whoami-1.6.1": {
-        "runtime_dependencies": [],
-        "build_dependencies": [],
-        "features": []
-      },
       "wide-0.7.33": {
         "runtime_dependencies": [
           {
@@ -106641,6 +106816,52 @@
               "macos_fsevent"
             ]
           },
+          "objc2-core-foundation-0.3.2": {
+            "runtime_dependencies": [
+              {
+                "name": "bitflags",
+                "package_key": "bitflags-2.11.1",
+                "kind": "normal",
+                "features": [
+                  "std"
+                ],
+                "uses_default_features": false,
+                "optional": true,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "CFArray",
+              "CFDictionary",
+              "CFError",
+              "CFRunLoop",
+              "CFString",
+              "bitflags"
+            ]
+          },
+          "objc2-system-configuration-0.3.2": {
+            "runtime_dependencies": [
+              {
+                "name": "objc2_core_foundation",
+                "package_key": "objc2-core-foundation-0.3.2",
+                "kind": "normal",
+                "features": [
+                  "CFError"
+                ],
+                "uses_default_features": false,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "SCDynamicStore",
+              "SCDynamicStoreCopySpecific"
+            ]
+          },
           "poly1305-0.8.0": {
             "runtime_dependencies": [
               {
@@ -107323,6 +107544,37 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              },
+              {
+                "name": "objc2_system_configuration",
+                "package_key": "objc2-system-configuration-0.3.2",
+                "kind": "normal",
+                "features": [
+                  "SCDynamicStore",
+                  "SCDynamicStoreCopySpecific"
+                ],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(target_vendor = \"apple\")",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       },
@@ -108774,6 +109026,24 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       },
@@ -110225,6 +110495,24 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       },
@@ -111048,6 +111336,52 @@
               "macos_fsevent"
             ]
           },
+          "objc2-core-foundation-0.3.2": {
+            "runtime_dependencies": [
+              {
+                "name": "bitflags",
+                "package_key": "bitflags-2.11.1",
+                "kind": "normal",
+                "features": [
+                  "std"
+                ],
+                "uses_default_features": false,
+                "optional": true,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "CFArray",
+              "CFDictionary",
+              "CFError",
+              "CFRunLoop",
+              "CFString",
+              "bitflags"
+            ]
+          },
+          "objc2-system-configuration-0.3.2": {
+            "runtime_dependencies": [
+              {
+                "name": "objc2_core_foundation",
+                "package_key": "objc2-core-foundation-0.3.2",
+                "kind": "normal",
+                "features": [
+                  "CFError"
+                ],
+                "uses_default_features": false,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "SCDynamicStore",
+              "SCDynamicStoreCopySpecific"
+            ]
+          },
           "poly1305-0.8.0": {
             "runtime_dependencies": [
               {
@@ -111720,6 +112054,37 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              },
+              {
+                "name": "objc2_system_configuration",
+                "package_key": "objc2-system-configuration-0.3.2",
+                "kind": "normal",
+                "features": [
+                  "SCDynamicStore",
+                  "SCDynamicStoreCopySpecific"
+                ],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(target_vendor = \"apple\")",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       },
@@ -113177,6 +113542,24 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       },
@@ -114634,19 +115017,37 @@
             ],
             "build_dependencies": [],
             "features": []
+          },
+          "whoami-2.1.3": {
+            "runtime_dependencies": [
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": false,
+                "optional": true,
+                "target": "cfg(all(any(target_vendor = \"apple\", target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\", target_os = \"openbsd\", target_os = \"illumos\", target_os = \"hurd\"), not(target_arch = \"wasm32\")))",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": [
+              "std"
+            ]
           }
         }
       }
     }
   },
-  "cargo_lock_sha256": "0013a16f2d25c2f6fc1f10959fabf1752b899e41c4250f0c4aff25669afbc2f0",
+  "cargo_lock_sha256": "7e85901f803d4f66b3671f8fadc10858c852153d38eb67b8e1fc3697337af0e0",
   "manifest_sha256": {
-    "Cargo.toml": "295dd674f9840d8391e6028f8c627f86b93562febc775b9681b146e8b055cfa1",
+    "Cargo.toml": "913d81ee83032cd32d353ad411966e034710aedead2a57bc937b3baa1a4b71e4",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "e70a319c53857fbf9dcce678bffd0247ed194eebde2db08c7770cec532d3f148",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
     "pangea-operator-mcp/Cargo.toml": "72a01f5815a03b1c418697a985ede13816d4f5aec385332ec436e2155713dea8",
-    "pangea-operator/Cargo.toml": "df4f08c6024d7d4b9ef17393349c537ff9d63423704b4852ec117a1b61560c61",
+    "pangea-operator/Cargo.toml": "d6a80bdb61fcf8c78d0355a7ac2b225c7f80b76acb5c9ae3d707cb70171ab597",
     "pangea-ruby-eval/Cargo.toml": "a65712c95619fda84a8cebaa9f887919acf4e71f4125f085797dfaf478eb380a",
     "pangea-types/Cargo.toml": "bba5d0bee1d04b3ddaefa9f7234a1e5a11e3388dd89e62a3deb4a91b66cd4abc",
     "roles-anywhere/Cargo.toml": "82d3c7379682699c55a98bced056af9bf0a853f9c0248e674b729d72007bea5a"

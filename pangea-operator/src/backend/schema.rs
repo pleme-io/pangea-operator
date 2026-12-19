@@ -25,7 +25,7 @@ impl SchemaManager {
         debug!(schema_name, "Ensuring schema exists");
 
         let query = create_schema_ddl(schema_name)?;
-        sqlx::query(&query)
+        sqlx::query(sqlx::AssertSqlSafe(query))
             .execute(self.pool.as_ref())
             .await
             .map_err(|e| Error::Database(e))?;
@@ -62,7 +62,7 @@ impl SchemaManager {
             table_name
         );
 
-        sqlx::query(&create_table)
+        sqlx::query(sqlx::AssertSqlSafe(create_table))
             .execute(self.pool.as_ref())
             .await
             .map_err(|e| Error::Database(e))?;
@@ -77,7 +77,7 @@ impl SchemaManager {
             table_name
         );
 
-        sqlx::query(&create_index)
+        sqlx::query(sqlx::AssertSqlSafe(create_index))
             .execute(self.pool.as_ref())
             .await
             .map_err(|e| Error::Database(e))?;
@@ -123,7 +123,7 @@ impl SchemaManager {
         warn!(schema_name, "Dropping schema (destructive operation)");
 
         let query = format!("DROP SCHEMA IF EXISTS {quoted} CASCADE");
-        sqlx::query(&query)
+        sqlx::query(sqlx::AssertSqlSafe(query))
             .execute(self.pool.as_ref())
             .await
             .map_err(|e| Error::Database(e))?;

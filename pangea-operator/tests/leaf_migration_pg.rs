@@ -49,14 +49,14 @@ async fn pool() -> Option<PgPool> {
 
 async fn seed(pool: &PgPool, fat: &str) {
     let folded = format!("\"{SCHEMA}_{fat}_states\"");
-    sqlx::query(&format!("DROP SCHEMA IF EXISTS {folded} CASCADE"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA IF EXISTS {folded} CASCADE")))
         .execute(pool)
         .await
         .unwrap();
     for leaf in ["alpha", "beta"] {
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "DROP SCHEMA IF EXISTS \"{SCHEMA}_{fat}-{leaf}_states\" CASCADE"
-        ))
+        )))
         .execute(pool)
         .await
         .unwrap();
@@ -70,19 +70,19 @@ async fn seed(pool: &PgPool, fat: &str) {
         .execute(pool)
         .await
         .ok();
-    sqlx::query(&format!("CREATE SCHEMA {folded}"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {folded}")))
         .execute(pool)
         .await
         .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE TABLE {folded}.states (id BIGSERIAL PRIMARY KEY, name TEXT UNIQUE, data TEXT)"
-    ))
+    )))
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO {folded}.states (name, data) VALUES ('default', $1)"
-    ))
+    )))
     .bind(fat_state())
     .execute(pool)
     .await
@@ -91,7 +91,7 @@ async fn seed(pool: &PgPool, fat: &str) {
 
 async fn row(pool: &PgPool, template: &str, name: &str) -> Option<String> {
     let q = format!("SELECT data FROM \"{SCHEMA}_{template}_states\".states WHERE name = $1");
-    sqlx::query_scalar::<_, Option<String>>(&q)
+    sqlx::query_scalar::<_, Option<String>>(sqlx::AssertSqlSafe(q))
         .bind(name)
         .fetch_optional(pool)
         .await
@@ -158,9 +158,9 @@ async fn a_good_move_writes_n_rows_and_reverse_restores_the_fat_row_byte_equal()
         Outcome::AlreadyMigrated(_)
     ));
 
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE \"{SCHEMA}_{fat}_states\".states SET data = 'x' WHERE name = 'default'"
-    ))
+    )))
     .execute(&pool)
     .await
     .unwrap();
@@ -179,19 +179,19 @@ async fn a_leaf_that_already_has_state_aborts_the_whole_move() {
     let fat = "lm-taken";
     seed(&pool, fat).await;
     let taken = format!("\"{SCHEMA}_{fat}-beta_states\"");
-    sqlx::query(&format!("CREATE SCHEMA {taken}"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {taken}")))
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE TABLE {taken}.states (id BIGSERIAL PRIMARY KEY, name TEXT UNIQUE, data TEXT)"
-    ))
+    )))
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "INSERT INTO {taken}.states (name, data) VALUES ('default', '{{}}')"
-    ))
+    )))
     .execute(&pool)
     .await
     .unwrap();

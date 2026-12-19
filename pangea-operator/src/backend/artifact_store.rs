@@ -527,7 +527,7 @@ impl ArtifactStore {
             "INSERT INTO {state_table} (name, data) VALUES ($1, $2) \
              ON CONFLICT (name) DO UPDATE SET data = EXCLUDED.data"
         );
-        sqlx::query(&state_sql)
+        sqlx::query(sqlx::AssertSqlSafe(state_sql))
             .bind(state_name)
             .bind(state_text)
             .execute(&mut *tx)
@@ -649,7 +649,7 @@ impl ArtifactStore {
         let schema = Self::live_state_schema(schema_name, template_name)?;
 
         let create_schema = format!("CREATE SCHEMA IF NOT EXISTS {schema}");
-        sqlx::query(&create_schema)
+        sqlx::query(sqlx::AssertSqlSafe(create_schema))
             .execute(self.pool.as_ref())
             .await
             .map_err(Error::Database)?;
@@ -661,7 +661,7 @@ impl ArtifactStore {
                 data TEXT \
              )"
         );
-        sqlx::query(&create_table)
+        sqlx::query(sqlx::AssertSqlSafe(create_table))
             .execute(self.pool.as_ref())
             .await
             .map_err(Error::Database)?;
@@ -670,7 +670,7 @@ impl ArtifactStore {
         // build's `SERIAL` DDL) to int8 so `magma_backend::read_state`'s i64
         // decode matches. No-op once already bigint; lossless widening.
         let widen_id = format!("ALTER TABLE {schema}.states ALTER COLUMN id TYPE BIGINT");
-        sqlx::query(&widen_id)
+        sqlx::query(sqlx::AssertSqlSafe(widen_id))
             .execute(self.pool.as_ref())
             .await
             .map_err(Error::Database)?;

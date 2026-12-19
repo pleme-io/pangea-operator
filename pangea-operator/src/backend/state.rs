@@ -126,7 +126,7 @@ impl StateStore {
             table_name
         );
 
-        let row: Option<(i64, String, Option<Vec<u8>>, DateTime<Utc>)> = sqlx::query_as(&query)
+        let row: Option<(i64, String, Option<Vec<u8>>, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .fetch_optional(self.pool.as_ref())
             .await
@@ -192,7 +192,7 @@ impl StateStore {
             table_name
         );
 
-        let row: (i64,) = sqlx::query_as(&query)
+        let row: (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .bind(data)
             .fetch_one(self.pool.as_ref())
@@ -215,7 +215,7 @@ impl StateStore {
 
         let query = format!("DELETE FROM {} WHERE name = $1", table_name);
 
-        let result = sqlx::query(&query)
+        let result = sqlx::query(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .execute(self.pool.as_ref())
             .await
@@ -241,7 +241,7 @@ impl StateStore {
             table_name
         );
 
-        let rows: Vec<(i64, String, Option<Vec<u8>>, DateTime<Utc>)> = sqlx::query_as(&query)
+        let rows: Vec<(i64, String, Option<Vec<u8>>, DateTime<Utc>)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .fetch_all(self.pool.as_ref())
             .await
             .map_err(|e| Error::Database(e))?;

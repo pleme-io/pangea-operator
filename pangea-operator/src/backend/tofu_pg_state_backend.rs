@@ -119,7 +119,7 @@ impl StateBackend for TofuPgStateBackend {
         // `data` is TEXT in the OpenTofu pg backend; read as String.
         let query = format!("SELECT id, name, data FROM {table} WHERE name = $1 LIMIT 1");
 
-        let row: Option<(i64, String, Option<String>)> = sqlx::query_as(&query)
+        let row: Option<(i64, String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .fetch_optional(self.pool.as_ref())
             .await
@@ -179,7 +179,7 @@ impl StateBackend for TofuPgStateBackend {
              RETURNING id"
         );
 
-        let row: (i64,) = sqlx::query_as(&query)
+        let row: (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .bind(text)
             .fetch_one(self.pool.as_ref())
@@ -198,7 +198,7 @@ impl StateBackend for TofuPgStateBackend {
     ) -> Result<bool> {
         let table = Self::states_table(schema_name, template_name)?;
         let query = format!("DELETE FROM {table} WHERE name = $1");
-        let result = sqlx::query(&query)
+        let result = sqlx::query(sqlx::AssertSqlSafe(query))
             .bind(state_name)
             .execute(self.pool.as_ref())
             .await
@@ -209,7 +209,7 @@ impl StateBackend for TofuPgStateBackend {
     async fn list_states(&self, schema_name: &str, template_name: &str) -> Result<Vec<StateEntry>> {
         let table = Self::states_table(schema_name, template_name)?;
         let query = format!("SELECT id, name, data FROM {table} ORDER BY id DESC");
-        let rows: Vec<(i64, String, Option<String>)> = sqlx::query_as(&query)
+        let rows: Vec<(i64, String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .fetch_all(self.pool.as_ref())
             .await
             .map_err(Error::Database)?;

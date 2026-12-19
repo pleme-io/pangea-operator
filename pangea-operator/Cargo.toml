@@ -253,13 +253,6 @@ prost-types = "0.13"
 
 # Database
 sqlx = { workspace = true, features = ["tls-rustls", "chrono", "uuid"] }
-# sqlx-macros-core depends on every driver (sqlite/mysql/postgres) for
-# compile-time query verification, so sqlx-sqlite is built even though the
-# operator only uses Postgres. sqlx-sqlite 0.8.6 needs libsqlite3-sys's full API
-# (sqlite3_serialize / prepare_v3), absent from the pkg-config bindings. Force
-# `bundled` so libsqlite3-sys compiles a vendored SQLite with the complete API.
-# (Direct dep purely to set the feature via Cargo's feature unification.)
-libsqlite3-sys = { version = "0.30", features = ["bundled"] }
 
 # Serialization
 serde.workspace = true
@@ -426,7 +419,8 @@ tokio-test = "0.4"
 wiremock = "0.6"
 rstest = "0.24"
 pretty_assertions = "1"
-rsa = "0.9"
+rsa = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 magma-plugin = { git = "https://github.com/pleme-io/magma", rev = "fd681b90847f8409db2be20a5a9fffd8cdd9cc10" }
 magma-cty = { git = "https://github.com/pleme-io/magma", rev = "fd681b90847f8409db2be20a5a9fffd8cdd9cc10" }
 
