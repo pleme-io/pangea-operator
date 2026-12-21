@@ -1,6 +1,7 @@
 package pangea_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -104,5 +105,31 @@ func TestReferencesCarryTheirTerraformType(t *testing.T) {
 		if !ok || !strings.HasPrefix(got.(string), "${aws_iam_role.r.") {
 			t.Fatalf("got %v", got)
 		}
+	}
+}
+
+func TestAnImportBlockAdoptsAResourceByAddressAndID(t *testing.T) {
+	name := pangea.Variable("name").Type("string")
+	role := iam.NewRole("r", iam.RoleArgs{Name: name.AsString(), AssumeRolePolicy: pangea.Str("{}")})
+	out, err := pangea.Render(
+		name,
+		role,
+		pangea.Import(role, pangea.Str("ops-role")),
+		pangea.Import(iam.NewRole("q", iam.RoleArgs{AssumeRolePolicy: pangea.Str("{}")}), name.AsString()).WithProvider("aws.east"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(doc["import"])
+	want := `[{"id":"ops-role","to":"aws_iam_role.r"},{"id":"${var.name}","provider":"aws.east","to":"aws_iam_role.q"}]`
+	if string(got) != want {
+		t.Fatalf("import blocks\n got %s\nwant %s", got, want)
+	}
+	if _, err := pangea.Render(pangea.Import(role, pangea.String{})); err == nil {
+		t.Fatal("an import with no id rendered; want a refusal")
 	}
 }

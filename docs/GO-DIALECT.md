@@ -71,6 +71,7 @@ The untyped builders stay for anything the constructors do not cover:
 | `Variable(name).Type().Default().Description().Sensitive()` · `.Ref()` · `.AsString()` | `variable.<name>` · `${var.<name>}` |
 | `Output(name, value).Description().Sensitive()` | `output.<name>` |
 | `RequiredProvider(name, source, version)` | `terraform.required_providers.<name>` |
+| `Import(resource, id)` · `.WithProvider("aws.east")` | `import[]` `{to, id, provider}`: adopt an existing object; no id is refused |
 | `Emit(blocks...)` / `Render(blocks...)` | stdout / bytes; a duplicate address is an error |
 
 ### Depend on a version

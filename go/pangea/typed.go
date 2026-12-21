@@ -471,3 +471,40 @@ func (v *VariableBlock) AsBool() Bool { return RefBool("var." + v.Name) }
 
 // Address is the variable's address, `var.<name>`.
 func (v *VariableBlock) Address() string { return "var." + v.Name }
+
+// ImportBlock adopts an existing object into a resource address.
+type ImportBlock struct {
+	To       Addresser
+	ID       String
+	Provider string
+}
+
+// Import declares `import { to, id }` for an existing object.
+func Import(to Addresser, id String) *ImportBlock { return &ImportBlock{To: to, ID: id} }
+
+// WithProvider names the provider configuration the import reads through.
+func (i *ImportBlock) WithProvider(provider string) *ImportBlock {
+	return &ImportBlock{To: i.To, ID: i.ID, Provider: provider}
+}
+
+func (i *ImportBlock) Place(d *Document) error {
+	if i.To == nil {
+		return fmt.Errorf("pangea: import has no target")
+	}
+	id, ok := i.ID.Terraform()
+	if !ok {
+		return fmt.Errorf("pangea: import into %s has no id", i.To.Address())
+	}
+	entry := map[string]any{"to": i.To.Address(), "id": id}
+	if i.Provider != "" {
+		entry["provider"] = i.Provider
+	}
+	list, _ := d.root["import"].([]any)
+	for _, prior := range list {
+		if prior.(map[string]any)["to"] == entry["to"] {
+			return fmt.Errorf("pangea: import into %s is declared twice", i.To.Address())
+		}
+	}
+	d.root["import"] = append(list, entry)
+	return nil
+}
