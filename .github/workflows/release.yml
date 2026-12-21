@@ -219,7 +219,7 @@ jobs:
   # when adding a variant, so that future policy is the same regex with one
   # word changed.
   image-rio:
-    name: container image → ghcr.io (rio, ${{ matrix.variant.tag }})
+    name: container image → ghcr.io (rio, ${{ matrix.variant.image }}:${{ matrix.variant.tag }})
     needs: resolve-runner
     if: needs.resolve-runner.outputs.use-rio-cache == 'true'
     strategy:
@@ -246,11 +246,12 @@ jobs:
         # The policy is being widened to accept both prefixes first; the
         # rename follows once a tag under the new prefix exists.
         variant:
-          - { attr: dockerImage-operator-noruby-amd64, tag: embedded-amd64 }
+          - { attr: dockerImage-operator-noruby-amd64, image: pleme-io/pangea-operator, tag: embedded-amd64 }
+          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64 }
     uses: pleme-io/substrate/.github/workflows/image-push.yml@main
     with:
       imageAttr: ${{ matrix.variant.attr }}
-      imageName: pleme-io/pangea-operator
+      imageName: ${{ matrix.variant.image }}
       # `r<run_number>` makes the tag sortable by recency for Flux ImagePolicy
       # (a git sha alone isn't orderable); the sha keeps it traceable.
       tag: ${{ matrix.variant.tag }}-r${{ github.run_number }}-${{ github.sha }}
@@ -304,7 +305,7 @@ jobs:
     # literal sent a stall investigation at a dead self-hosted ARC pool — the
     # job name is the first thing anyone reads and it was describing a runner
     # this job has not used since the repo went public.
-    name: container image → ghcr.io (${{ needs.resolve-runner.outputs.runner }}, ${{ matrix.variant.tag }})
+    name: container image → ghcr.io (${{ needs.resolve-runner.outputs.runner }}, ${{ matrix.variant.image }}:${{ matrix.variant.tag }})
     needs: resolve-runner
     if: needs.resolve-runner.outputs.use-rio-cache != 'true'
     # Same two-row variant table as image-rio — see the block comment above
@@ -318,11 +319,12 @@ jobs:
         # One variant, the Ruby-free one — see the image-rio matrix above for
         # why, and why the tag prefix does not move in the same commit.
         variant:
-          - { attr: dockerImage-operator-noruby-amd64, tag: embedded-amd64 }
+          - { attr: dockerImage-operator-noruby-amd64, image: pleme-io/pangea-operator, tag: embedded-amd64 }
+          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64 }
     uses: pleme-io/substrate/.github/workflows/image-push.yml@main
     with:
       imageAttr: ${{ matrix.variant.attr }}
-      imageName: pleme-io/pangea-operator
+      imageName: ${{ matrix.variant.image }}
       tag: ${{ matrix.variant.tag }}-r${{ github.run_number }}-${{ github.sha }}
       additionalTags: latest-${{ matrix.variant.tag }}
       runner: ${{ needs.resolve-runner.outputs.runner }}
