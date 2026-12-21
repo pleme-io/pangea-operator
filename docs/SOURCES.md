@@ -15,7 +15,8 @@ flowchart LR
   D -->|lava| L[lava]
   D -->|json| J[Terraform JSON]
   D -->|hcl| HC[HCL lowered to JSON]
-  R & L & J & HC --> P["magma plan → resourcePolicy → apply"]
+  D -->|go| GO[Go compiler service]
+  R & L & J & HC & GO --> P["magma plan → resourcePolicy → apply"]
 ```
 
 Two orthogonal axes. A **source** says where the bytes come from. A **dialect** says what the bytes are.
@@ -41,6 +42,7 @@ The scope policy ([SCOPE.md](SCOPE.md)) applies the same way to every pairing.
 | `lava` | `(deflava-architecture …)` | |
 | `json` | Terraform JSON | CDK for Terraform `cdk.tf.json` is accepted; its `//` metadata keys are dropped. CloudFormation (AWS CDK) is refused: `CloudFormationTemplate` |
 | `hcl` | `.tf` / `.tf.json` | every top-level file of the entrypoint's directory, merged; nested `module` calls are flattened (below) |
+| `go` | a Go module: `go.mod`, `main.go`, `vendor/` | built and run by `pangea-go-compiler`; stdout is Terraform JSON, normalized like `json`. Off until `dialects.go.backend_url` is set: [GO-DIALECT.md](GO-DIALECT.md) |
 
 The one constraint is data, not a code path: `SourceKind::dialects()` says a `terraformModule` yields only `hcl` (or `auto`).
 Any other pairing compiles. `source::matrix` proves it: each source times each dialect plans one fixture to the same magma plan.
@@ -155,17 +157,19 @@ dialects:
   json: true
   hcl: true
   json_strip_comment_keys: true
+  go: { backend_url: http://pangea-go-compiler:3000, timeout_secs: 180 }
 ```
 
 | Refusal | When | Switch |
 |---|---|---|
 | `SourceDisabled` | the kind is `enabled: false` | `sources.<kind>.enabled`, `sources.enforce` |
 | `DialectDisabled` | the dialect (declared or picked by `auto`) is off | `dialects.<dialect>`, `dialects.enforce` |
-| `DialectNotServed` | `terraformModule` with `ruby`, `lava` or `json` | none: data |
+| `DialectUnconfigured` | a `go` template and no `dialects.go.backend_url` | `dialects.go.backend_url` |
+| `DialectNotServed` | `terraformModule` with `ruby`, `lava`, `json` or `go` | none: data |
 | `DigestRequired` | a remote source has no `sha256`/`digest` | `sources.<kind>.digest_required`, `sources.enforce` |
 | `DigestMismatch` | the bytes differ from the pin | none |
 | `SourceNotAllowed` | host, registry or bucket outside `allowed` | `sources.<kind>.allowed` |
 | `SourceTooLarge` / `SourceTimedOut` | past `max_bytes` / `timeout_secs` | `sources.<kind>.max_bytes`, `.timeout_secs` |
 | `SourceAmbiguous` | more than one source set | none: the CRD's CEL rule also refuses it |
 
-Every kind and dialect defaults on. `gitRepository` keeps its 120 s fetch timeout.
+Every kind and dialect defaults on, except `go`, which needs its compiler. `gitRepository` keeps its 120 s fetch timeout.

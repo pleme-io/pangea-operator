@@ -361,7 +361,7 @@ plan entry ──► create / update ──────────────�
 
 ## Template sources, dialects and scope
 
-A template body can come from `inline`, `configMapRef`, `secretRef`, `gitRepository`, `ociArtifact`, `https`, `s3`, `gcs` or `terraformModule`, in any dialect (`ruby`, `lava`, `json`, `hcl`, `auto`): [SOURCES.md](SOURCES.md).
+A template body can come from `inline`, `configMapRef`, `secretRef`, `gitRepository`, `ociArtifact`, `https`, `s3`, `gcs` or `terraformModule`, in any dialect (`ruby`, `lava`, `json`, `hcl`, `go`, `auto`): [SOURCES.md](SOURCES.md); Go templates: [GO-DIALECT.md](GO-DIALECT.md).
 Which namespaces the operator watches and which resource types a plan may change: [SCOPE.md](SCOPE.md).
 
 ## AWS credentials: `webIdentity` (IRSA)
