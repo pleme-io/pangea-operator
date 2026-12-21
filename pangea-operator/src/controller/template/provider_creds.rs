@@ -275,6 +275,15 @@ pub(crate) fn aws_operator_attrs(
             }]),
         );
     }
+    if let Some(role_arn) = aws.and_then(|a| a.role_arn.as_deref()) {
+        attrs.insert(
+            "assume_role".to_string(),
+            serde_json::json!([{
+                "role_arn": role_arn,
+                "session_name": crate::crd::infrastructure_template::DEFAULT_WEB_IDENTITY_SESSION_NAME,
+            }]),
+        );
+    }
     if !namespace_default_tags.is_empty() {
         attrs.insert(
             "default_tags".to_string(),
@@ -1727,6 +1736,33 @@ mod tests {
         .expect("aws block");
         assert_eq!(v["provider"]["aws"]["token"], "tok");
         assert_eq!(v["provider"]["aws"]["access_key"], "ASIA1");
+    }
+
+    fn secret_ref_with_role_aws() -> crate::crd::AwsCredentials {
+        serde_json::from_value(serde_json::json!({
+            "region": "us-east-1",
+            "secretRef": {"name": "aws-keys"},
+            "roleArn": "arn:aws:iam::111122223333:role/adopter"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_role_arn_beside_a_secret_ref_renders_as_assume_role_in_both_executors() {
+        let aws = secret_ref_with_role_aws();
+        let want = serde_json::json!([{
+            "role_arn": "arn:aws:iam::111122223333:role/adopter",
+            "session_name": "pangea-operator",
+        }]);
+        let mut out = BTreeMap::new();
+        fold_aws_operator_attrs(&mut out, Some(&aws), &BTreeMap::new());
+        assert_eq!(out["aws"]["assume_role"], want);
+        let v = with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()).expect("aws block");
+        assert_eq!(v["provider"]["aws"]["assume_role"], want);
+        let mut bare = aws.clone();
+        bare.role_arn = None;
+        let none = with_aws_operator_attrs(None, Some(&bare), &BTreeMap::new());
+        assert!(none.is_none_or(|v| v["provider"]["aws"].get("assume_role").is_none()));
     }
 
     fn web_identity_aws() -> crate::crd::AwsCredentials {
