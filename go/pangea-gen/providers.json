@@ -1,0 +1,24 @@
+{
+  "module": "github.com/pleme-io/pangea-operator/go/pangea",
+  "generator": "pangea-gen",
+  "providers": [
+    {
+      "name": "aws",
+      "address": "registry.terraform.io/hashicorp/aws",
+      "source": "hashicorp/aws",
+      "include": [
+        "*"
+      ],
+      "nixpkgs": "hashicorp_aws"
+    },
+    {
+      "name": "github",
+      "address": "registry.terraform.io/integrations/github",
+      "source": "integrations/github",
+      "include": [
+        "*"
+      ],
+      "nixpkgs": "integrations_github"
+    }
+  ]
+}

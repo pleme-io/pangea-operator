@@ -20,14 +20,15 @@ type Attrs map[string]any
 
 // Block is one top-level Terraform block.
 type Block interface {
-	place(d *document) error
+	Place(d *Document) error
 }
 
-type document struct {
+// Document is the Terraform JSON document blocks place themselves into.
+type Document struct {
 	root map[string]any
 }
 
-func (d *document) section(kind string) map[string]any {
+func (d *Document) section(kind string) map[string]any {
 	s, ok := d.root[kind].(map[string]any)
 	if !ok {
 		s = map[string]any{}
@@ -36,7 +37,7 @@ func (d *document) section(kind string) map[string]any {
 	return s
 }
 
-func (d *document) labelled(kind string, labels ...string) (map[string]any, string, error) {
+func (d *Document) labelled(kind string, labels ...string) (map[string]any, string, error) {
 	at := d.section(kind)
 	for _, l := range labels[:len(labels)-1] {
 		next, ok := at[l].(map[string]any)
@@ -56,7 +57,9 @@ func (d *document) labelled(kind string, labels ...string) (map[string]any, stri
 func body(a Attrs) map[string]any {
 	out := make(map[string]any, len(a))
 	for k, v := range a {
-		out[k] = v
+		if l, ok := lower(v); ok {
+			out[k] = l
+		}
 	}
 	return out
 }
@@ -79,7 +82,7 @@ func (r *ResourceBlock) Address() string { return r.Type + "." + r.Name }
 // Ref interpolates one of the resource's attributes, `${<type>.<name>.<attr>}`.
 func (r *ResourceBlock) Ref(attr string) string { return "${" + r.Address() + "." + attr + "}" }
 
-func (r *ResourceBlock) place(d *document) error {
+func (r *ResourceBlock) Place(d *Document) error {
 	at, last, err := d.labelled("resource", r.Type, r.Name)
 	if err != nil {
 		return err
@@ -106,7 +109,7 @@ func (b *DataBlock) Address() string { return "data." + b.Type + "." + b.Name }
 // Ref interpolates one of the data source's attributes.
 func (b *DataBlock) Ref(attr string) string { return "${" + b.Address() + "." + attr + "}" }
 
-func (b *DataBlock) place(d *document) error {
+func (b *DataBlock) Place(d *Document) error {
 	at, last, err := d.labelled("data", b.Type, b.Name)
 	if err != nil {
 		return err
@@ -132,7 +135,7 @@ func (p *ProviderBlock) WithAlias(alias string) *ProviderBlock {
 	return &ProviderBlock{Name: p.Name, Alias: alias, Attrs: p.Attrs}
 }
 
-func (p *ProviderBlock) place(d *document) error {
+func (p *ProviderBlock) Place(d *Document) error {
 	b := body(p.Attrs)
 	if p.Alias != "" {
 		b["alias"] = p.Alias
@@ -180,7 +183,7 @@ func (v *VariableBlock) Sensitive() *VariableBlock { v.IsSensitive = true; retur
 // Ref interpolates the variable, `${var.<name>}`.
 func (v *VariableBlock) Ref() string { return "${var." + v.Name + "}" }
 
-func (v *VariableBlock) place(d *document) error {
+func (v *VariableBlock) Place(d *Document) error {
 	at, last, err := d.labelled("variable", v.Name)
 	if err != nil {
 		return err
@@ -190,7 +193,7 @@ func (v *VariableBlock) place(d *document) error {
 		b["type"] = v.TypeExpr
 	}
 	if v.HasDefault {
-		b["default"] = v.DefaultVal
+		b["default"], _ = lower(v.DefaultVal)
 	}
 	if v.Desc != "" {
 		b["description"] = v.Desc
@@ -219,12 +222,13 @@ func (o *OutputBlock) Description(text string) *OutputBlock { o.Desc = text; ret
 // Sensitive marks the output sensitive.
 func (o *OutputBlock) Sensitive() *OutputBlock { o.IsSensitive = true; return o }
 
-func (o *OutputBlock) place(d *document) error {
+func (o *OutputBlock) Place(d *Document) error {
 	at, last, err := d.labelled("output", o.Name)
 	if err != nil {
 		return err
 	}
-	b := map[string]any{"value": o.Value}
+	value, _ := lower(o.Value)
+	b := map[string]any{"value": value}
 	if o.Desc != "" {
 		b["description"] = o.Desc
 	}
@@ -247,7 +251,7 @@ func RequiredProvider(name, source, version string) *RequiredProviderBlock {
 	return &RequiredProviderBlock{Name: name, Source: source, Version: version}
 }
 
-func (r *RequiredProviderBlock) place(d *document) error {
+func (r *RequiredProviderBlock) Place(d *Document) error {
 	tf := d.section("terraform")
 	rp, ok := tf["required_providers"].(map[string]any)
 	if !ok {
@@ -267,9 +271,9 @@ func (r *RequiredProviderBlock) place(d *document) error {
 
 // Render returns the canonical Terraform JSON for the blocks.
 func Render(blocks ...Block) ([]byte, error) {
-	d := &document{root: map[string]any{}}
+	d := &Document{root: map[string]any{}}
 	for _, b := range blocks {
-		if err := b.place(d); err != nil {
+		if err := b.Place(d); err != nil {
 			return nil, err
 		}
 	}

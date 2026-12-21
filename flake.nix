@@ -1007,6 +1007,78 @@
             checkFlags = [ "-v" ];
           };
 
+      goGenConfig = builtins.fromJSON (builtins.readFile ./go/pangea-gen/providers.json);
+
+      goGeneratorFor =
+        system:
+        (nixpkgs.legacyPackages.${system}.buildGoModule.override {
+          go = substrate.goToolchains.${system}.stable;
+        })
+          {
+            pname = "pangea-gen";
+            version = workspaceVersion;
+            src = ./go/pangea-gen;
+            vendorHash = null;
+            doCheck = true;
+            checkFlags = [ "-v" ];
+            meta.mainProgram = "pangea-gen";
+          };
+
+      goProviderSchemaFor =
+        system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
+          plugins = map (pc: pkgs.terraform-providers.${pc.nixpkgs}) goGenConfig.providers;
+          terraform = pkgs.terraform.withPlugins (_: plugins);
+          root = pkgs.writeText "main.tf.json" (
+            builtins.toJSON {
+              terraform.required_providers = lib.listToAttrs (
+                map (pc: lib.nameValuePair pc.name { inherit (pc) source; }) goGenConfig.providers
+              );
+            }
+          );
+        in
+        {
+          schema = pkgs.runCommand "pangea-provider-schemas.json" { nativeBuildInputs = [ terraform ]; } ''
+            mkdir w && cp ${root} w/main.tf.json && cd w
+            HOME=$TMPDIR terraform init -backend=false -input=false >&2
+            HOME=$TMPDIR terraform providers schema -json > $out
+          '';
+          versions = pkgs.writeText "pangea-provider-versions.json" (
+            builtins.toJSON (
+              lib.listToAttrs (map (pc: lib.nameValuePair pc.name pkgs.terraform-providers.${pc.nixpkgs}.version) goGenConfig.providers)
+            )
+          );
+        };
+
+      goGeneratedCheckFor =
+        system:
+        let
+          s = goProviderSchemaFor system;
+        in
+        nixpkgs.legacyPackages.${system}.runCommand "pangea-go-generated" { } ''
+          ${lib.getExe (goGeneratorFor system)} -check -schema ${s.schema} -versions ${s.versions} -config ${./go/pangea-gen/providers.json} -out ${./go/pangea}
+          touch $out
+        '';
+
+      goGenerateAppFor =
+        system:
+        let
+          s = goProviderSchemaFor system;
+        in
+        {
+          type = "app";
+          program = lib.getExe (
+            nixpkgs.legacyPackages.${system}.writeShellApplication {
+              name = "pangea-go-generate";
+              text = ''exec ${lib.getExe (goGeneratorFor system)} -schema ${s.schema} -versions ${s.versions} -config go/pangea-gen/providers.json -out go/pangea "$@"'';
+            }
+          );
+        };
+
       mkGoCompilerImageSet =
         imageSystem:
         let
@@ -1152,7 +1224,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; }; checks.${sys} = { "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; }; })) withEmbedded [
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"
