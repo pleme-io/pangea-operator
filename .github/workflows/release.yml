@@ -1,4 +1,4 @@
-name: release
+name: release-legacy
 
 # AUTO-RELEASE (★★ org directive): the embedded operator image ships on every
 # MERGE TO MAIN, tagged `embedded-amd64-<sha>` (the HelmRelease + Flux
@@ -81,9 +81,6 @@ name: release
 # the caller's secrets (GHA quirk).
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:

@@ -1,0 +1,32 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  operator:
+    uses: pleme-io/substrate/.github/workflows/nix-image-auto-release.yml@main
+    with:
+      release-app: "release:pangea-operator"
+      image-attr: dockerImage-operator-noruby-amd64
+      scan-image-ref: ghcr.io/pleme-io/pangea-operator
+      scan-before-push: true
+      scan-go-reachability: true
+    secrets: inherit
+
+  go-compiler:
+    uses: pleme-io/substrate/.github/workflows/nix-image-auto-release.yml@main
+    with:
+      release-app: "release:pangea-go-compiler"
+      image-attr: dockerImage-go-compiler-amd64
+      scan-image-ref: ghcr.io/pleme-io/pangea-go-compiler
+      scan-before-push: true
+      scan-go-reachability: true
+    secrets: inherit

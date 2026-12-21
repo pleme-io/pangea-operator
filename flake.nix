@@ -684,6 +684,27 @@
           sourceUrl = "https://github.com/pleme-io/pangea-operator";
           sourceRevision = self.rev or self.dirtyRev or "unknown";
           ociOverrides.operator = hardened;
+          ociOverrides.goCompiler = hardened;
+          images.goCompiler = {
+            service = "pangea-go-compiler";
+            base = "distroless-static";
+            package = goCompilerFor imageSystem;
+            upstreamImage = "none: first-party Go source";
+            hardeningRationale = "CGO-off Go binary on distroless-static plus the fleet-pinned Go toolchain it builds templates with: no shell, no libc, no package manager";
+            publishName = "ghcr.io/pleme-io/pangea-go-compiler";
+            publishTag = workspaceVersion;
+            trivyAnalysableTargets = [ "gobinary" ];
+            entrypoint = [ "${goCompilerFor imageSystem}/bin/pangea-go-compiler" ];
+            env = [
+              "PANGEA_GO_BIN=${substrate.goToolchains.${imageSystem}.stable}/bin/go"
+              "PANGEA_GO_LISTEN=:3000"
+              "TMPDIR=/tmp"
+            ];
+            extraContents = [ substrate.goToolchains.${imageSystem}.stable ];
+            exposedPorts = {
+              "3000/tcp" = { };
+            };
+          };
           images.operator = {
             service = "pangea-operator";
             base = "distroless-static";
@@ -817,7 +838,8 @@
           imageSet = mkNoRubyOperatorImageSet system;
         in
         {
-          apps.${system} = removeAttrs imageSet.apps [ "release" ]
+          apps.${system} = imageSet.apps
+            // lib.optionalAttrs (base.apps.${system} ? release) { release-workspace = base.apps.${system}.release; }
             // lib.optionalAttrs (system == "x86_64-linux") (
               let
                 pkgs = nixpkgs.legacyPackages.${system};
@@ -1080,49 +1102,13 @@
           );
         };
 
-      mkGoCompilerImageSet =
-        imageSystem:
-        let
-          imagePkgs = import nixpkgs { system = imageSystem; };
-          bin = goCompilerFor imageSystem;
-          goToolchain = substrate.goToolchains.${imageSystem}.stable;
-        in
-        substrate.lib.${imageSystem}.mkHardenedImageSet {
-          pkgs = imagePkgs;
-          system = imageSystem;
-          sourceUrl = "https://github.com/pleme-io/pangea-operator";
-          sourceRevision = self.rev or self.dirtyRev or "unknown";
-          ociOverrides.goCompiler = import "${substrate}/lib/build/oci/hardened-base.nix" { pkgs = imagePkgs; };
-          images.goCompiler = {
-            service = "pangea-go-compiler";
-            base = "distroless-static";
-            package = bin;
-            upstreamImage = "none: first-party Go source";
-            hardeningRationale = "CGO-off Go binary on distroless-static plus the fleet-pinned Go toolchain it builds templates with: no shell, no libc, no package manager";
-            publishName = "ghcr.io/pleme-io/pangea-go-compiler";
-            publishTag = workspaceVersion;
-            trivyAnalysableTargets = [ "gobinary" ];
-            entrypoint = [ "${bin}/bin/pangea-go-compiler" ];
-            env = [
-              "PANGEA_GO_BIN=${goToolchain}/bin/go"
-              "PANGEA_GO_LISTEN=:3000"
-              "TMPDIR=/tmp"
-            ];
-            extraContents = [ goToolchain ];
-            exposedPorts = {
-              "3000/tcp" = { };
-            };
-          };
-        };
-
       goCompilerExtension =
         system:
         let
           arch = if system == "aarch64-linux" then "arm64" else "amd64";
         in
         {
-          packages.${system}."dockerImage-go-compiler-${arch}" = (mkGoCompilerImageSet system).packages.goCompilerImage;
-          hardenedImageCatalog.${system} = (mkGoCompilerImageSet system).catalog;
+          packages.${system}."dockerImage-go-compiler-${arch}" = (mkNoRubyOperatorImageSet system).packages.goCompilerImage;
         };
 
       rustTargetSystems = {
