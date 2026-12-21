@@ -1049,9 +1049,55 @@
         in
         {
           packages.${system}."dockerImage-go-compiler-${arch}" = (mkGoCompilerImageSet system).packages.goCompilerImage;
+          hardenedImageCatalog.${system} = (mkGoCompilerImageSet system).catalog;
         };
 
-      withEmbedded = lib.foldl' (acc: sys: lib.recursiveUpdate (lib.recursiveUpdate acc (embeddedOperatorExtension sys)) (goCompilerExtension sys)) base [
+      rustTargetSystems = {
+        "aarch64-apple-darwin" = "aarch64-darwin";
+        "x86_64-apple-darwin" = "x86_64-darwin";
+        "aarch64-unknown-linux-musl" = "aarch64-linux";
+        "x86_64-unknown-linux-musl" = "x86_64-linux";
+      };
+
+      rustTargetsWithoutToolchain = lib.filter (
+        triple: !(substrate.inputs.fenix.packages ? ${rustTargetSystems.${triple}})
+      ) (builtins.attrNames rustTargetSystems);
+
+      buildableBase = base // {
+        packages = lib.mapAttrs (
+          _: ps: removeAttrs ps (map (triple: "pangea-operator-${triple}") rustTargetsWithoutToolchain)
+        ) base.packages;
+      };
+
+      withImages = lib.foldl' (acc: sys: lib.recursiveUpdate (lib.recursiveUpdate acc (embeddedOperatorExtension sys)) (goCompilerExtension sys)) buildableBase [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+
+      imageCatalogCoverage =
+        sys:
+        let
+          published = lib.unique (
+            lib.mapAttrsToList (_: p: p.imageName) (
+              lib.filterAttrs (n: _: lib.hasPrefix "dockerImage-" n) withImages.packages.${sys}
+            )
+          );
+          cataloged = lib.unique (lib.mapAttrsToList (_: row: row.publishName) withImages.hardenedImageCatalog.${sys});
+          missing = lib.subtractLists cataloged published;
+        in
+        {
+          checks.${sys}.image-catalog-coverage = nixpkgs.legacyPackages.${sys}.runCommand "image-catalog-coverage" { } (
+            if missing == [ ] then
+              "touch $out"
+            else
+              ''
+                echo "published images with no hardenedImageCatalog row: ${lib.concatStringsSep " " missing}" >&2
+                exit 1
+              ''
+          );
+        };
+
+      withEmbedded = lib.foldl' (acc: sys: lib.recursiveUpdate acc (imageCatalogCoverage sys)) withImages [
         "x86_64-linux"
         "aarch64-linux"
       ];
