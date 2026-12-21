@@ -995,34 +995,35 @@
 
       goLibraryFor =
         system:
-        (nixpkgs.legacyPackages.${system}.buildGoModule.override {
-          go = substrate.goToolchains.${system}.stable;
-        })
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        substrate.lib.${system}.mkGoLibraryCheck
+          (pkgs // { buildGoModule = pkgs.buildGoModule.override { go = substrate.goToolchains.${system}.stable; }; })
           {
             pname = "pangea-go-library";
             version = workspaceVersion;
             src = ./go/pangea;
             vendorHash = null;
             doCheck = true;
-            checkFlags = [ "-v" ];
+            description = "go/pangea: the go dialect's author library and generated provider constructors";
+            homepage = "https://github.com/pleme-io/pangea-operator";
           };
 
       goGenConfig = builtins.fromJSON (builtins.readFile ./go/pangea-gen/providers.json);
 
       goGeneratorFor =
         system:
-        (nixpkgs.legacyPackages.${system}.buildGoModule.override {
-          go = substrate.goToolchains.${system}.stable;
-        })
-          {
-            pname = "pangea-gen";
-            version = workspaceVersion;
-            src = ./go/pangea-gen;
-            vendorHash = null;
-            doCheck = true;
+        substrate.lib.${system}.mkHardenedGoBinary nixpkgs.legacyPackages.${system} {
+          name = "pangea-gen";
+          version = workspaceVersion;
+          src = ./go/pangea-gen;
+          doCheck = true;
+          extraAttrs = {
             checkFlags = [ "-v" ];
             meta.mainProgram = "pangea-gen";
           };
+        };
 
       goProviderSchemaFor =
         system:
