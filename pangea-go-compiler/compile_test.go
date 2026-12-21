@@ -74,27 +74,24 @@ func copyTree(t *testing.T, from, to string) {
 
 func exampleModule(t *testing.T) map[string]string {
 	t.Helper()
-	root := t.TempDir()
-	mod := filepath.Join(root, "examples", "go-dialect", "go")
-	copyTree(t, filepath.Join("..", "examples", "go-dialect", "go"), mod)
-	copyTree(t, filepath.Join("..", "go", "pangea"), filepath.Join(root, "go", "pangea"))
-	goBin, _ := exec.LookPath("go")
-	cmd := exec.Command(goBin, "mod", "vendor")
-	cmd.Dir = mod
-	cmd.Env = append(os.Environ(),
-		"GOFLAGS=-mod=mod", "GOPROXY=off", "GOSUMDB=off", "GOWORK=off", "GOTOOLCHAIN=local",
-		"GOCACHE="+cacheDir, "HOME="+root, "GOPATH="+filepath.Join(root, "gopath"))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go mod vendor: %v\n%s", err, out)
-	}
-	files, err := readModule(mod)
+	files, err := readModule(filepath.Join("..", "examples", "go-dialect", "go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := files["vendor/modules.txt"]; !ok {
-		t.Fatal("the example vendored nothing")
-	}
 	return files
+}
+
+func TestTheExampleBuildsFromTheTaggedModuleWithNoReplace(t *testing.T) {
+	files := exampleModule(t)
+	if strings.Contains(files["go.mod"], "replace") {
+		t.Fatalf("the example still replaces the library:\n%s", files["go.mod"])
+	}
+	if !strings.Contains(files["go.mod"], "require github.com/pleme-io/pangea-operator/go/pangea v0.1.0") {
+		t.Fatalf("the example does not require the tagged module:\n%s", files["go.mod"])
+	}
+	if !strings.Contains(files["vendor/modules.txt"], "# github.com/pleme-io/pangea-operator/go/pangea v0.1.0\n") {
+		t.Fatalf("vendor/ does not carry the tagged module:\n%s", files["vendor/modules.txt"])
+	}
 }
 
 func single(main string) map[string]string {

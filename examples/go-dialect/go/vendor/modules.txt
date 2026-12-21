@@ -1,0 +1,5 @@
+# github.com/pleme-io/pangea-operator/go/pangea v0.1.0
+## explicit; go 1.26.0
+github.com/pleme-io/pangea-operator/go/pangea
+github.com/pleme-io/pangea-operator/go/pangea/aws
+github.com/pleme-io/pangea-operator/go/pangea/aws/iam
