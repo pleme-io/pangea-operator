@@ -48,6 +48,8 @@ type Config struct {
 	WorkRoot      string
 	MaxConcurrent int
 	Limits        Limits
+	Network       Network
+	ImportPolicy  ImportPolicy
 }
 
 func parseConfig(args []string) (Config, error) {
@@ -65,8 +67,20 @@ func parseConfig(args []string) (Config, error) {
 	fs.Int64Var(&c.Limits.MaxOutputBytes, "max-output-bytes", envInt("PANGEA_GO_MAX_OUTPUT_BYTES", 16<<20), "bound on the template's stdout")
 	fs.Int64Var(&c.Limits.MaxRequestBytes, "max-request-bytes", envInt("PANGEA_GO_MAX_REQUEST_BYTES", 32<<20), "bound on the files of one request")
 	fs.IntVar(&c.Limits.DeterminismRuns, "determinism-runs", int(envInt("PANGEA_GO_DETERMINISM_RUNS", 2)), "times the template runs; outputs must match byte for byte (1 turns the check off)")
+	network := fs.String("network", envOr("PANGEA_GO_NETWORK", string(defaultNetwork)), "namespace: go list, go build and every run sit in an empty network namespace (Linux); policy-only: the import policy alone")
+	imports := fs.String("import-policy", envOr("PANGEA_GO_IMPORT_POLICY", string(ImportPolicyEnforce)), "enforce: refuse network and host imports before the build; off: skip the check")
 	if err := fs.Parse(args); err != nil {
 		return c, err
+	}
+	c.Network, c.ImportPolicy = Network(*network), ImportPolicy(*imports)
+	if c.Network != NetworkNamespace && c.Network != NetworkPolicyOnly {
+		return c, fmt.Errorf("-network %q: want %s or %s", c.Network, NetworkNamespace, NetworkPolicyOnly)
+	}
+	if !networkSupported(c.Network) {
+		return c, fmt.Errorf("-network %s needs Linux network namespaces; this platform runs %s", c.Network, NetworkPolicyOnly)
+	}
+	if c.ImportPolicy != ImportPolicyEnforce && c.ImportPolicy != ImportPolicyOff {
+		return c, fmt.Errorf("-import-policy %q: want %s or %s", c.ImportPolicy, ImportPolicyEnforce, ImportPolicyOff)
 	}
 	if mem < 0 || c.MaxConcurrent < 1 || c.Limits.BuildTimeout <= 0 || c.Limits.RunTimeout <= 0 || c.Limits.MaxOutputBytes <= 0 || c.Limits.MaxRequestBytes <= 0 {
 		return c, errors.New("bounds must be positive")
@@ -93,7 +107,7 @@ func newCompiler(c Config) (*Compiler, error) {
 			return nil, err
 		}
 	}
-	return &Compiler{GoBin: goBin, CacheDir: c.CacheDir, WorkRoot: c.WorkRoot, Self: self, Limits: c.Limits}, nil
+	return &Compiler{GoBin: goBin, CacheDir: c.CacheDir, WorkRoot: c.WorkRoot, Self: self, Limits: c.Limits, Network: c.Network, ImportPolicy: c.ImportPolicy}, nil
 }
 
 type compileResponse struct {
@@ -117,7 +131,7 @@ func refusalStatus(k Kind) int {
 	switch k {
 	case RequestInvalid, NotAModule:
 		return http.StatusBadRequest
-	case Internal:
+	case Internal, SandboxUnavailable:
 		return http.StatusInternalServerError
 	default:
 		return http.StatusUnprocessableEntity
@@ -127,7 +141,7 @@ func refusalStatus(k Kind) int {
 func handler(c *Compiler, slots chan struct{}, version string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "go": version, "memory_bound_enforced": memoryBoundEnforced})
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "go": version, "memory_bound_enforced": memoryBoundEnforced, "network": c.network(), "import_policy": c.ImportPolicy})
 	})
 	mux.HandleFunc("POST /compile", func(w http.ResponseWriter, r *http.Request) {
 		body := http.MaxBytesReader(w, r.Body, c.Limits.MaxRequestBytes*2+(1<<20))

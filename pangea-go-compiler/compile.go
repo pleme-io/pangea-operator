@@ -20,18 +20,33 @@ import (
 type Kind string
 
 const (
-	RequestInvalid   Kind = "RequestInvalid"
-	NotAModule       Kind = "NotAModule"
-	NetworkRefused   Kind = "NetworkRefused"
-	ImportRefused    Kind = "ImportRefused"
-	BuildFailed      Kind = "BuildFailed"
-	TimedOut         Kind = "TimedOut"
-	MemoryExceeded   Kind = "MemoryExceeded"
-	RunFailed        Kind = "RunFailed"
-	OutputTooLarge   Kind = "OutputTooLarge"
-	OutputInvalid    Kind = "OutputInvalid"
-	Nondeterministic Kind = "Nondeterministic"
-	Internal         Kind = "Internal"
+	RequestInvalid     Kind = "RequestInvalid"
+	NotAModule         Kind = "NotAModule"
+	NetworkRefused     Kind = "NetworkRefused"
+	ImportRefused      Kind = "ImportRefused"
+	BuildFailed        Kind = "BuildFailed"
+	TimedOut           Kind = "TimedOut"
+	MemoryExceeded     Kind = "MemoryExceeded"
+	RunFailed          Kind = "RunFailed"
+	OutputTooLarge     Kind = "OutputTooLarge"
+	OutputInvalid      Kind = "OutputInvalid"
+	Nondeterministic   Kind = "Nondeterministic"
+	SandboxUnavailable Kind = "SandboxUnavailable"
+	Internal           Kind = "Internal"
+)
+
+type Network string
+
+const (
+	NetworkNamespace  Network = "namespace"
+	NetworkPolicyOnly Network = "policy-only"
+)
+
+type ImportPolicy string
+
+const (
+	ImportPolicyEnforce ImportPolicy = "enforce"
+	ImportPolicyOff     ImportPolicy = "off"
 )
 
 type Refusal struct {
@@ -61,20 +76,45 @@ type Limits struct {
 }
 
 type Compiler struct {
-	GoBin    string
-	CacheDir string
-	WorkRoot string
-	Self     string
-	Limits   Limits
+	GoBin        string
+	CacheDir     string
+	WorkRoot     string
+	Self         string
+	Limits       Limits
+	Network      Network
+	ImportPolicy ImportPolicy
+}
+
+func (c *Compiler) network() Network {
+	if c.Network == "" {
+		return defaultNetwork
+	}
+	return c.Network
+}
+
+func (c *Compiler) procAttr() *syscall.SysProcAttr {
+	attr := &syscall.SysProcAttr{Setpgid: true}
+	isolate(attr, c.network())
+	return attr
+}
+
+func (c *Compiler) sandboxRefusal(stage string, err error) *Refusal {
+	return refuse(SandboxUnavailable, "%s could not start in a network namespace (%v); the kernel or the pod's security profile refuses unprivileged user and network namespaces. Allow them, or set -network policy-only (PANGEA_GO_NETWORK) to rely on the import policy alone", stage, err)
+}
+
+func startFailed(err error) bool {
+	var ee *exec.ExitError
+	return err != nil && !errors.As(err, &ee)
 }
 
 var networkImports = map[string]bool{
-	"net":        true,
-	"crypto/tls": true,
-	"net/http":   true,
-	"net/rpc":    true,
-	"net/smtp":   true,
-	"log/syslog": true,
+	"net":           true,
+	"crypto/tls":    true,
+	"net/http":      true,
+	"net/rpc":       true,
+	"net/smtp":      true,
+	"net/textproto": true,
+	"log/syslog":    true,
 }
 
 var networkPrefixes = []string{"net/http/", "net/rpc/", "golang.org/x/net/"}
@@ -234,7 +274,7 @@ func (c *Compiler) goCmd(ctx context.Context, dir string, env []string, args ...
 	cmd := exec.CommandContext(ctx, c.GoBin, args...)
 	cmd.Dir = dir
 	cmd.Env = env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = c.procAttr()
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
 	var out bytes.Buffer
@@ -254,6 +294,9 @@ func (c *Compiler) policy(ctx context.Context, src string, env []string) *Refusa
 	ctx, cancel := context.WithTimeout(ctx, c.Limits.BuildTimeout)
 	defer cancel()
 	out, err := c.goCmd(ctx, src, env, "list", "-deps", "-json=ImportPath,Standard,Imports", ".")
+	if c.network() == NetworkNamespace && startFailed(err) {
+		return c.sandboxRefusal("go list", err)
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return refuse(TimedOut, "go list exceeded the %s build bound", c.Limits.BuildTimeout)
 	}
@@ -268,7 +311,7 @@ func (c *Compiler) policy(ctx context.Context, src string, env []string) *Refusa
 		} else if err != nil {
 			return refuse(Internal, "decode go list: %v", err)
 		}
-		if p.Standard {
+		if p.Standard || c.ImportPolicy == ImportPolicyOff {
 			continue
 		}
 		for _, imp := range p.Imports {
@@ -283,6 +326,9 @@ func (c *Compiler) build(ctx context.Context, src, bin string, env []string) *Re
 	ctx, cancel := context.WithTimeout(ctx, c.Limits.BuildTimeout)
 	defer cancel()
 	out, err := c.goCmd(ctx, src, env, "build", "-trimpath", "-buildvcs=false", "-o", bin, ".")
+	if c.network() == NetworkNamespace && startFailed(err) {
+		return c.sandboxRefusal("go build", err)
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return refuse(TimedOut, "go build exceeded the %s build bound", c.Limits.BuildTimeout)
 	}
@@ -325,7 +371,7 @@ func (c *Compiler) run(ctx context.Context, bin, dir string) ([]byte, *Refusal) 
 		"GOMAXPROCS=1",
 	}
 	cmd.Stdin = nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = c.procAttr()
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second
 	stdout := &capped{limit: c.Limits.MaxOutputBytes}
@@ -333,6 +379,9 @@ func (c *Compiler) run(ctx context.Context, bin, dir string) ([]byte, *Refusal) 
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	err := cmd.Run()
+	if c.network() == NetworkNamespace && startFailed(err) {
+		return nil, c.sandboxRefusal("the template", err)
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, refuse(TimedOut, "the template ran past the %s run bound", c.Limits.RunTimeout)
 	}
@@ -341,6 +390,9 @@ func (c *Compiler) run(ctx context.Context, bin, dir string) ([]byte, *Refusal) 
 	}
 	if err != nil {
 		msg := stderr.buf.String()
+		if c.network() == NetworkNamespace && strings.Contains(msg, "network is unreachable") {
+			return nil, refuse(NetworkRefused, "the template tried to reach the network and the kernel refused it: it runs in an empty network namespace: %s", clip([]byte(msg)))
+		}
 		if strings.Contains(msg, "out of memory") || strings.Contains(msg, "cannot allocate memory") || strings.Contains(msg, "failed to reserve") || strings.Contains(msg, "cannot reserve") {
 			return nil, refuse(MemoryExceeded, "the template exceeded the %d byte memory bound: %s", c.Limits.MemoryBytes, clip([]byte(msg)))
 		}
