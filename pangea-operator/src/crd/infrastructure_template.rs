@@ -876,6 +876,8 @@ pub enum Dialect {
     Json,
     #[schemars(description = "Native Terraform or OpenTofu configuration: one .tf body, or every .tf and .tf.json file of a bundle directory, lowered to Terraform JSON.")]
     Hcl,
+    #[schemars(description = "A Go module (go.mod beside main.go, dependencies vendored) whose program prints Terraform JSON to stdout, built and run by the Go compiler named in dialects.go.backend_url.")]
+    Go,
 }
 
 /// The front end a template body is actually handed to.
@@ -894,6 +896,8 @@ pub enum ResolvedDialect {
     /// Use the body as Terraform JSON with no compilation step.
     Json,
     Hcl,
+    /// Build and run a Go module through the Go compiler service.
+    Go,
 }
 
 impl Dialect {
@@ -908,6 +912,7 @@ impl Dialect {
             // path it did before this type existed.
             Dialect::Lava => ResolvedDialect::Lava,
             Dialect::Hcl => ResolvedDialect::Hcl,
+            Dialect::Go => ResolvedDialect::Go,
             Dialect::Auto => {
                 let head = body.trim_start();
                 if crate::source::dialect::looks_like_hcl(head) {
@@ -4288,6 +4293,21 @@ mod dialect_tests {
     }
 
     #[test]
+    fn auto_never_sniffs_a_body_as_go() {
+        for body in [
+            "package main\n\nfunc main() {}\n",
+            "module example.com/infra\n\ngo 1.26\n",
+            RUBY_BODY,
+            JSON_BODY,
+            "(deflava-architecture x)",
+            "resource \"a\" \"b\" {}",
+        ] {
+            assert_ne!(Dialect::Auto.resolve(body), ResolvedDialect::Go, "{body:?}");
+        }
+        assert_eq!(Dialect::Go.resolve(RUBY_BODY), ResolvedDialect::Go);
+    }
+
+    #[test]
     fn auto_reproduces_the_byte_sniff_verbatim() {
         // The pre-2026-08-01 expression, kept here as the oracle rather
         // than restated as an expectation: if `resolve` and the sniff
@@ -4370,6 +4390,7 @@ mod dialect_tests {
             ("\"lava\"", Dialect::Lava),
             ("\"json\"", Dialect::Json),
             ("\"hcl\"", Dialect::Hcl),
+            ("\"go\"", Dialect::Go),
         ] {
             assert_eq!(serde_json::from_str::<Dialect>(wire).unwrap(), value);
             assert_eq!(serde_json::to_string(&value).unwrap(), wire);
@@ -4400,7 +4421,7 @@ mod dialect_tests {
         names.sort_unstable();
         assert_eq!(
             names,
-            ["auto", "hcl", "json", "lava", "ruby"],
+            ["auto", "go", "hcl", "json", "lava", "ruby"],
             "the admission-time allowlist must be exactly the dialects we can execute"
         );
     }

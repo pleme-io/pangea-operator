@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
+use super::go::GoModule;
 use super::{Bundle, DialectsConfig, SourceError};
 use crate::crd::{Dialect, ResolvedDialect};
 
@@ -48,9 +50,28 @@ fn ext_dialect(path: &str) -> Option<ResolvedDialect> {
         Some(ResolvedDialect::Lava)
     } else if p.ends_with(".json") {
         Some(ResolvedDialect::Json)
+    } else if p.ends_with(".go") {
+        Some(ResolvedDialect::Go)
     } else {
         None
     }
+}
+
+const GO_MOD: &str = "go.mod";
+
+fn is_go_mod(path: &str) -> bool {
+    path.rsplit('/').next() == Some(GO_MOD)
+}
+
+fn is_go_module_dir(dir: &Path) -> bool {
+    dir.join(GO_MOD).is_file()
+        && std::fs::read_dir(dir).is_ok_and(|entries| {
+            !entries.flatten().any(|e| {
+                e.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.to_ascii_lowercase().ends_with(".tf"))
+            })
+        })
 }
 
 fn top_level_with(b: &Bundle, dir: &str, pred: impl Fn(&str) -> bool) -> Vec<String> {
@@ -104,7 +125,14 @@ pub fn detect(b: &Bundle) -> Result<ResolvedDialect, SourceError> {
     if top.iter().any(|f| f.to_ascii_lowercase().ends_with(".tf")) {
         return Ok(ResolvedDialect::Hcl);
     }
-    let by: Vec<ResolvedDialect> = top.iter().filter_map(|f| ext_dialect(f)).collect();
+    if top.iter().any(|f| is_go_mod(f)) {
+        return Ok(ResolvedDialect::Go);
+    }
+    let by: Vec<ResolvedDialect> = top
+        .iter()
+        .filter_map(|f| ext_dialect(f))
+        .filter(|d| *d != ResolvedDialect::Go)
+        .collect();
     let mut kinds = by.clone();
     kinds.sort_by_key(|d| *d as u8);
     kinds.dedup();
@@ -131,6 +159,7 @@ fn entry_for(b: &Bundle, dialect: ResolvedDialect) -> Result<String, SourceError
         }),
         ResolvedDialect::Json => (&["main.tf.json", "main.json"], |f| f.ends_with(".json")),
         ResolvedDialect::Hcl => (&["main.tf"], is_hcl_file),
+        ResolvedDialect::Go => (&["main.go"], |f| f.ends_with(".go")),
     };
     for m in mains {
         let p = if dir.is_empty() {
@@ -180,6 +209,7 @@ impl Lowered {
 pub enum Lowering {
     Done(Lowered),
     Modules(super::module::ModuleRoot),
+    Go(GoModule),
 }
 
 fn hcl_root(json: Value, bundle: Option<&Bundle>, dir: String) -> Lowering {
@@ -210,7 +240,11 @@ pub fn resolve_dialect(
         (Dialect::Auto, Acquired::Tree { dir, entry }) => {
             let full = dir.join(entry);
             if full.is_dir() {
-                return Ok(ResolvedDialect::Hcl);
+                return Ok(if is_go_module_dir(&full) {
+                    ResolvedDialect::Go
+                } else {
+                    ResolvedDialect::Hcl
+                });
             }
             if let Some(d) = ext_dialect(entry) {
                 return Ok(d);
@@ -236,10 +270,9 @@ pub fn lower(
         ResolvedDialect::Lava => Dialect::Lava,
         ResolvedDialect::Json => Dialect::Json,
         ResolvedDialect::Hcl => Dialect::Hcl,
+        ResolvedDialect::Go => Dialect::Go,
     };
-    if cfg.enforce && !cfg.enabled(resolved_name) {
-        return Err(SourceError::DialectDisabled(resolved_name));
-    }
+    cfg.admit(resolved_name)?;
     match (dialect, acquired) {
         (ResolvedDialect::Ruby, Acquired::Tree { dir, entry }) => {
             Ok(Lowering::Done(Lowered::RubyTree {
@@ -273,6 +306,9 @@ pub fn lower(
         (ResolvedDialect::Json, Acquired::Text(t)) => {
             Ok(Lowering::Done(Lowered::Json(normalize_json_text(&t, cfg)?)))
         }
+        (ResolvedDialect::Go, Acquired::Text(_)) => Err(SourceError::Malformed(
+            "dialect go needs a module bundle (go.mod beside main.go, dependencies vendored) from gitRepository, ociArtifact, https, s3 or gcs; a single text body cannot carry one".to_string(),
+        )),
         (d, Acquired::Text(t)) => Ok(Lowering::Done(Lowered::Text {
             dialect: d,
             source: t,
@@ -300,6 +336,7 @@ fn lower_bundle(
             }
             Ok(hcl_root(hcl_to_json(&files)?, Some(b), dir))
         }
+        ResolvedDialect::Go => go_module(b).map(Lowering::Go),
         ResolvedDialect::Json => {
             let entry = entry_for(b, dialect)?;
             Ok(Lowering::Done(Lowered::Json(normalize_json_text(
@@ -315,6 +352,32 @@ fn lower_bundle(
             }))
         }
     }
+}
+
+fn go_module(b: &Bundle) -> Result<GoModule, SourceError> {
+    let dir = entry_dir(b);
+    let prefix = if dir.is_empty() {
+        String::new()
+    } else {
+        format!("{dir}/")
+    };
+    if !b.files.contains_key(&format!("{prefix}{GO_MOD}")) {
+        return Err(SourceError::NotFound(format!(
+            "dialect go found no go.mod in {:?}; the entry directory must be the module root",
+            if dir.is_empty() { "/" } else { dir.as_str() }
+        )));
+    }
+    let files = b
+        .files
+        .keys()
+        .filter_map(|k| k.strip_prefix(&prefix).map(|rel| (k, rel)))
+        .map(|(k, rel)| b.text(k).map(|t| (rel.to_string(), t)))
+        .collect::<Result<BTreeMap<_, _>, _>>()?;
+    let entry = match &b.entrypoint {
+        Some(e) if b.files.contains_key(e) => e.strip_prefix(&prefix).unwrap_or(e).to_string(),
+        _ => "main.go".to_string(),
+    };
+    Ok(GoModule { entry, files })
 }
 
 pub fn normalize_json_text(text: &str, cfg: &DialectsConfig) -> Result<String, SourceError> {
@@ -820,6 +883,256 @@ resource "aws_security_group" "db" {
             entrypoint: None,
         };
         assert!(detect(&b).is_err());
+    }
+
+    fn bundle(files: &[(&str, &str)], entrypoint: Option<&str>) -> Bundle {
+        Bundle {
+            files: files
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.as_bytes().to_vec()))
+                .collect(),
+            entrypoint: entrypoint.map(str::to_string),
+        }
+    }
+
+    const GO_MOD_TEXT: &str = "module example.com/infra\n\ngo 1.26.0\n";
+    const GO_MAIN: &str = "package main\n\nfunc main() {}\n";
+
+    fn go_configured() -> DialectsConfig {
+        let mut cfg = DialectsConfig::default();
+        cfg.go.backend_url = Some("http://pangea-go-compiler:3000".into());
+        cfg
+    }
+
+    #[test]
+    fn a_go_module_resolves_to_go_by_its_go_mod_or_its_entry() {
+        let root = bundle(
+            &[
+                ("go.mod", GO_MOD_TEXT),
+                ("main.go", GO_MAIN),
+                ("vendor/modules.txt", ""),
+                ("vendor/example.com/lib/lib.go", "package lib"),
+            ],
+            None,
+        );
+        assert_eq!(detect(&root), Ok(ResolvedDialect::Go));
+        let mut with_entry = root.clone();
+        with_entry.entrypoint = Some("main.go".into());
+        assert_eq!(detect(&with_entry), Ok(ResolvedDialect::Go));
+        let nested = bundle(
+            &[
+                ("infra/go.mod", GO_MOD_TEXT),
+                ("infra/main.go", GO_MAIN),
+                ("README.md", "x"),
+            ],
+            Some("infra"),
+        );
+        assert_eq!(detect(&nested), Ok(ResolvedDialect::Go));
+        let nested_file = bundle(
+            &[("infra/go.mod", GO_MOD_TEXT), ("infra/main.go", GO_MAIN)],
+            Some("infra/main.go"),
+        );
+        assert_eq!(detect(&nested_file), Ok(ResolvedDialect::Go));
+    }
+
+    #[test]
+    fn auto_resolves_every_body_that_predates_go_exactly_as_before() {
+        let cases: Vec<(Bundle, Option<ResolvedDialect>)> = vec![
+            (
+                Bundle::single("main.rb", b"template :x do\nend".to_vec()),
+                Some(ResolvedDialect::Ruby),
+            ),
+            (
+                Bundle::single("main.tlisp", b"(deflava-architecture x)".to_vec()),
+                Some(ResolvedDialect::Lava),
+            ),
+            (
+                Bundle::single("main.tf.json", b"{}".to_vec()),
+                Some(ResolvedDialect::Json),
+            ),
+            (
+                Bundle::single("main.tf", b"resource \"a\" \"b\" {}".to_vec()),
+                Some(ResolvedDialect::Hcl),
+            ),
+            (
+                Bundle::single("arch", b"(deflava-architecture x)".to_vec()),
+                Some(ResolvedDialect::Lava),
+            ),
+            (
+                Bundle::single("main", b"template :x do\nend".to_vec()),
+                Some(ResolvedDialect::Ruby),
+            ),
+            (
+                Bundle::single("main", b"package main\n".to_vec()),
+                Some(ResolvedDialect::Ruby),
+            ),
+            (
+                bundle(&[("main.tf", "x"), ("v.tf", "y")], None),
+                Some(ResolvedDialect::Hcl),
+            ),
+            (
+                bundle(
+                    &[
+                        ("main.tf", "x"),
+                        ("go.mod", GO_MOD_TEXT),
+                        ("main.go", GO_MAIN),
+                    ],
+                    None,
+                ),
+                Some(ResolvedDialect::Hcl),
+            ),
+            (
+                bundle(&[("main.rb", "x"), ("helper.go", GO_MAIN)], None),
+                Some(ResolvedDialect::Ruby),
+            ),
+            (
+                bundle(&[("a.tf.json", "{}"), ("tool.go", GO_MAIN)], None),
+                Some(ResolvedDialect::Hcl),
+            ),
+            (bundle(&[("a.rb", "x"), ("b.tlisp", "y")], None), None),
+            (
+                bundle(&[("sub/go.mod", GO_MOD_TEXT), ("main.rb", "x")], None),
+                Some(ResolvedDialect::Ruby),
+            ),
+        ];
+        for (b, want) in cases {
+            assert_eq!(
+                detect(&b).ok(),
+                want,
+                "{:?}",
+                b.files.keys().collect::<Vec<_>>()
+            );
+        }
+        for body in ["package main\n\nfunc main() {}\n", "module x\n\ngo 1.26\n"] {
+            assert_eq!(
+                resolve_dialect(Dialect::Auto, &Acquired::Text(body.into())),
+                Ok(ResolvedDialect::Ruby)
+            );
+        }
+    }
+
+    #[test]
+    fn a_git_tree_entry_that_is_a_go_module_directory_resolves_to_go_and_one_with_tf_stays_hcl() {
+        let tree = tempfile::tempdir().unwrap();
+        let module = tree.path().join("infra");
+        std::fs::create_dir_all(&module).unwrap();
+        std::fs::write(module.join("go.mod"), GO_MOD_TEXT).unwrap();
+        std::fs::write(module.join("main.go"), GO_MAIN).unwrap();
+        let at = |entry: &str| Acquired::Tree {
+            dir: tree.path().to_path_buf(),
+            entry: entry.to_string(),
+        };
+        assert_eq!(
+            resolve_dialect(Dialect::Auto, &at("infra")),
+            Ok(ResolvedDialect::Go)
+        );
+        assert_eq!(
+            resolve_dialect(Dialect::Auto, &at("infra/main.go")),
+            Ok(ResolvedDialect::Go)
+        );
+        std::fs::write(module.join("main.tf"), "resource \"a\" \"b\" {}").unwrap();
+        assert_eq!(
+            resolve_dialect(Dialect::Auto, &at("infra")),
+            Ok(ResolvedDialect::Hcl)
+        );
+        let plain = tree.path().join("plain");
+        std::fs::create_dir_all(&plain).unwrap();
+        assert_eq!(
+            resolve_dialect(Dialect::Auto, &at("plain")),
+            Ok(ResolvedDialect::Hcl)
+        );
+        match lower(
+            Dialect::Auto,
+            at("infra/main.go"),
+            tree.path(),
+            1 << 20,
+            &go_configured(),
+        )
+        .unwrap()
+        {
+            Lowering::Go(m) => {
+                assert_eq!(m.entry, "main.go");
+                assert!(m.files.contains_key("go.mod") && m.files.contains_key("main.tf"));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_go_bundle_lowers_to_its_module_files_relative_to_the_module_root() {
+        let b = bundle(
+            &[
+                ("infra/go.mod", GO_MOD_TEXT),
+                ("infra/main.go", GO_MAIN),
+                ("infra/vendor/modules.txt", "# x"),
+                ("other/main.go", "package other"),
+            ],
+            Some("infra/main.go"),
+        );
+        match lower(
+            Dialect::Auto,
+            Acquired::Bundle(b),
+            Path::new("/nonexistent"),
+            1 << 20,
+            &go_configured(),
+        )
+        .unwrap()
+        {
+            Lowering::Go(m) => {
+                assert_eq!(m.entry, "main.go");
+                assert_eq!(
+                    m.files.keys().map(String::as_str).collect::<Vec<_>>(),
+                    ["go.mod", "main.go", "vendor/modules.txt"]
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_go_template_without_a_compiler_or_without_a_module_is_refused_with_its_reason() {
+        let b = bundle(&[("go.mod", GO_MOD_TEXT), ("main.go", GO_MAIN)], None);
+        let e = lower(
+            Dialect::Auto,
+            Acquired::Bundle(b.clone()),
+            Path::new("/nonexistent"),
+            1 << 20,
+            &DialectsConfig::default(),
+        )
+        .unwrap_err();
+        assert_eq!(e, SourceError::DialectUnconfigured(Dialect::Go));
+        let e = lower(
+            Dialect::Go,
+            Acquired::Text(GO_MAIN.into()),
+            Path::new("/nonexistent"),
+            1 << 20,
+            &go_configured(),
+        )
+        .unwrap_err();
+        assert!(matches!(e, SourceError::Malformed(_)), "{e:?}");
+        assert!(e.to_string().contains("module bundle"));
+        let no_mod = bundle(&[("main.go", GO_MAIN)], None);
+        let e = lower(
+            Dialect::Go,
+            Acquired::Bundle(no_mod),
+            Path::new("/nonexistent"),
+            1 << 20,
+            &go_configured(),
+        )
+        .unwrap_err();
+        assert!(e.to_string().contains("no go.mod"), "{e}");
+    }
+
+    #[test]
+    fn the_hcl_twin_of_the_go_example_lowers_to_the_go_example_terraform_json() {
+        let hcl = include_str!("../../../examples/go-dialect/hcl/main.tf");
+        let expected = include_str!("../../../examples/go-dialect/expected.tf.json");
+        let from_hcl = hcl_to_json(&[("main.tf".into(), hcl.into())]).unwrap();
+        let from_go: Value = serde_json::from_str(
+            &normalize_json_text(expected.trim(), &DialectsConfig::default()).unwrap(),
+        )
+        .unwrap();
+        pretty_assertions::assert_eq!(from_hcl, from_go);
     }
 
     #[test]

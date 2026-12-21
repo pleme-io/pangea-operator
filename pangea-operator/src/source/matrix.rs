@@ -65,6 +65,7 @@ fn fixture(d: Dialect) -> (&'static str, &'static str) {
         Dialect::Lava => ("main.tlisp", LAVA),
         Dialect::Json => ("main.tf.json", JSON),
         Dialect::Hcl | Dialect::Auto => ("main.tf", HCL),
+        Dialect::Go => unreachable!("go compiles through its service: source::go"),
     }
 }
 

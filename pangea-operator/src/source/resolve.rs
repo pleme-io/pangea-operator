@@ -258,6 +258,7 @@ pub async fn acquire_and_lower(
             let flat = flatten(root, modules, &fetch, cfg.hcl_modules).await?;
             Lowered::Json(flat.to_string())
         }
+        Lowering::Go(module) => Lowered::Json(super::go::compile(&module, &cfg).await?),
     };
     Ok((acq, Some(lowered)))
 }

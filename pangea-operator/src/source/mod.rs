@@ -3,6 +3,7 @@ pub mod config;
 pub mod creds;
 pub mod dialect;
 pub mod fetch;
+pub mod go;
 pub mod module;
 pub mod params;
 pub mod remote;
@@ -96,6 +97,7 @@ impl SourceKind {
                 Dialect::Lava,
                 Dialect::Json,
                 Dialect::Hcl,
+                Dialect::Go,
             ],
         }
     }
@@ -115,6 +117,7 @@ pub fn dialect_name(d: Dialect) -> &'static str {
         Dialect::Lava => "lava",
         Dialect::Json => "json",
         Dialect::Hcl => "hcl",
+        Dialect::Go => "go",
     }
 }
 
@@ -123,6 +126,7 @@ pub enum SourceError {
     MultipleSources(Vec<SourceKind>),
     KindDisabled(SourceKind),
     DialectDisabled(Dialect),
+    DialectUnconfigured(Dialect),
     DialectNotServed {
         kind: SourceKind,
         dialect: Dialect,
@@ -158,6 +162,7 @@ pub enum SourceError {
     Malformed(String),
     Credentials(String),
     Compile(String),
+    CompilerUnreachable(String),
     Module(module::ModuleRefusal),
 }
 
@@ -181,6 +186,12 @@ impl fmt::Display for SourceError {
             SourceError::DialectDisabled(d) => write!(
                 f,
                 "DialectDisabled: dialect {} is configured off (dialects.{})",
+                dialect_name(*d),
+                dialect_name(*d)
+            ),
+            SourceError::DialectUnconfigured(d) => write!(
+                f,
+                "DialectUnconfigured: dialect {} has no compiler (dialects.{}.backend_url is unset); only this template is refused",
                 dialect_name(*d),
                 dialect_name(*d)
             ),
@@ -238,6 +249,7 @@ impl fmt::Display for SourceError {
             SourceError::Malformed(what) => write!(f, "SourceMalformed: {what}"),
             SourceError::Credentials(what) => write!(f, "SourceCredentials: {what}"),
             SourceError::Compile(what) => write!(f, "SourceCompile: {what}"),
+            SourceError::CompilerUnreachable(what) => write!(f, "CompilerUnreachable: {what}"),
             SourceError::Module(r) => write!(f, "{r}"),
         }
     }
@@ -254,6 +266,7 @@ impl SourceError {
                 | SourceError::Fetch { .. }
                 | SourceError::NotFound(_)
                 | SourceError::Credentials(_)
+                | SourceError::CompilerUnreachable(_)
         )
     }
 }
@@ -304,9 +317,7 @@ pub fn admit(
     sources: &SourcesConfig,
     dialects: &DialectsConfig,
 ) -> Result<(), SourceError> {
-    if dialects.enforce && !dialects.enabled(dialect) {
-        return Err(SourceError::DialectDisabled(dialect));
-    }
+    dialects.admit(dialect)?;
     let Some(kind) = kind else {
         return Ok(());
     };
@@ -454,8 +465,53 @@ mod tests {
         );
         for k in SourceKind::ALL {
             if k != SourceKind::TerraformModule {
-                assert_eq!(k.dialects().len(), 5, "{k} is tied to a dialect");
+                assert_eq!(k.dialects().len(), 6, "{k} is tied to a dialect");
             }
+        }
+    }
+
+    #[test]
+    fn a_go_template_with_no_compiler_is_refused_naming_the_key_and_admitted_once_configured() {
+        let s = SourcesConfig::default();
+        let mut d = DialectsConfig::default();
+        assert!(d.go.backend_url.is_none());
+        let e = admit(Some(SourceKind::GitRepository), Dialect::Go, &s, &d).unwrap_err();
+        assert_eq!(e, SourceError::DialectUnconfigured(Dialect::Go));
+        assert!(e.to_string().contains("dialects.go.backend_url"));
+        assert!(!e.is_transient());
+        d.enforce = false;
+        assert_eq!(
+            admit(Some(SourceKind::GitRepository), Dialect::Go, &s, &d),
+            Err(SourceError::DialectUnconfigured(Dialect::Go))
+        );
+        d.go.backend_url = Some("http://pangea-go-compiler:3000".into());
+        assert_eq!(
+            admit(Some(SourceKind::GitRepository), Dialect::Go, &s, &d),
+            Ok(())
+        );
+        assert_eq!(
+            admit(Some(SourceKind::TerraformModule), Dialect::Go, &s, &d),
+            Err(SourceError::DialectNotServed {
+                kind: SourceKind::TerraformModule,
+                dialect: Dialect::Go
+            })
+        );
+        for other in [
+            Dialect::Auto,
+            Dialect::Ruby,
+            Dialect::Lava,
+            Dialect::Json,
+            Dialect::Hcl,
+        ] {
+            assert_eq!(
+                admit(
+                    Some(SourceKind::Inline),
+                    other,
+                    &s,
+                    &DialectsConfig::default()
+                ),
+                Ok(())
+            );
         }
     }
 

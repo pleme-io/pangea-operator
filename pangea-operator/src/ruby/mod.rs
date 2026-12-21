@@ -26,7 +26,7 @@ pub mod pool;
 
 pub use backend::{
     ArchListing, BackendError, CompileAnyRequest, CompileAnyResult, CompileRequest, CompileResult,
-    CompilerBackend, FixtureOutcome, GemSource, SmokeRequest, SourceKind,
+    CompilerBackend, FixtureOutcome, GemSource, ModuleCompileRequest, SmokeRequest, SourceKind,
 };
 pub use http_backend::HttpCompilerBackend;
 pub use lava_backend::{

@@ -1489,7 +1489,7 @@ async fn handle_compiling(
     // require_relative for canonical Pangea workspace patterns), and
     // anything else is sent as a `source` string.
     let terraform_json = match front_end {
-        ResolvedDialect::Json | ResolvedDialect::Hcl => {
+        ResolvedDialect::Json | ResolvedDialect::Hcl | ResolvedDialect::Go => {
             if let Some(crate::controller::template::secret_variables::DependencyGate::Wait(
                 unresolved,
             )) = crate::controller::template::secret_variables::template_dependency_gate(

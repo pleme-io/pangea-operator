@@ -8,13 +8,16 @@ use async_trait::async_trait;
 
 use super::backend::{
     ArchListing, BackendError, CompileAnyRequest, CompileAnyResult, CompileRequest, CompileResult,
-    CompilerBackend, FixtureOutcome, SmokeRequest,
+    CompilerBackend, FixtureOutcome, ModuleCompileRequest, SmokeRequest,
 };
+
+pub const COMPILE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 #[derive(Clone)]
 pub struct HttpCompilerBackend {
     http: reqwest::Client,
     base_url: String,
+    compile_timeout: std::time::Duration,
 }
 
 impl HttpCompilerBackend {
@@ -22,7 +25,58 @@ impl HttpCompilerBackend {
         Self {
             http,
             base_url: base_url.into(),
+            compile_timeout: COMPILE_TIMEOUT,
         }
+    }
+
+    #[must_use]
+    pub fn with_compile_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.compile_timeout = timeout;
+        self
+    }
+
+    /// `POST /compile` with a whole module bundle; same response contract as [`CompilerBackend::compile`].
+    pub async fn compile_module(
+        &self,
+        req: &ModuleCompileRequest,
+    ) -> Result<CompileResult, BackendError> {
+        self.post_compile(req).await
+    }
+
+    async fn post_compile<T: serde::Serialize + ?Sized>(
+        &self,
+        req: &T,
+    ) -> Result<CompileResult, BackendError> {
+        let url = format!("{}/compile", self.base_url);
+        let resp = self
+            .http
+            .post(&url)
+            .json(req)
+            .timeout(self.compile_timeout)
+            .send()
+            .await
+            .map_err(|e| BackendError::Transport(format!("POST {url}: {e}")))?;
+        if !resp.status().is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(BackendError::Compiler(format!(
+                "compile returned non-2xx: {body}"
+            )));
+        }
+        let raw: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| BackendError::Compiler(format!("decode compile response: {e}")))?;
+        let terraform_json = raw["terraform_json"]
+            .as_str()
+            .ok_or_else(|| {
+                BackendError::Compiler("compile response missing terraform_json".into())
+            })?
+            .to_string();
+        let synthesis_value: Option<serde_json::Value> = serde_json::from_str(&terraform_json).ok();
+        Ok(CompileResult {
+            terraform_json,
+            synthesis_value,
+        })
     }
 }
 
@@ -44,43 +98,7 @@ impl CompilerBackend for HttpCompilerBackend {
     }
 
     async fn compile(&self, req: CompileRequest) -> Result<CompileResult, BackendError> {
-        let url = format!("{}/compile", self.base_url);
-        let resp = self
-            .http
-            .post(&url)
-            .json(&req)
-            .timeout(std::time::Duration::from_secs(120))
-            .send()
-            .await
-            .map_err(|e| BackendError::Transport(format!("POST {url}: {e}")))?;
-        if !resp.status().is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            return Err(BackendError::Compiler(format!(
-                "compile returned non-2xx: {body}"
-            )));
-        }
-        // Compiler responds with { terraform_json, template_count, errors }.
-        // Pull just terraform_json — the controller doesn't consume the rest.
-        let raw: serde_json::Value = resp
-            .json()
-            .await
-            .map_err(|e| BackendError::Compiler(format!("decode compile response: {e}")))?;
-        let terraform_json = raw["terraform_json"]
-            .as_str()
-            .ok_or_else(|| {
-                BackendError::Compiler("compile response missing terraform_json".into())
-            })?
-            .to_string();
-        // HTTP-backend path: the legacy compiler sidecar returned
-        // pretty-serialized JSON only. Re-parse it to populate
-        // synthesis_value so embedded + HTTP backends present a
-        // consistent CompileResult shape; magma + preview consumers
-        // can stay backend-agnostic.
-        let synthesis_value: Option<serde_json::Value> = serde_json::from_str(&terraform_json).ok();
-        Ok(CompileResult {
-            terraform_json,
-            synthesis_value,
-        })
+        self.post_compile(&req).await
     }
 
     async fn compile_any(&self, req: CompileAnyRequest) -> Result<CompileAnyResult, BackendError> {

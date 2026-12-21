@@ -751,6 +751,20 @@ struct EnvOverlay {
     provider_guard: ProviderGuardOverlay,
     github_app: GitHubAppOverlay,
     scope: ScopeOverlay,
+    dialects: DialectsOverlay,
+}
+
+#[derive(Serialize, Default)]
+struct DialectsOverlay {
+    go: GoDialectOverlay,
+}
+
+#[derive(Serialize, Default)]
+struct GoDialectOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backend_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timeout_secs: Option<u64>,
 }
 
 #[derive(Serialize, Default)]
@@ -1185,6 +1199,12 @@ impl EnvOverlay {
                 enforce_resource_policy: env_parse::<bool>(
                     crate::scope::ENFORCE_RESOURCE_POLICY_ENV,
                 ),
+            },
+            dialects: DialectsOverlay {
+                go: GoDialectOverlay {
+                    backend_url: env_nonempty(crate::source::config::GO_COMPILER_URL_ENV),
+                    timeout_secs: env_parse::<u64>(crate::source::config::GO_COMPILER_TIMEOUT_ENV),
+                },
             },
         }
     }
@@ -2432,7 +2452,29 @@ mod tests {
         assert_eq!(v.sources.https.max_bytes, 1024);
         assert!(v.sources.https.digest_required);
         assert!(!v.dialects.ruby && v.dialects.hcl);
+        assert!(v.dialects.go.backend_url.is_none());
         std::fs::remove_file(path).unwrap();
+        let path = scratch_file(
+            "dialects-go",
+            "dialects:\n  go:\n    backend_url: http://pangea-go-compiler:3000\n    timeout_secs: 60\n",
+        );
+        let v = OperatorConfig::resolve_from(&path, Dict::new())
+            .resolution
+            .into_value();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(
+            v.dialects.go.backend_url.as_deref(),
+            Some("http://pangea-go-compiler:3000")
+        );
+        assert_eq!(v.dialects.go.timeout_secs, 60);
+        assert!(v.dialects.hcl);
+        std::env::set_var(crate::source::config::GO_COMPILER_URL_ENV, "http://go:3000");
+        std::env::set_var(crate::source::config::GO_COMPILER_TIMEOUT_ENV, "30");
+        let g = OperatorConfig::resolve().into_value().dialects.go;
+        std::env::remove_var(crate::source::config::GO_COMPILER_URL_ENV);
+        std::env::remove_var(crate::source::config::GO_COMPILER_TIMEOUT_ENV);
+        assert_eq!(g.backend_url.as_deref(), Some("http://go:3000"));
+        assert_eq!(g.timeout_secs, 30);
         std::env::set_var(crate::scope::WATCH_NAMESPACES_ENV, "a,b");
         std::env::set_var(crate::scope::ENFORCE_RESOURCE_POLICY_ENV, "false");
         let e = OperatorConfig::resolve().into_value().scope;
