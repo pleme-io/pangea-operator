@@ -968,7 +968,90 @@
           gemNames = names;
         };
 
-      withEmbedded = lib.foldl' (acc: sys: lib.recursiveUpdate acc (embeddedOperatorExtension sys)) base [
+      workspaceVersion = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+
+      goCompilerSrc = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./pangea-go-compiler
+          ./go
+          ./examples/go-dialect
+        ];
+      };
+
+      goCompilerFor =
+        system:
+        substrate.lib.${system}.mkHardenedGoBinary nixpkgs.legacyPackages.${system} {
+          name = "pangea-go-compiler";
+          version = workspaceVersion;
+          src = goCompilerSrc;
+          doCheck = true;
+          extraAttrs = {
+            modRoot = "pangea-go-compiler";
+            checkFlags = [ "-v" ];
+            meta.mainProgram = "pangea-go-compiler";
+          };
+        };
+
+      goLibraryFor =
+        system:
+        (nixpkgs.legacyPackages.${system}.buildGoModule.override {
+          go = substrate.goToolchains.${system}.stable;
+        })
+          {
+            pname = "pangea-go-library";
+            version = workspaceVersion;
+            src = ./go/pangea;
+            vendorHash = null;
+            doCheck = true;
+            checkFlags = [ "-v" ];
+          };
+
+      mkGoCompilerImageSet =
+        imageSystem:
+        let
+          imagePkgs = import nixpkgs { system = imageSystem; };
+          bin = goCompilerFor imageSystem;
+          goToolchain = substrate.goToolchains.${imageSystem}.stable;
+        in
+        substrate.lib.${imageSystem}.mkHardenedImageSet {
+          pkgs = imagePkgs;
+          system = imageSystem;
+          sourceUrl = "https://github.com/pleme-io/pangea-operator";
+          sourceRevision = self.rev or self.dirtyRev or "unknown";
+          ociOverrides.goCompiler = import "${substrate}/lib/build/oci/hardened-base.nix" { pkgs = imagePkgs; };
+          images.goCompiler = {
+            service = "pangea-go-compiler";
+            base = "distroless-static";
+            package = bin;
+            upstreamImage = "none: first-party Go source";
+            hardeningRationale = "CGO-off Go binary on distroless-static plus the fleet-pinned Go toolchain it builds templates with: no shell, no libc, no package manager";
+            publishName = "ghcr.io/pleme-io/pangea-go-compiler";
+            publishTag = workspaceVersion;
+            trivyAnalysableTargets = [ "gobinary" ];
+            entrypoint = [ "${bin}/bin/pangea-go-compiler" ];
+            env = [
+              "PANGEA_GO_BIN=${goToolchain}/bin/go"
+              "PANGEA_GO_LISTEN=:3000"
+              "TMPDIR=/tmp"
+            ];
+            extraContents = [ goToolchain ];
+            exposedPorts = {
+              "3000/tcp" = { };
+            };
+          };
+        };
+
+      goCompilerExtension =
+        system:
+        let
+          arch = if system == "aarch64-linux" then "arm64" else "amd64";
+        in
+        {
+          packages.${system}."dockerImage-go-compiler-${arch}" = (mkGoCompilerImageSet system).packages.goCompilerImage;
+        };
+
+      withEmbedded = lib.foldl' (acc: sys: lib.recursiveUpdate (lib.recursiveUpdate acc (embeddedOperatorExtension sys)) (goCompilerExtension sys)) base [
         "x86_64-linux"
         "aarch64-linux"
       ];
@@ -1023,7 +1106,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; }; checks.${sys}."provider-credential-tests" = providerCredentialTestsFor sys; })) withEmbedded [
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; }; checks.${sys} = { "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; }; })) withEmbedded [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"
