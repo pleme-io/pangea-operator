@@ -675,6 +675,33 @@ mod crd_emit {
         );
     }
 
+    #[test]
+    fn every_deploy_crd_file_is_what_its_crd_generates() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../deploy/crds");
+        let mut read = 0;
+        for entry in std::fs::read_dir(&dir).expect("deploy/crds exists") {
+            let path = entry.expect("a dir entry").path();
+            if path.extension().and_then(|e| e.to_str()) != Some("yaml") {
+                continue;
+            }
+            let committed = std::fs::read_to_string(&path).expect("read a deploy CRD");
+            let parsed: serde_yaml::Value = serde_yaml::from_str(&committed).expect("a deploy CRD parses");
+            let name = parsed["metadata"]["name"].as_str().expect("a deploy CRD names itself");
+            let crd = super::crd_definitions()
+                .into_iter()
+                .find(|c| c.metadata.name.as_deref() == Some(name))
+                .unwrap_or_else(|| panic!("{} names {name}, which no CRD type generates", path.display()));
+            let generated = format!("---\n{}", serde_yaml::to_string(&crd).expect("a CRD serializes"));
+            assert!(
+                committed == generated,
+                "{} is stale against {name}; copy its document out of charts/pangea-operator/crds/crds.yaml",
+                path.display()
+            );
+            read += 1;
+        }
+        assert!(read >= 2, "read {read} deploy CRD files; the walk is not reaching deploy/crds");
+    }
+
     // ── structural-schema conformance ────────────────────────────────
     //
     // These two walks exist because on 2026-08-13 the generated bundle
