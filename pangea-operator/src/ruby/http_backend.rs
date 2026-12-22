@@ -62,16 +62,15 @@ impl HttpCompilerBackend {
                 "compile returned non-2xx: {body}"
             )));
         }
-        let raw: serde_json::Value = resp
-            .json()
+        let text = resp
+            .text()
             .await
-            .map_err(|e| BackendError::Compiler(format!("decode compile response: {e}")))?;
-        let terraform_json = raw["terraform_json"]
-            .as_str()
-            .ok_or_else(|| {
-                BackendError::Compiler("compile response missing terraform_json".into())
+            .map_err(|e| BackendError::Compiler(format!("read compile response: {e}")))?;
+        let terraform_json = super::compile_contract::decode_compile_response(&text)
+            .map_err(|problems| {
+                BackendError::Compiler(format!("decode compile response: {}", problems.join("; ")))
             })?
-            .to_string();
+            .terraform_json;
         let synthesis_value: Option<serde_json::Value> = serde_json::from_str(&terraform_json).ok();
         Ok(CompileResult {
             terraform_json,

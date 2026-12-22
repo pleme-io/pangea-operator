@@ -1,0 +1,45 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:pangea-operator:go-compiler:1.0"
+title: go-compiler
+description: The pangea-go-compiler HTTP contract. POST /compile takes a CompileRequest and answers a CompileResponse (200) or a RefusalResponse (4xx/5xx).
+x-contract:
+  name: go-compiler
+  wire: "1"
+  revision: "1.0"
+  dated: "2026-12-22"
+  strict: [CompileRequest]
+  lenient: [CompileResponse, RefusalResponse, CompileRefusal]
+$defs:
+  CompileRequest:
+    type: object
+    additionalProperties: false
+    required: [template_path, files]
+    properties:
+      template_path: {type: string}
+      files:
+        type: object
+        additionalProperties: {type: string}
+      variables:
+        type: object
+        additionalProperties: {}
+  CompileResponse:
+    type: object
+    required: [terraform_json]
+    properties:
+      terraform_json: {type: string}
+      template_count: {type: integer, minimum: 0}
+      errors: {type: array, items: {type: string}}
+  CompileRefusal:
+    type: object
+    required: [kind, message]
+    properties:
+      kind:
+        type: string
+        enum: [RequestInvalid, NotAModule, NetworkRefused, ImportRefused, BuildFailed, TimedOut, MemoryExceeded, RunFailed, OutputTooLarge, OutputInvalid, Nondeterministic, SandboxUnavailable, Internal]
+      message: {type: string}
+  RefusalResponse:
+    type: object
+    required: [error, errors]
+    properties:
+      error: {$ref: "#/$defs/CompileRefusal"}
+      errors: {type: array, items: {type: string}}

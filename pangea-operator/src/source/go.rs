@@ -20,7 +20,7 @@ impl GoModule {
         ModuleCompileRequest {
             template_path: self.entry.clone(),
             files: self.files.clone(),
-            variables: BTreeMap::new(),
+            variables: None,
         }
     }
 }
@@ -71,6 +71,26 @@ mod tests {
         let mut cfg = DialectsConfig::default();
         cfg.go.backend_url = Some(url.to_string());
         cfg
+    }
+
+    #[test]
+    fn the_posted_request_is_what_the_rendered_contract_accepts() {
+        let body = serde_json::to_string(&module().request()).unwrap();
+        let back = crate::ruby::compile_contract::decode_compile_request(&body).expect("a CompileRequest");
+        assert_eq!(back, module().request());
+        assert!(crate::ruby::compile_contract::decode_compile_request(r#"{"template_path":"main.go","files":{},"extra":1}"#).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_compile_answer_without_terraform_json_is_refused_by_the_contract() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/compile"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"template_count": 1})))
+            .mount(&server)
+            .await;
+        let err = compile(&module(), &configured(&server.uri())).await.unwrap_err();
+        assert!(err.to_string().contains("terraform_json"), "{err}");
     }
 
     #[tokio::test]

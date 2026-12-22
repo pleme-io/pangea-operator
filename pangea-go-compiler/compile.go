@@ -17,22 +17,22 @@ import (
 	"time"
 )
 
-type Kind string
+type Kind = CompileRefusalKind
 
 const (
-	RequestInvalid     Kind = "RequestInvalid"
-	NotAModule         Kind = "NotAModule"
-	NetworkRefused     Kind = "NetworkRefused"
-	ImportRefused      Kind = "ImportRefused"
-	BuildFailed        Kind = "BuildFailed"
-	TimedOut           Kind = "TimedOut"
-	MemoryExceeded     Kind = "MemoryExceeded"
-	RunFailed          Kind = "RunFailed"
-	OutputTooLarge     Kind = "OutputTooLarge"
-	OutputInvalid      Kind = "OutputInvalid"
-	Nondeterministic   Kind = "Nondeterministic"
-	SandboxUnavailable Kind = "SandboxUnavailable"
-	Internal           Kind = "Internal"
+	RequestInvalid     = CompileRefusalKindRequestInvalid
+	NotAModule         = CompileRefusalKindNotAModule
+	NetworkRefused     = CompileRefusalKindNetworkRefused
+	ImportRefused      = CompileRefusalKindImportRefused
+	BuildFailed        = CompileRefusalKindBuildFailed
+	TimedOut           = CompileRefusalKindTimedOut
+	MemoryExceeded     = CompileRefusalKindMemoryExceeded
+	RunFailed          = CompileRefusalKindRunFailed
+	OutputTooLarge     = CompileRefusalKindOutputTooLarge
+	OutputInvalid      = CompileRefusalKindOutputInvalid
+	Nondeterministic   = CompileRefusalKindNondeterministic
+	SandboxUnavailable = CompileRefusalKindSandboxUnavailable
+	Internal           = CompileRefusalKindInternal
 )
 
 type Network string
@@ -49,10 +49,7 @@ const (
 	ImportPolicyOff     ImportPolicy = "off"
 )
 
-type Refusal struct {
-	Kind    Kind   `json:"kind"`
-	Message string `json:"message"`
-}
+type Refusal = CompileRefusal
 
 func (r *Refusal) Error() string { return string(r.Kind) + ": " + r.Message }
 
@@ -60,11 +57,7 @@ func refuse(k Kind, format string, args ...any) *Refusal {
 	return &Refusal{Kind: k, Message: fmt.Sprintf(format, args...)}
 }
 
-type Request struct {
-	TemplatePath string                     `json:"template_path"`
-	Files        map[string]string          `json:"files"`
-	Variables    map[string]json.RawMessage `json:"variables,omitempty"`
-}
+type Request = CompileRequest
 
 type Limits struct {
 	BuildTimeout    time.Duration

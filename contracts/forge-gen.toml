@@ -1,0 +1,9 @@
+[render.go-types]
+input = "go-compiler.schema.yaml"
+out = "../pangea-go-compiler/contract_gen.go"
+package = "main"
+
+[render.rust-types]
+input = "go-compiler.schema.yaml"
+out = "../pangea-operator/src/ruby/compile_contract.rs"
+package = "compile_contract"

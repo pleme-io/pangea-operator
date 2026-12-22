@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -282,5 +283,42 @@ func TestTheHTTPContractMatchesTheRubyCompiler(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotImplemented {
 		t.Fatalf("%d", resp.StatusCode)
+	}
+}
+
+func TestTheServerSpeaksTheRenderedContract(t *testing.T) {
+	c := compiler(t, nil)
+	srv := httptest.NewServer(handler(c, make(chan struct{}, 1), "test"))
+	defer srv.Close()
+	post := func(body string) (int, []byte) {
+		resp, err := http.Post(srv.URL+"/compile", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, raw
+	}
+	files, _ := json.Marshal(single("package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(`{}`) }\n"))
+	status, raw := post(`{"template_path":"main.go","files":` + string(files) + `,"variables":{"n":1,"s":"x"}}`)
+	if status != http.StatusOK {
+		t.Fatalf("%d %s", status, raw)
+	}
+	if ok, err := DecodeCompileResponse(raw); err != nil || ok.TemplateCount == nil || *ok.TemplateCount != 1 {
+		t.Fatalf("the 200 answer is not a CompileResponse: %v %s", err, raw)
+	}
+	for _, body := range []string{
+		`{"template_path":"main.go","files":{},"extra":true}`,
+		`{"files":{}}`,
+		`not json`,
+	} {
+		status, raw := post(body)
+		ref, err := DecodeRefusalResponse(raw)
+		if status != http.StatusBadRequest || err != nil || ref.Error.Kind != RequestInvalid {
+			t.Fatalf("%s: %d %v %s", body, status, err, raw)
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -110,15 +111,8 @@ func newCompiler(c Config) (*Compiler, error) {
 	return &Compiler{GoBin: goBin, CacheDir: c.CacheDir, WorkRoot: c.WorkRoot, Self: self, Limits: c.Limits, Network: c.Network, ImportPolicy: c.ImportPolicy}, nil
 }
 
-type compileResponse struct {
-	TerraformJSON string   `json:"terraform_json"`
-	TemplateCount int      `json:"template_count"`
-	Errors        []string `json:"errors"`
-}
-
-type refusalResponse struct {
-	Error  *Refusal `json:"error"`
-	Errors []string `json:"errors"`
+func refusal(ref *Refusal) RefusalResponse {
+	return RefusalResponse{Error: *ref, Errors: []string{ref.Error()}}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -145,11 +139,16 @@ func handler(c *Compiler, slots chan struct{}, version string) http.Handler {
 	})
 	mux.HandleFunc("POST /compile", func(w http.ResponseWriter, r *http.Request) {
 		body := http.MaxBytesReader(w, r.Body, c.Limits.MaxRequestBytes*2+(1<<20))
-		var req Request
-		dec := json.NewDecoder(body)
-		if err := dec.Decode(&req); err != nil {
+		raw, err := io.ReadAll(body)
+		if err != nil {
 			ref := refuse(RequestInvalid, "body is not a compile request: %v", err)
-			writeJSON(w, refusalStatus(ref.Kind), refusalResponse{Error: ref, Errors: []string{ref.Error()}})
+			writeJSON(w, refusalStatus(ref.Kind), refusal(ref))
+			return
+		}
+		req, err := DecodeCompileRequest(raw)
+		if err != nil {
+			ref := refuse(RequestInvalid, "body is not a compile request: %v", err)
+			writeJSON(w, refusalStatus(ref.Kind), refusal(ref))
 			return
 		}
 		select {
@@ -161,14 +160,15 @@ func handler(c *Compiler, slots chan struct{}, version string) http.Handler {
 		out, ref := c.Compile(r.Context(), &req)
 		if ref != nil {
 			log.Printf("compile refused: %s", ref.Kind)
-			writeJSON(w, refusalStatus(ref.Kind), refusalResponse{Error: ref, Errors: []string{ref.Error()}})
+			writeJSON(w, refusalStatus(ref.Kind), refusal(ref))
 			return
 		}
-		writeJSON(w, http.StatusOK, compileResponse{TerraformJSON: out, TemplateCount: 1, Errors: []string{}})
+		one := int64(1)
+		writeJSON(w, http.StatusOK, CompileResponse{TerraformJSON: out, TemplateCount: &one, Errors: []string{}})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		ref := refuse(RequestInvalid, "%s %s is not served; the go compiler serves POST /compile and GET /health", r.Method, r.URL.Path)
-		writeJSON(w, http.StatusNotImplemented, refusalResponse{Error: ref, Errors: []string{ref.Error()}})
+		writeJSON(w, http.StatusNotImplemented, refusal(ref))
 	})
 	return mux
 }

@@ -33,6 +33,8 @@
     openwrt-uci.url = "github:pleme-io/openwrt-uci";
     openwrt-uci.inputs.nixpkgs.follows = "nixpkgs";
     openwrt-uci.inputs.substrate.follows = "substrate";
+    forge-gen.url = "github:pleme-io/forge-gen";
+    forge-gen.inputs.substrate.follows = "substrate";
 
     # The lava dashboard catalogue — the `.tlisp` architectures the Ruby-free
     # image resolves `spec.source.architecture.name` against.
@@ -931,6 +933,14 @@
           ));
         };
 
+      goCompilerContractFor =
+        system:
+        nixpkgs.legacyPackages.${system}.runCommand "go-compiler-contract" { } ''
+          cd ${self}/contracts
+          ${inputs.forge-gen.packages.${system}.default}/bin/forge-gen render --check --manifest forge-gen.toml
+          touch $out
+        '';
+
       providerCredentialTestsFor =
         system:
         let
@@ -1211,7 +1221,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"

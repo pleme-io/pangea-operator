@@ -109,24 +109,8 @@ impl std::fmt::Debug for CompileRequest {
     }
 }
 
-/// A `/compile` request carrying a whole module: `template_path` names the entry inside `files`.
-#[derive(Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ModuleCompileRequest {
-    pub template_path: String,
-    pub files: std::collections::BTreeMap<String, String>,
-    #[serde(default)]
-    pub variables: std::collections::BTreeMap<String, serde_json::Value>,
-}
-
-impl std::fmt::Debug for ModuleCompileRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ModuleCompileRequest")
-            .field("template_path", &self.template_path)
-            .field("files", &self.files.keys().collect::<Vec<_>>())
-            .field("variables", &self.variables.keys().collect::<Vec<_>>())
-            .finish()
-    }
-}
+/// A `/compile` request carrying a whole module, rendered from `contracts/go-compiler.schema.yaml`.
+pub type ModuleCompileRequest = super::compile_contract::CompileRequest;
 
 /// Mirrors the `/compile` response shape. Carries BOTH the
 /// pretty-serialized JSON string (for disk write + tofu/debug

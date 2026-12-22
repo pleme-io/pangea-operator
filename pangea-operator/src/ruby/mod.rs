@@ -7,6 +7,7 @@
 //! touching reconciler code.
 
 pub mod backend;
+pub mod compile_contract;
 pub mod escape;
 pub mod http_backend;
 pub mod lava_backend;
