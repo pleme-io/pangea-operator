@@ -1377,7 +1377,12 @@ pub enum AwsCredentialSource {
     SecretRef(SecretRef),
     RolesAnywhere(AwsRolesAnywhere),
     WebIdentity(AwsWebIdentity),
+    PodIdentity(AwsPodIdentity),
 }
+
+/// EKS Pod Identity: the pod's ambient container credentials (the agent's AWS_CONTAINER_CREDENTIALS_FULL_URI), read by the provider's default chain. Carries no fields; `roleArn` beside it chains an assume_role.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+pub struct AwsPodIdentity {}
 
 pub const DEFAULT_WEB_IDENTITY_TOKEN_FILE: &str =
     "/var/run/secrets/eks.amazonaws.com/serviceaccount/token";
@@ -1517,7 +1522,7 @@ impl AwsRolesAnywhere {
     }
 }
 
-/// AWS credentials configuration. Exactly one of `secretRef` (static keys), `rolesAnywhere` (certificate-signed short-lived session) or `webIdentity` (projected service-account token exchanged for a short-lived session) is set.
+/// AWS credentials configuration. Exactly one of `secretRef` (static keys), `rolesAnywhere` (certificate-signed short-lived session), `webIdentity` (projected service-account token exchanged for a short-lived session) or `podIdentity` (EKS Pod Identity ambient credentials) is set.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct AwsCredentialsWire {
@@ -1533,6 +1538,10 @@ struct AwsCredentialsWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     web_identity: Option<AwsWebIdentity>,
 
+    /// EKS Pod Identity source: the pod's ambient container credentials. Mutually exclusive with the other sources.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pod_identity: Option<AwsPodIdentity>,
+
     /// Region to use for AWS operations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     region: Option<String>,
@@ -1546,25 +1555,26 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
     type Error = String;
 
     fn try_from(w: AwsCredentialsWire) -> Result<Self, Self::Error> {
-        let source = match (w.secret_ref, w.roles_anywhere, w.web_identity) {
-            (Some(s), None, None) => AwsCredentialSource::SecretRef(s),
-            (None, Some(ra), None) => {
+        let source = match (w.secret_ref, w.roles_anywhere, w.web_identity, w.pod_identity) {
+            (Some(s), None, None, None) => AwsCredentialSource::SecretRef(s),
+            (None, Some(ra), None, None) => {
                 ra.validate()?;
                 AwsCredentialSource::RolesAnywhere(ra)
             }
-            (None, None, Some(wi)) => {
+            (None, None, Some(wi), None) => {
                 wi.validate()?;
                 AwsCredentialSource::WebIdentity(wi)
             }
-            (None, None, None) => {
+            (None, None, None, Some(pi)) => AwsCredentialSource::PodIdentity(pi),
+            (None, None, None, None) => {
                 return Err(
-                    "providerCredentials.aws needs exactly one of secretRef, rolesAnywhere or webIdentity"
+                    "providerCredentials.aws needs exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity"
                         .to_string(),
                 )
             }
             _ => {
                 return Err(
-                    "providerCredentials.aws sets more than one of secretRef, rolesAnywhere and webIdentity; exactly one is allowed"
+                    "providerCredentials.aws sets more than one of secretRef, rolesAnywhere, webIdentity and podIdentity; exactly one is allowed"
                         .to_string(),
                 )
             }
@@ -1579,15 +1589,17 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
 
 impl From<AwsCredentials> for AwsCredentialsWire {
     fn from(c: AwsCredentials) -> Self {
-        let (secret_ref, roles_anywhere, web_identity) = match c.source {
-            AwsCredentialSource::SecretRef(s) => (Some(s), None, None),
-            AwsCredentialSource::RolesAnywhere(ra) => (None, Some(ra), None),
-            AwsCredentialSource::WebIdentity(wi) => (None, None, Some(wi)),
+        let (secret_ref, roles_anywhere, web_identity, pod_identity) = match c.source {
+            AwsCredentialSource::SecretRef(s) => (Some(s), None, None, None),
+            AwsCredentialSource::RolesAnywhere(ra) => (None, Some(ra), None, None),
+            AwsCredentialSource::WebIdentity(wi) => (None, None, Some(wi), None),
+            AwsCredentialSource::PodIdentity(pi) => (None, None, None, Some(pi)),
         };
         AwsCredentialsWire {
             secret_ref,
             roles_anywhere,
             web_identity,
+            pod_identity,
             region: c.region,
             role_arn: c.role_arn,
         }
@@ -1595,7 +1607,7 @@ impl From<AwsCredentials> for AwsCredentialsWire {
 }
 
 pub const AWS_SOURCE_EXCLUSIVITY_RULE: &str =
-    "(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1";
+    "(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1";
 
 impl JsonSchema for AwsCredentials {
     fn schema_name() -> String {
@@ -1608,7 +1620,7 @@ impl JsonSchema for AwsCredentials {
             "x-kubernetes-validations".to_string(),
             serde_json::json!([{
                 "rule": AWS_SOURCE_EXCLUSIVITY_RULE,
-                "message": "exactly one of secretRef, rolesAnywhere or webIdentity must be set"
+                "message": "exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set"
             }]),
         );
         schemars::schema::Schema::Object(obj)
@@ -1619,21 +1631,21 @@ impl AwsCredentials {
     pub fn static_secret_ref(&self) -> Option<&SecretRef> {
         match &self.source {
             AwsCredentialSource::SecretRef(s) => Some(s),
-            AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::WebIdentity(_) => None,
+            AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) => None,
         }
     }
 
     pub fn roles_anywhere(&self) -> Option<&AwsRolesAnywhere> {
         match &self.source {
             AwsCredentialSource::RolesAnywhere(ra) => Some(ra),
-            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::WebIdentity(_) => None,
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) => None,
         }
     }
 
     pub fn web_identity(&self) -> Option<&AwsWebIdentity> {
         match &self.source {
             AwsCredentialSource::WebIdentity(wi) => Some(wi),
-            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::RolesAnywhere(_) => None,
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::PodIdentity(_) => None,
         }
     }
 }

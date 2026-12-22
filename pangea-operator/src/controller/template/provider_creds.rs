@@ -1765,6 +1765,28 @@ mod tests {
         assert!(none.is_none_or(|v| v["provider"]["aws"].get("assume_role").is_none()));
     }
 
+    #[test]
+    fn pod_identity_renders_no_static_keys_and_no_web_identity_and_keeps_the_role() {
+        let aws: crate::crd::AwsCredentials = serde_json::from_value(serde_json::json!({
+            "region": "us-east-1",
+            "podIdentity": {},
+            "roleArn": "arn:aws:iam::111122223333:role/adopter"
+        }))
+        .unwrap();
+        assert!(aws.static_secret_ref().is_none() && aws.web_identity().is_none() && aws.roles_anywhere().is_none());
+        let v = with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()).expect("aws block");
+        let p = &v["provider"]["aws"];
+        assert_eq!(p["region"], "us-east-1");
+        assert_eq!(p["assume_role"][0]["role_arn"], "arn:aws:iam::111122223333:role/adopter");
+        assert!(p.get("assume_role_with_web_identity").is_none());
+        assert!(p.get("access_key").is_none());
+        let both = serde_json::from_value::<crate::crd::AwsCredentials>(serde_json::json!({
+            "podIdentity": {},
+            "secretRef": {"name": "aws-keys"}
+        }));
+        assert!(both.is_err());
+    }
+
     fn web_identity_aws() -> crate::crd::AwsCredentials {
         serde_json::from_value(serde_json::json!({
             "region": "us-east-1",

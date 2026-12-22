@@ -784,6 +784,12 @@ mod crd_emit {
         // `CustomResource` requires a Spec type. Its own comment says "users
         // should leave this object alone" — pruning is the intent.
         "pangeafleetstatuses.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec",
+        "infrastructuretemplates.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.providerCredentials.properties.aws.properties.podIdentity",
+        "packerbuilds.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.providerCredentials.properties.aws.properties.podIdentity",
+        "amitests.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.providerCredentials.properties.aws.properties.podIdentity",
+        "imagepipelines.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.build.properties.providerCredentials.properties.aws.properties.podIdentity",
+        "imagepipelines.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.test.properties.providerCredentials.properties.aws.properties.podIdentity",
+        "complianceschedules.pangea.pleme.io.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.providerCredentials.properties.aws.properties.podIdentity",
     ];
 
     /// Defect 2: a propertyless object without the preserve extension is

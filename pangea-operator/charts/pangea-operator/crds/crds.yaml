@@ -490,6 +490,10 @@ spec:
                     description: AWS credentials configuration.
                     nullable: true
                     properties:
+                      podIdentity:
+                        description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                        nullable: true
+                        type: object
                       region:
                         description: Region to use for AWS operations.
                         nullable: true
@@ -570,8 +574,8 @@ spec:
                         type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                    - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -3319,6 +3323,10 @@ spec:
                     description: AWS credentials configuration.
                     nullable: true
                     properties:
+                      podIdentity:
+                        description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                        nullable: true
+                        type: object
                       region:
                         description: Region to use for AWS operations.
                         nullable: true
@@ -3399,8 +3407,8 @@ spec:
                         type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                    - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -4112,6 +4120,10 @@ spec:
                     description: AWS credentials configuration.
                     nullable: true
                     properties:
+                      podIdentity:
+                        description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                        nullable: true
+                        type: object
                       region:
                         description: Region to use for AWS operations.
                         nullable: true
@@ -4192,8 +4204,8 @@ spec:
                         type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                    - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -4668,6 +4680,10 @@ spec:
                         description: AWS credentials configuration.
                         nullable: true
                         properties:
+                          podIdentity:
+                            description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                            nullable: true
+                            type: object
                           region:
                             description: Region to use for AWS operations.
                             nullable: true
@@ -4748,8 +4764,8 @@ spec:
                             type: object
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                        - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                       cloudflare:
                         description: Cloudflare credentials configuration.
                         nullable: true
@@ -5432,6 +5448,10 @@ spec:
                         description: AWS credentials configuration.
                         nullable: true
                         properties:
+                          podIdentity:
+                            description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                            nullable: true
+                            type: object
                           region:
                             description: Region to use for AWS operations.
                             nullable: true
@@ -5512,8 +5532,8 @@ spec:
                             type: object
                         type: object
                         x-kubernetes-validations:
-                        - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                        - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                          rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                       cloudflare:
                         description: Cloudflare credentials configuration.
                         nullable: true
@@ -6291,6 +6311,10 @@ spec:
                     description: AWS credentials configuration.
                     nullable: true
                     properties:
+                      podIdentity:
+                        description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
+                        nullable: true
+                        type: object
                       region:
                         description: Region to use for AWS operations.
                         nullable: true
@@ -6371,8 +6395,8 @@ spec:
                         type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
-                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
+                    - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
