@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "436f2fe338114a0af2b615e2b3c44a21e35ef34a36e0228a50151f59eb798bcf",
+  "cargo_lock_sha256": "e21fbec669db604f2bcbddd8b5a9abd8c3d5fbba14163ae733f199b57e05e240",
   "manifest_sha256": {
-    "Cargo.toml": "aae0c47e58dfa913733814ea73c5ee03d9a38249f7f674d3c31007693ba6cab3",
+    "Cargo.toml": "ba100c1378b41d3b608b1b131b1e66059cccc245b963d6e769a589fe3fa7906b",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "82ee3bf1a3b72b2565436baca25dad35bef1cd508ff0d4df757e826480610be4",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
     "pangea-operator-mcp/Cargo.toml": "72a01f5815a03b1c418697a985ede13816d4f5aec385332ec436e2155713dea8",
-    "pangea-operator/Cargo.toml": "86a58e12db581644c57116cc4d495efcea4cdeec70b2d3e190c378c6905f8ca6",
+    "pangea-operator/Cargo.toml": "dd323f76f94da24dd99bddc71e9cff8ef3fa01133a0ee83c48ea11214e94e132",
     "pangea-ruby-eval/Cargo.toml": "a65712c95619fda84a8cebaa9f887919acf4e71f4125f085797dfaf478eb380a",
     "pangea-types/Cargo.toml": "bba5d0bee1d04b3ddaefa9f7234a1e5a11e3388dd89e62a3deb4a91b66cd4abc",
     "roles-anywhere/Cargo.toml": "82d3c7379682699c55a98bced056af9bf0a853f9c0248e674b729d72007bea5a"
@@ -4443,6 +4443,136 @@
         "build_dependencies": [],
         "features": []
       },
+      "crossbeam-0.8.5": {
+        "runtime_dependencies": [
+          {
+            "name": "crossbeam_channel",
+            "package_key": "crossbeam-channel-0.5.17",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crossbeam_deque",
+            "package_key": "crossbeam-deque-0.8.8",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crossbeam_epoch",
+            "package_key": "crossbeam-epoch-0.9.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crossbeam_queue",
+            "package_key": "crossbeam-queue-0.3.12",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crossbeam_utils",
+            "package_key": "crossbeam-utils-0.8.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "crossbeam-channel",
+          "crossbeam-deque",
+          "crossbeam-epoch",
+          "crossbeam-queue",
+          "default",
+          "std"
+        ]
+      },
+      "crossbeam-channel-0.5.17": {
+        "runtime_dependencies": [
+          {
+            "name": "crossbeam_utils",
+            "package_key": "crossbeam-utils-0.8.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "default",
+          "std"
+        ]
+      },
+      "crossbeam-deque-0.8.8": {
+        "runtime_dependencies": [
+          {
+            "name": "crossbeam_epoch",
+            "package_key": "crossbeam-epoch-0.9.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "crossbeam_utils",
+            "package_key": "crossbeam-utils-0.8.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "std"
+        ]
+      },
+      "crossbeam-epoch-0.9.21": {
+        "runtime_dependencies": [
+          {
+            "name": "crossbeam_utils",
+            "package_key": "crossbeam-utils-0.8.21",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc",
+          "std"
+        ]
+      },
       "crossbeam-queue-0.3.12": {
         "runtime_dependencies": [
           {
@@ -5456,6 +5586,24 @@
         "build_dependencies": [],
         "features": []
       },
+      "defmt-0.3.101": {
+        "runtime_dependencies": [
+          {
+            "name": "defmt10",
+            "package_key": "defmt-1.1.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "alloc"
+        ]
+      },
       "defmt-1.1.1": {
         "runtime_dependencies": [
           {
@@ -6398,7 +6546,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "faster-hex-0.10.0": {
+      "faster-hex-0.10.1": {
         "runtime_dependencies": [
           {
             "name": "heapless",
@@ -6411,6 +6559,25 @@
             "tree": "target"
           }
         ],
+        "build_dependencies": [
+          {
+            "name": "autocfg",
+            "package_key": "autocfg-1.5.1",
+            "kind": "build",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "host"
+          }
+        ],
+        "features": [
+          "alloc",
+          "std"
+        ]
+      },
+      "faster-hex-2.1.0": {
+        "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
           "alloc",
@@ -7552,11 +7719,11 @@
           "sys_rng"
         ]
       },
-      "gix-0.83.0": {
+      "gix-0.90.0": {
         "runtime_dependencies": [
           {
             "name": "gix_actor",
-            "package_key": "gix-actor-0.41.2",
+            "package_key": "gix-actor-0.44.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7566,7 +7733,7 @@
           },
           {
             "name": "gix_attributes",
-            "package_key": "gix-attributes-0.33.2",
+            "package_key": "gix-attributes-0.37.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7576,7 +7743,7 @@
           },
           {
             "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "package_key": "gix-command-0.12.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7586,7 +7753,7 @@
           },
           {
             "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
+            "package_key": "gix-commitgraph-0.42.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7596,7 +7763,7 @@
           },
           {
             "name": "gix_config",
-            "package_key": "gix-config-0.56.0",
+            "package_key": "gix-config-0.62.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7606,7 +7773,7 @@
           },
           {
             "name": "gix_credentials",
-            "package_key": "gix-credentials-0.38.2",
+            "package_key": "gix-credentials-0.42.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7616,7 +7783,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7626,7 +7793,7 @@
           },
           {
             "name": "gix_diff",
-            "package_key": "gix-diff-0.63.0",
+            "package_key": "gix-diff-0.70.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -7635,8 +7802,18 @@
             "tree": "target"
           },
           {
+            "name": "gix_dir",
+            "package_key": "gix-dir-0.32.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_discover",
-            "package_key": "gix-discover-0.51.0",
+            "package_key": "gix-discover-0.57.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7646,21 +7823,10 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [
-              "once_cell",
-              "progress"
+              "bstr"
             ],
             "uses_default_features": true,
             "optional": false,
@@ -7669,7 +7835,7 @@
           },
           {
             "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "package_key": "gix-filter-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7679,7 +7845,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7689,7 +7855,7 @@
           },
           {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7699,7 +7865,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7709,7 +7875,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7719,7 +7885,7 @@
           },
           {
             "name": "gix_ignore",
-            "package_key": "gix-ignore-0.21.1",
+            "package_key": "gix-ignore-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7729,7 +7895,7 @@
           },
           {
             "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7739,7 +7905,7 @@
           },
           {
             "name": "gix_lock",
-            "package_key": "gix-lock-23.0.1",
+            "package_key": "gix-lock-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7749,7 +7915,7 @@
           },
           {
             "name": "gix_negotiate",
-            "package_key": "gix-negotiate-0.31.0",
+            "package_key": "gix-negotiate-0.38.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7759,7 +7925,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7769,7 +7935,7 @@
           },
           {
             "name": "gix_odb",
-            "package_key": "gix-odb-0.80.0",
+            "package_key": "gix-odb-0.87.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7779,7 +7945,7 @@
           },
           {
             "name": "gix_pack",
-            "package_key": "gix-pack-0.70.0",
+            "package_key": "gix-pack-0.77.0",
             "kind": "normal",
             "features": [
               "object-cache-dynamic"
@@ -7790,8 +7956,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
+            "kind": "normal",
+            "features": [
+              "once_cell"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7801,7 +7979,7 @@
           },
           {
             "name": "gix_pathspec",
-            "package_key": "gix-pathspec-0.18.1",
+            "package_key": "gix-pathspec-0.22.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7811,7 +7989,7 @@
           },
           {
             "name": "gix_prompt",
-            "package_key": "gix-prompt-0.15.1",
+            "package_key": "gix-prompt-0.19.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7821,7 +7999,17 @@
           },
           {
             "name": "gix_protocol",
-            "package_key": "gix-protocol-0.61.0",
+            "package_key": "gix-protocol-0.68.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_quote",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7831,7 +8019,7 @@
           },
           {
             "name": "gix_ref",
-            "package_key": "gix-ref-0.63.0",
+            "package_key": "gix-ref-0.69.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7841,7 +8029,7 @@
           },
           {
             "name": "gix_refspec",
-            "package_key": "gix-refspec-0.41.0",
+            "package_key": "gix-refspec-0.47.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7851,7 +8039,7 @@
           },
           {
             "name": "gix_revision",
-            "package_key": "gix-revision-0.45.0",
+            "package_key": "gix-revision-0.52.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -7861,7 +8049,7 @@
           },
           {
             "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
+            "package_key": "gix-revwalk-0.38.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7871,7 +8059,7 @@
           },
           {
             "name": "gix_sec",
-            "package_key": "gix-sec-0.14.2",
+            "package_key": "gix-sec-0.16.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7881,7 +8069,7 @@
           },
           {
             "name": "gix_shallow",
-            "package_key": "gix-shallow-0.12.1",
+            "package_key": "gix-shallow-0.15.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7890,8 +8078,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_status",
+            "package_key": "gix-status-0.37.0",
+            "kind": "normal",
+            "features": [
+              "worktree-rewrites"
+            ],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_submodule",
-            "package_key": "gix-submodule-0.30.0",
+            "package_key": "gix-submodule-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7901,7 +8101,7 @@
           },
           {
             "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
+            "package_key": "gix-tempfile-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -7911,7 +8111,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7921,7 +8121,7 @@
           },
           {
             "name": "gix_transport",
-            "package_key": "gix-transport-0.57.2",
+            "package_key": "gix-transport-0.62.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7931,7 +8131,7 @@
           },
           {
             "name": "gix_traverse",
-            "package_key": "gix-traverse-0.57.0",
+            "package_key": "gix-traverse-0.64.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7941,7 +8141,7 @@
           },
           {
             "name": "gix_url",
-            "package_key": "gix-url-0.36.2",
+            "package_key": "gix-url-0.40.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7951,9 +8151,13 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr",
+              "interrupt",
+              "progress"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -7961,7 +8165,7 @@
           },
           {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -7971,7 +8175,7 @@
           },
           {
             "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
+            "package_key": "gix-worktree-0.59.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -7981,11 +8185,21 @@
           },
           {
             "name": "gix_worktree_state",
-            "package_key": "gix-worktree-state-0.30.0",
+            "package_key": "gix-worktree-state-0.37.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
             "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_zlib",
+            "package_key": "gix-zlib-0.4.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
             "target": null,
             "tree": "target"
           },
@@ -8001,17 +8215,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8023,20 +8227,23 @@
         "build_dependencies": [],
         "features": [
           "attributes",
+          "blob-diff",
           "blocking-http-transport-reqwest",
           "blocking-http-transport-reqwest-rust-tls",
           "blocking-network-client",
           "command",
           "credentials",
+          "dirwalk",
           "excludes",
+          "gix-status",
           "index",
           "revision",
           "sha1",
-          "tree-editor",
+          "status",
           "worktree-mutation"
         ]
       },
-      "gix-actor-0.41.2": {
+      "gix-actor-0.44.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8053,7 +8260,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8063,9 +8270,11 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -8075,65 +8284,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-archive-0.32.0": {
-        "runtime_dependencies": [
-          {
-            "name": "bstr",
-            "package_key": "bstr-1.12.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_worktree_stream",
-            "package_key": "gix-worktree-stream-0.32.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
-      },
-      "gix-attributes-0.33.2": {
+      "gix-attributes-0.37.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8149,8 +8300,30 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8160,7 +8333,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8170,7 +8343,7 @@
           },
           {
             "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8180,17 +8353,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "kstring",
-            "package_key": "kstring-2.0.2",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8200,17 +8363,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8232,11 +8385,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-bitmap-0.3.3": {
+      "gix-bitmap-0.6.2": {
         "runtime_dependencies": [
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8248,145 +8401,15 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-blame-0.13.0": {
-        "runtime_dependencies": [
-          {
-            "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_diff",
-            "package_key": "gix-diff-0.63.0",
-            "kind": "normal",
-            "features": [
-              "blob"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_traverse",
-            "package_key": "gix-traverse-0.57.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
-            "kind": "normal",
-            "features": [
-              "attributes"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
-      },
-      "gix-chunk-0.7.3": {
+      "gix-chunk-0.10.2": {
         "runtime_dependencies": [
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -8396,7 +8419,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-command-0.9.2": {
+      "gix-command-0.12.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8412,8 +8435,18 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8423,7 +8456,7 @@
           },
           {
             "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8433,17 +8466,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "shell_words",
-            "package_key": "shell-words-1.1.1",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8455,7 +8478,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-commitgraph-0.37.1": {
+      "gix-commitgraph-0.42.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8471,7 +8494,7 @@
           },
           {
             "name": "gix_chunk",
-            "package_key": "gix-chunk-0.7.3",
+            "package_key": "gix-chunk-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8481,7 +8504,7 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8491,7 +8514,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8521,11 +8544,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-config-0.56.0": {
+      "gix-config-0.62.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8541,7 +8562,7 @@
           },
           {
             "name": "gix_config_value",
-            "package_key": "gix-config-value-0.18.1",
+            "package_key": "gix-config-value-0.21.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8550,10 +8571,12 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -8561,7 +8584,17 @@
           },
           {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8571,7 +8604,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8581,7 +8614,7 @@
           },
           {
             "name": "gix_ref",
-            "package_key": "gix-ref-0.63.0",
+            "package_key": "gix-ref-0.69.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8591,9 +8624,31 @@
           },
           {
             "name": "gix_sec",
-            "package_key": "gix-sec-0.14.2",
+            "package_key": "gix-sec-0.16.1",
             "kind": "normal",
             "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -8601,17 +8656,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8631,11 +8676,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-config-value-0.18.1": {
+      "gix-config-value-0.21.2": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -8660,10 +8703,34 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -8678,22 +8745,12 @@
             "optional": false,
             "target": "cfg(not(windows))",
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": []
       },
-      "gix-credentials-0.38.2": {
+      "gix-credentials-0.42.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8709,7 +8766,7 @@
           },
           {
             "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "package_key": "gix-command-0.12.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8719,7 +8776,7 @@
           },
           {
             "name": "gix_config_value",
-            "package_key": "gix-config-value-0.18.1",
+            "package_key": "gix-config-value-0.21.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8729,7 +8786,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8738,8 +8795,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8749,7 +8818,17 @@
           },
           {
             "name": "gix_prompt",
-            "package_key": "gix-prompt-0.15.1",
+            "package_key": "gix-prompt-0.19.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_quote",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8759,7 +8838,7 @@
           },
           {
             "name": "gix_sec",
-            "package_key": "gix-sec-0.14.2",
+            "package_key": "gix-sec-0.16.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8769,7 +8848,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8779,7 +8858,7 @@
           },
           {
             "name": "gix_url",
-            "package_key": "gix-url-0.36.2",
+            "package_key": "gix-url-0.40.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8788,8 +8867,8 @@
             "tree": "target"
           },
           {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "name": "percent_encoding",
+            "package_key": "percent-encoding-2.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8801,7 +8880,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-date-0.15.6": {
+      "gix-date-0.18.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8817,7 +8896,7 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8849,7 +8928,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-diff-0.63.0": {
+      "gix-diff-0.70.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -8862,8 +8941,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "name": "gix_attributes",
+            "package_key": "gix-attributes-0.37.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8872,8 +8951,28 @@
             "tree": "target"
           },
           {
+            "name": "gix_command",
+            "package_key": "gix-command-0.12.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "package_key": "gix-filter-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8883,7 +8982,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8893,7 +8992,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8903,7 +9002,17 @@
           },
           {
             "name": "imara_diff",
-            "package_key": "gix-imara-diff-0.2.5",
+            "package_key": "gix-imara-diff-0.3.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_index",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8913,7 +9022,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8923,7 +9032,17 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_pathspec",
+            "package_key": "gix-pathspec-0.22.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8933,7 +9052,7 @@
           },
           {
             "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
+            "package_key": "gix-tempfile-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8943,7 +9062,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8953,7 +9072,7 @@
           },
           {
             "name": "gix_traverse",
-            "package_key": "gix-traverse-0.57.0",
+            "package_key": "gix-traverse-0.64.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -8963,7 +9082,7 @@
           },
           {
             "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
+            "package_key": "gix-worktree-0.59.0",
             "kind": "normal",
             "features": [
               "attributes"
@@ -8972,25 +9091,15 @@
             "optional": true,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": [
           "blob",
-          "sha1"
+          "index"
         ]
       },
-      "gix-dir-0.25.0": {
+      "gix-dir-0.32.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9004,7 +9113,17 @@
           },
           {
             "name": "gix_discover",
-            "package_key": "gix-discover-0.51.0",
+            "package_key": "gix-discover-0.57.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9014,7 +9133,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9024,7 +9143,7 @@
           },
           {
             "name": "gix_ignore",
-            "package_key": "gix-ignore-0.21.1",
+            "package_key": "gix-ignore-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9034,7 +9153,7 @@
           },
           {
             "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9044,7 +9163,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9054,7 +9173,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9064,7 +9183,7 @@
           },
           {
             "name": "gix_pathspec",
-            "package_key": "gix-pathspec-0.18.1",
+            "package_key": "gix-pathspec-0.22.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9074,7 +9193,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9084,7 +9203,7 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [
               "bstr"
@@ -9096,31 +9215,19 @@
           },
           {
             "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
+            "package_key": "gix-worktree-0.59.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-discover-0.51.0": {
+      "gix-discover-0.57.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9136,8 +9243,18 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9147,7 +9264,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9157,7 +9274,7 @@
           },
           {
             "name": "gix_ref",
-            "package_key": "gix-ref-0.63.0",
+            "package_key": "gix-ref-0.69.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9167,17 +9284,7 @@
           },
           {
             "name": "gix_sec",
-            "package_key": "gix-sec-0.14.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "gix-sec-0.16.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9187,11 +9294,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-error-0.2.5": {
+      "gix-error-0.5.3": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9201,122 +9306,6 @@
               "std"
             ],
             "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": []
-      },
-      "gix-features-0.48.1": {
-        "runtime_dependencies": [
-          {
-            "name": "bytes",
-            "package_key": "bytes-1.11.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "crc32fast",
-            "package_key": "crc32fast-1.5.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "libc",
-            "package_key": "libc-0.2.191",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": "cfg(unix)",
-            "tree": "target"
-          },
-          {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "prodash",
-            "package_key": "prodash-31.0.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "walkdir",
-            "package_key": "walkdir-2.5.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "zlib_rs",
-            "package_key": "zlib-rs-0.6.7",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
             "optional": true,
             "target": null,
             "tree": "target"
@@ -9324,18 +9313,10 @@
         ],
         "build_dependencies": [],
         "features": [
-          "crc32",
-          "default",
-          "fs-read-dir",
-          "io-pipe",
-          "once_cell",
-          "prodash",
-          "progress",
-          "walkdir",
-          "zlib"
+          "bstr"
         ]
       },
-      "gix-filter-0.30.0": {
+      "gix-filter-0.36.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9361,7 +9342,7 @@
           },
           {
             "name": "gix_attributes",
-            "package_key": "gix-attributes-0.33.2",
+            "package_key": "gix-attributes-0.37.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9371,7 +9352,17 @@
           },
           {
             "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "package_key": "gix-command-0.12.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9381,7 +9372,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9391,7 +9382,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9401,7 +9392,7 @@
           },
           {
             "name": "gix_packetline",
-            "package_key": "gix-packetline-0.21.5",
+            "package_key": "gix-packetline-0.24.2",
             "kind": "normal",
             "features": [
               "blocking-io"
@@ -9413,7 +9404,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9423,7 +9414,7 @@
           },
           {
             "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9433,7 +9424,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9443,7 +9434,7 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9453,17 +9444,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9473,11 +9454,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-fs-0.21.2": {
+      "gix-fs-0.24.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9490,24 +9469,20 @@
             "tree": "target"
           },
           {
-            "name": "fastrand",
-            "package_key": "fastrand-2.4.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [
-              "std"
-            ],
-            "uses_default_features": false,
+            "features": [],
+            "uses_default_features": true,
             "optional": false,
             "target": null,
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
-            "features": [
-              "fs-read-dir"
-            ],
+            "features": [],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -9515,7 +9490,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9525,7 +9500,7 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9534,20 +9509,32 @@
             "tree": "target"
           },
           {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "name": "libc",
+            "package_key": "libc-0.2.191",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
             "optional": false,
+            "target": "cfg(unix)",
+            "tree": "target"
+          },
+          {
+            "name": "walkdir",
+            "package_key": "walkdir-2.5.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
             "target": null,
             "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": []
+        "features": [
+          "walkdir"
+        ]
       },
-      "gix-glob-0.26.1": {
+      "gix-glob-0.29.1": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -9572,8 +9559,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_fs",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9583,7 +9570,27 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9595,11 +9602,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-hash-0.25.1": {
+      "gix-hash-0.28.1": {
         "runtime_dependencies": [
           {
             "name": "faster_hex",
-            "package_key": "faster-hex-0.10.0",
+            "package_key": "faster-hex-0.10.1",
             "kind": "normal",
             "features": [
               "std"
@@ -9610,8 +9617,18 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [
               "progress"
@@ -9622,22 +9639,14 @@
             "tree": "target"
           },
           {
-            "name": "sha1_checked",
-            "package_key": "sha1-checked-0.10.0",
+            "name": "sha1dc",
+            "package_key": "sha1dc-0.1.5",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "std"
+            ],
             "uses_default_features": false,
             "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
             "target": null,
             "tree": "target"
           }
@@ -9648,11 +9657,11 @@
           "sha1"
         ]
       },
-      "gix-hashtable-0.15.2": {
+      "gix-hashtable-0.18.1": {
         "runtime_dependencies": [
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9684,11 +9693,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-ignore-0.21.1": {
+      "gix-ignore-0.24.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9705,7 +9712,7 @@
           },
           {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9715,7 +9722,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9725,7 +9732,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9747,7 +9754,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-imara-diff-0.2.5": {
+      "gix-imara-diff-0.3.4": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -9778,7 +9785,7 @@
           "default"
         ]
       },
-      "gix-index-0.51.0": {
+      "gix-index-0.58.0": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -9822,7 +9829,7 @@
           },
           {
             "name": "gix_bitmap",
-            "package_key": "gix-bitmap-0.3.3",
+            "package_key": "gix-bitmap-0.6.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9831,8 +9838,88 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_fs",
+            "package_key": "gix-fs-0.24.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_hash",
+            "package_key": "gix-hash-0.28.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_lock",
+            "package_key": "gix-lock-26.0.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_object",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_traverse",
+            "package_key": "gix-traverse-0.64.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [
               "progress"
@@ -9843,68 +9930,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_lock",
-            "package_key": "gix-lock-23.0.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_traverse",
-            "package_key": "gix-traverse-0.57.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9914,7 +9941,7 @@
           },
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.16.1",
+            "package_key": "hashbrown-0.17.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -9967,55 +9994,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
-      },
-      "gix-lock-23.0.1": {
-        "runtime_dependencies": [
-          {
-            "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10027,43 +10006,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-merge-0.16.0": {
+      "gix-lock-26.0.1": {
         "runtime_dependencies": [
           {
-            "name": "bstr",
-            "package_key": "bstr-1.12.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_diff",
-            "package_key": "gix-diff-0.63.0",
-            "kind": "normal",
-            "features": [
-              "blob"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10073,89 +10020,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "imara_diff",
-            "package_key": "gix-imara-diff-0.2.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_revision",
-            "package_key": "gix-revision-0.45.0",
-            "kind": "normal",
-            "features": [
-              "merge_base"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10165,39 +10030,33 @@
           },
           {
             "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
+            "package_key": "gix-tempfile-26.0.1",
             "kind": "normal",
             "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
-            "kind": "normal",
-            "features": [
-              "attributes"
-            ],
             "uses_default_features": false,
             "optional": false,
             "target": null,
             "tree": "target"
           },
           {
-            "name": "nonempty",
-            "package_key": "nonempty-0.12.0",
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
+      },
+      "gix-macros-0.2.2": {
+        "runtime_dependencies": [
+          {
+            "name": "proc_macro2",
+            "package_key": "proc-macro2-1.0.107",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10206,10 +10065,23 @@
             "tree": "target"
           },
           {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "name": "quote",
+            "package_key": "quote-1.0.47",
             "kind": "normal",
             "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "syn",
+            "package_key": "syn-3.0.10",
+            "kind": "normal",
+            "features": [
+              "fold",
+              "full"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -10217,11 +10089,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-negotiate-0.31.0": {
+      "gix-negotiate-0.38.0": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -10235,7 +10105,7 @@
           },
           {
             "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
+            "package_key": "gix-commitgraph-0.42.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10245,7 +10115,17 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10255,7 +10135,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10265,7 +10145,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10275,7 +10155,43 @@
           },
           {
             "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
+            "package_key": "gix-revwalk-0.38.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
+      },
+      "gix-note-0.3.1": {
+        "runtime_dependencies": [
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_hash",
+            "package_key": "gix-hash-0.28.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_object",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10289,7 +10205,7 @@
           "sha1"
         ]
       },
-      "gix-object-0.60.0": {
+      "gix-object-0.66.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -10306,17 +10222,27 @@
           },
           {
             "name": "gix_actor",
-            "package_key": "gix-actor-0.41.2",
+            "package_key": "gix-actor-0.44.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
             "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_command",
+            "package_key": "gix-command-0.12.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10325,8 +10251,60 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_hash",
+            "package_key": "gix-hash-0.28.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_hashtable",
+            "package_key": "gix-hashtable-0.18.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_path",
+            "package_key": "gix-path-0.14.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_tempfile",
+            "package_key": "gix-tempfile-26.0.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [
               "progress"
@@ -10337,38 +10315,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10388,7 +10336,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [
               "write"
@@ -10397,24 +10345,15 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": [
-          "sha1"
+          "sha1",
+          "signature"
         ]
       },
-      "gix-odb-0.80.0": {
+      "gix-odb-0.87.0": {
         "runtime_dependencies": [
           {
             "name": "arc_swap",
@@ -10427,22 +10366,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
-            "kind": "normal",
-            "features": [
-              "crc32",
-              "walkdir",
-              "zlib"
-            ],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "name": "crc32fast",
+            "package_key": "crc32fast-1.5.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10451,8 +10376,30 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_fs",
+            "package_key": "gix-fs-0.24.1",
+            "kind": "normal",
+            "features": [
+              "walkdir"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10462,7 +10409,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10472,7 +10419,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10482,7 +10429,7 @@
           },
           {
             "name": "gix_pack",
-            "package_key": "gix-pack-0.70.0",
+            "package_key": "gix-pack-0.77.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -10491,8 +10438,18 @@
             "tree": "target"
           },
           {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10502,7 +10459,39 @@
           },
           {
             "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
+            "package_key": "gix-quote-0.10.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "progress"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_zlib",
+            "package_key": "gix-zlib-0.4.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10539,24 +10528,12 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-pack-0.70.0": {
+      "gix-pack-0.77.0": {
         "runtime_dependencies": [
           {
             "name": "clru",
@@ -10569,8 +10546,18 @@
             "tree": "target"
           },
           {
+            "name": "crc32fast",
+            "package_key": "crc32fast-1.5.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_chunk",
-            "package_key": "gix-chunk-0.7.3",
+            "package_key": "gix-chunk-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10580,7 +10567,7 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10589,22 +10576,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
-            "kind": "normal",
-            "features": [
-              "crc32",
-              "progress",
-              "zlib"
-            ],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10614,7 +10587,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10624,7 +10597,17 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10634,7 +10617,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10644,12 +10627,45 @@
           },
           {
             "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
+            "package_key": "gix-tempfile-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
             "optional": true,
             "target": "cfg(not(target_arch = \"wasm32\"))",
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "interrupt",
+              "progress"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_zlib",
+            "package_key": "gix-zlib-0.4.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
             "tree": "target"
           },
           {
@@ -10674,17 +10690,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10700,7 +10706,7 @@
           "streaming-input"
         ]
       },
-      "gix-packetline-0.21.5": {
+      "gix-packetline-0.24.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -10716,7 +10722,7 @@
           },
           {
             "name": "faster_hex",
-            "package_key": "faster-hex-0.10.0",
+            "package_key": "faster-hex-2.1.0",
             "kind": "normal",
             "features": [
               "std"
@@ -10727,8 +10733,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10737,8 +10743,8 @@
             "tree": "target"
           },
           {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10753,7 +10759,57 @@
           "default"
         ]
       },
-      "gix-path-0.12.5": {
+      "gix-parallel-0.50.2": {
+        "runtime_dependencies": [
+          {
+            "name": "crossbeam_channel",
+            "package_key": "crossbeam-channel-0.5.17",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "once_cell",
+            "package_key": "once_cell-1.21.4",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "parking_lot",
+            "package_key": "parking_lot-0.13.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "default",
+          "once_cell",
+          "parallel"
+        ]
+      },
+      "gix-path-0.14.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -10768,8 +10824,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10779,17 +10847,7 @@
           },
           {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10801,7 +10859,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-pathspec-0.18.1": {
+      "gix-pathspec-0.22.1": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -10827,7 +10885,7 @@
           },
           {
             "name": "gix_attributes",
-            "package_key": "gix-attributes-0.33.2",
+            "package_key": "gix-attributes-0.37.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10837,7 +10895,7 @@
           },
           {
             "name": "gix_config_value",
-            "package_key": "gix-config-value-0.18.1",
+            "package_key": "gix-config-value-0.21.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10846,8 +10904,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10857,17 +10927,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10879,11 +10939,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-prompt-0.15.1": {
+      "gix-prompt-0.19.2": {
         "runtime_dependencies": [
           {
             "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "package_key": "gix-command-0.12.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10893,7 +10953,17 @@
           },
           {
             "name": "gix_config_value",
-            "package_key": "gix-config-value-0.18.1",
+            "package_key": "gix-config-value-0.21.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10903,7 +10973,7 @@
           },
           {
             "name": "parking_lot",
-            "package_key": "parking_lot-0.12.5",
+            "package_key": "parking_lot-0.13.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10922,22 +10992,12 @@
             "optional": false,
             "target": "cfg(unix)",
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": []
       },
-      "gix-protocol-0.61.0": {
+      "gix-protocol-0.68.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -10954,7 +11014,7 @@
           },
           {
             "name": "gix_credentials",
-            "package_key": "gix-credentials-0.38.2",
+            "package_key": "gix-credentials-0.42.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10964,7 +11024,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -10973,8 +11033,128 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_hash",
+            "package_key": "gix-hash-0.28.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_lock",
+            "package_key": "gix-lock-26.0.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_macros",
+            "package_key": "gix-macros-0.2.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "host"
+          },
+          {
+            "name": "gix_negotiate",
+            "package_key": "gix-negotiate-0.38.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_object",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_ref",
+            "package_key": "gix-ref-0.69.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_refspec",
+            "package_key": "gix-refspec-0.47.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_revwalk",
+            "package_key": "gix-revwalk-0.38.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_shallow",
+            "package_key": "gix-shallow-0.15.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_transport",
+            "package_key": "gix-transport-0.62.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [
               "progress"
@@ -10985,138 +11165,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_lock",
-            "package_key": "gix-lock-23.0.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_negotiate",
-            "package_key": "gix-negotiate-0.31.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_ref",
-            "package_key": "gix-ref-0.63.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_refspec",
-            "package_key": "gix-refspec-0.41.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_shallow",
-            "package_key": "gix-shallow-0.12.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_transport",
-            "package_key": "gix-transport-0.57.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "maybe_async",
-            "package_key": "maybe-async-0.2.11",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "host"
-          },
-          {
             "name": "nonempty",
             "package_key": "nonempty-0.12.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11129,11 +11179,10 @@
         "features": [
           "blocking-client",
           "fetch",
-          "handshake",
-          "sha1"
+          "handshake"
         ]
       },
-      "gix-quote-0.7.2": {
+      "gix-quote-0.10.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -11149,9 +11198,11 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -11159,7 +11210,7 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11171,11 +11222,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-ref-0.63.0": {
+      "gix-ref-0.69.1": {
         "runtime_dependencies": [
           {
             "name": "gix_actor",
-            "package_key": "gix-actor-0.41.2",
+            "package_key": "gix-actor-0.44.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11184,8 +11235,20 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_fs",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [
               "walkdir"
@@ -11196,18 +11259,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11217,7 +11270,7 @@
           },
           {
             "name": "gix_lock",
-            "package_key": "gix-lock-23.0.1",
+            "package_key": "gix-lock-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11227,7 +11280,17 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11237,7 +11300,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11247,7 +11310,7 @@
           },
           {
             "name": "gix_tempfile",
-            "package_key": "gix-tempfile-23.0.2",
+            "package_key": "gix-tempfile-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -11257,7 +11320,7 @@
           },
           {
             "name": "gix_utils",
-            "package_key": "gix-utils-0.3.6",
+            "package_key": "gix-utils-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11267,7 +11330,7 @@
           },
           {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11284,24 +11347,12 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-refspec-0.41.0": {
+      "gix-refspec-0.47.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -11317,19 +11368,11 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
-            "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -11337,7 +11380,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11346,18 +11389,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_revision",
-            "package_key": "gix-revision-0.45.0",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11367,17 +11400,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11387,11 +11410,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-revision-0.45.0": {
+      "gix-revision-0.52.0": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -11417,7 +11438,7 @@
           },
           {
             "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
+            "package_key": "gix-commitgraph-0.42.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11427,7 +11448,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11437,9 +11458,11 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -11447,7 +11470,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11457,7 +11480,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11467,7 +11490,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11477,7 +11500,7 @@
           },
           {
             "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
+            "package_key": "gix-revwalk-0.38.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11487,7 +11510,7 @@
           },
           {
             "name": "gix_trace",
-            "package_key": "gix-trace-0.1.21",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11509,15 +11532,14 @@
         "build_dependencies": [],
         "features": [
           "describe",
-          "merge_base",
-          "sha1"
+          "merge_base"
         ]
       },
-      "gix-revwalk-0.31.0": {
+      "gix-revwalk-0.38.0": {
         "runtime_dependencies": [
           {
             "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
+            "package_key": "gix-commitgraph-0.42.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11527,7 +11549,7 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11537,7 +11559,7 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11547,7 +11569,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11557,7 +11579,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11567,7 +11589,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11577,17 +11599,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11597,11 +11609,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-sec-0.14.2": {
+      "gix-sec-0.16.1": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -11627,7 +11637,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "gix-shallow-0.12.1": {
+      "gix-shallow-0.15.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -11640,8 +11650,18 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11651,7 +11671,7 @@
           },
           {
             "name": "gix_lock",
-            "package_key": "gix-lock-23.0.1",
+            "package_key": "gix-lock-26.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11668,24 +11688,12 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-status-0.30.0": {
+      "gix-status-0.37.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -11709,7 +11717,7 @@
           },
           {
             "name": "gix_diff",
-            "package_key": "gix-diff-0.63.0",
+            "package_key": "gix-diff-0.70.0",
             "kind": "normal",
             "features": [
               "blob"
@@ -11721,7 +11729,7 @@
           },
           {
             "name": "gix_dir",
-            "package_key": "gix-dir-0.25.0",
+            "package_key": "gix-dir-0.32.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11730,12 +11738,10 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [
-              "progress"
-            ],
+            "features": [],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -11743,7 +11749,7 @@
           },
           {
             "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "package_key": "gix-filter-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11753,7 +11759,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11763,7 +11769,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11773,7 +11779,7 @@
           },
           {
             "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11783,7 +11789,17 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11793,7 +11809,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11803,7 +11819,7 @@
           },
           {
             "name": "gix_pathspec",
-            "package_key": "gix-pathspec-0.18.1",
+            "package_key": "gix-pathspec-0.22.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11812,8 +11828,31 @@
             "tree": "target"
           },
           {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "interrupt",
+              "progress"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
+            "package_key": "gix-worktree-0.59.0",
             "kind": "normal",
             "features": [
               "attributes"
@@ -11822,25 +11861,14 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": [
-          "sha1",
           "worktree-rewrites"
         ]
       },
-      "gix-submodule-0.30.0": {
+      "gix-submodule-0.36.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -11854,7 +11882,7 @@
           },
           {
             "name": "gix_config",
-            "package_key": "gix-config-0.56.0",
+            "package_key": "gix-config-0.62.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11863,8 +11891,20 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11874,7 +11914,7 @@
           },
           {
             "name": "gix_pathspec",
-            "package_key": "gix-pathspec-0.18.1",
+            "package_key": "gix-pathspec-0.22.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11884,7 +11924,7 @@
           },
           {
             "name": "gix_refspec",
-            "package_key": "gix-refspec-0.41.0",
+            "package_key": "gix-refspec-0.47.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11894,17 +11934,7 @@
           },
           {
             "name": "gix_url",
-            "package_key": "gix-url-0.36.2",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "gix-url-0.40.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11914,11 +11944,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-tempfile-23.0.2": {
+      "gix-tempfile-26.0.1": {
         "runtime_dependencies": [
           {
             "name": "dashmap",
@@ -11932,7 +11960,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -11977,14 +12005,14 @@
           "hp-hashmap"
         ]
       },
-      "gix-trace-0.1.21": {
+      "gix-trace-0.3.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
           "default"
         ]
       },
-      "gix-transport-0.57.2": {
+      "gix-transport-0.62.0": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -12011,7 +12039,7 @@
           },
           {
             "name": "gix_command",
-            "package_key": "gix-command-0.9.2",
+            "package_key": "gix-command-0.12.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12021,7 +12049,7 @@
           },
           {
             "name": "gix_credentials",
-            "package_key": "gix-credentials-0.38.2",
+            "package_key": "gix-credentials-0.42.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12030,8 +12058,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12041,7 +12069,17 @@
           },
           {
             "name": "gix_packetline",
-            "package_key": "gix-packetline-0.21.5",
+            "package_key": "gix-packetline-0.24.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_path",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12051,7 +12089,7 @@
           },
           {
             "name": "gix_quote",
-            "package_key": "gix-quote-0.7.2",
+            "package_key": "gix-quote-0.10.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12061,7 +12099,17 @@
           },
           {
             "name": "gix_sec",
-            "package_key": "gix-sec-0.14.2",
+            "package_key": "gix-sec-0.16.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12071,11 +12119,33 @@
           },
           {
             "name": "gix_url",
-            "package_key": "gix-url-0.36.2",
+            "package_key": "gix-url-0.40.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
             "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "parking_lot",
+            "package_key": "parking_lot-0.12.5",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
             "target": null,
             "tree": "target"
           },
@@ -12092,16 +12162,6 @@
             "optional": true,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
@@ -12113,10 +12173,11 @@
           "http-client",
           "http-client-reqwest",
           "http-client-reqwest-rust-tls",
+          "parking_lot",
           "reqwest"
         ]
       },
-      "gix-traverse-0.57.0": {
+      "gix-traverse-0.64.0": {
         "runtime_dependencies": [
           {
             "name": "bitflags",
@@ -12130,7 +12191,7 @@
           },
           {
             "name": "gix_commitgraph",
-            "package_key": "gix-commitgraph-0.37.1",
+            "package_key": "gix-commitgraph-0.42.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12140,7 +12201,17 @@
           },
           {
             "name": "gix_date",
-            "package_key": "gix-date-0.15.6",
+            "package_key": "gix-date-0.18.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12150,7 +12221,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12160,7 +12231,7 @@
           },
           {
             "name": "gix_hashtable",
-            "package_key": "gix-hashtable-0.15.2",
+            "package_key": "gix-hashtable-0.18.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12170,7 +12241,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12180,7 +12251,7 @@
           },
           {
             "name": "gix_revwalk",
-            "package_key": "gix-revwalk-0.31.0",
+            "package_key": "gix-revwalk-0.38.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12190,17 +12261,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12210,11 +12271,9 @@
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-url-0.36.2": {
+      "gix-url-0.40.1": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -12229,10 +12288,34 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -12247,22 +12330,12 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": []
       },
-      "gix-utils-0.3.6": {
+      "gix-utils-0.5.3": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -12272,6 +12345,16 @@
               "std"
             ],
             "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "bytes",
+            "package_key": "bytes-1.11.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
             "optional": true,
             "target": null,
             "tree": "target"
@@ -12297,6 +12380,26 @@
             "tree": "target"
           },
           {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "prodash",
+            "package_key": "prodash-31.0.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "unicode_normalization",
             "package_key": "unicode-normalization-0.1.25",
             "kind": "normal",
@@ -12309,10 +12412,13 @@
         ],
         "build_dependencies": [],
         "features": [
-          "bstr"
+          "bstr",
+          "interrupt",
+          "io-pipe",
+          "progress"
         ]
       },
-      "gix-validate-0.11.4": {
+      "gix-validate-0.13.2": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -12325,12 +12431,22 @@
             "optional": false,
             "target": null,
             "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
           }
         ],
         "build_dependencies": [],
         "features": []
       },
-      "gix-worktree-0.52.0": {
+      "gix-worktree-0.59.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -12343,8 +12459,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_attributes",
-            "package_key": "gix-attributes-0.33.2",
+            "name": "dua_core",
+            "package_key": "dua-core-4.2.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12353,8 +12469,28 @@
             "tree": "target"
           },
           {
+            "name": "gix_attributes",
+            "package_key": "gix-attributes-0.37.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12364,7 +12500,7 @@
           },
           {
             "name": "gix_glob",
-            "package_key": "gix-glob-0.26.1",
+            "package_key": "gix-glob-0.29.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12374,7 +12510,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12384,7 +12520,7 @@
           },
           {
             "name": "gix_ignore",
-            "package_key": "gix-ignore-0.21.1",
+            "package_key": "gix-ignore-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12394,7 +12530,7 @@
           },
           {
             "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12404,7 +12540,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12414,7 +12550,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12423,8 +12559,28 @@
             "tree": "target"
           },
           {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_validate",
-            "package_key": "gix-validate-0.11.4",
+            "package_key": "gix-validate-0.13.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12435,11 +12591,13 @@
         ],
         "build_dependencies": [],
         "features": [
+          "add",
           "attributes",
-          "sha1"
+          "gix-utils",
+          "remove"
         ]
       },
-      "gix-worktree-state-0.30.0": {
+      "gix-worktree-state-0.37.0": {
         "runtime_dependencies": [
           {
             "name": "bstr",
@@ -12452,10 +12610,12 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
-            "features": [],
+            "features": [
+              "bstr"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -12463,7 +12623,7 @@
           },
           {
             "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "package_key": "gix-filter-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12473,7 +12633,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12483,7 +12643,7 @@
           },
           {
             "name": "gix_index",
-            "package_key": "gix-index-0.51.0",
+            "package_key": "gix-index-0.58.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12493,7 +12653,17 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12503,7 +12673,7 @@
           },
           {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12512,8 +12682,31 @@
             "tree": "target"
           },
           {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "interrupt",
+              "progress"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_worktree",
-            "package_key": "gix-worktree-0.52.0",
+            "package_key": "gix-worktree-0.59.0",
             "kind": "normal",
             "features": [
               "attributes"
@@ -12532,28 +12725,16 @@
             "optional": false,
             "target": null,
             "tree": "target"
-          },
-          {
-            "name": "thiserror",
-            "package_key": "thiserror-2.0.21",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
           }
         ],
         "build_dependencies": [],
-        "features": [
-          "sha1"
-        ]
+        "features": []
       },
-      "gix-worktree-stream-0.32.0": {
+      "gix-worktree-stream-0.39.0": {
         "runtime_dependencies": [
           {
             "name": "gix_attributes",
-            "package_key": "gix-attributes-0.33.2",
+            "package_key": "gix-attributes-0.37.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12563,7 +12744,7 @@
           },
           {
             "name": "gix_error",
-            "package_key": "gix-error-0.2.5",
+            "package_key": "gix-error-0.5.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12572,21 +12753,8 @@
             "tree": "target"
           },
           {
-            "name": "gix_features",
-            "package_key": "gix-features-0.48.1",
-            "kind": "normal",
-            "features": [
-              "io-pipe",
-              "progress"
-            ],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
             "name": "gix_filter",
-            "package_key": "gix-filter-0.30.0",
+            "package_key": "gix-filter-0.36.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12596,7 +12764,7 @@
           },
           {
             "name": "gix_fs",
-            "package_key": "gix-fs-0.21.2",
+            "package_key": "gix-fs-0.24.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12606,7 +12774,7 @@
           },
           {
             "name": "gix_hash",
-            "package_key": "gix-hash-0.25.1",
+            "package_key": "gix-hash-0.28.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12616,7 +12784,7 @@
           },
           {
             "name": "gix_object",
-            "package_key": "gix-object-0.60.0",
+            "package_key": "gix-object-0.66.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12625,8 +12793,30 @@
             "tree": "target"
           },
           {
+            "name": "gix_parallel",
+            "package_key": "gix-parallel-0.50.2",
+            "kind": "normal",
+            "features": [
+              "parallel"
+            ],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "gix_path",
-            "package_key": "gix-path-0.12.5",
+            "package_key": "gix-path-0.14.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_trace",
+            "package_key": "gix-trace-0.3.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -12636,9 +12826,21 @@
           },
           {
             "name": "gix_traverse",
-            "package_key": "gix-traverse-0.57.0",
+            "package_key": "gix-traverse-0.64.0",
             "kind": "normal",
             "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "gix_utils",
+            "package_key": "gix-utils-0.5.3",
+            "kind": "normal",
+            "features": [
+              "io-pipe"
+            ],
             "uses_default_features": true,
             "optional": false,
             "target": null,
@@ -12659,6 +12861,32 @@
         "features": [
           "sha1"
         ]
+      },
+      "gix-zlib-0.4.1": {
+        "runtime_dependencies": [
+          {
+            "name": "gix_error",
+            "package_key": "gix-error-0.5.3",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "zlib_rs",
+            "package_key": "zlib-rs-0.6.7",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
       },
       "glob-0.3.3": {
         "runtime_dependencies": [],
@@ -13012,6 +13240,28 @@
       "hashbrown-0.17.1": {
         "runtime_dependencies": [
           {
+            "name": "allocator_api2",
+            "package_key": "allocator-api2-0.2.21",
+            "kind": "normal",
+            "features": [
+              "alloc"
+            ],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "equivalent",
+            "package_key": "equivalent-1.0.2",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": true,
+            "target": null,
+            "tree": "target"
+          },
+          {
             "name": "foldhash",
             "package_key": "foldhash-0.2.0",
             "kind": "normal",
@@ -13024,8 +13274,12 @@
         ],
         "build_dependencies": [],
         "features": [
+          "allocator-api2",
+          "default",
           "default-hasher",
-          "inline-more"
+          "equivalent",
+          "inline-more",
+          "raw-entry"
         ]
       },
       "hashlink-0.11.1": {
@@ -13764,7 +14018,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [
               "const_generics",
@@ -14294,7 +14548,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -14507,7 +14761,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [
               "const_generics"
@@ -16559,6 +16813,25 @@
         "features": []
       },
       "lock_api-0.4.14": {
+        "runtime_dependencies": [
+          {
+            "name": "scopeguard",
+            "package_key": "scopeguard-1.2.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": false,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "atomic_usize",
+          "default"
+        ]
+      },
+      "lock_api-0.5.0": {
         "runtime_dependencies": [
           {
             "name": "scopeguard",
@@ -19417,48 +19690,6 @@
           "default"
         ]
       },
-      "maybe-async-0.2.11": {
-        "runtime_dependencies": [
-          {
-            "name": "proc_macro2",
-            "package_key": "proc-macro2-1.0.107",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "quote",
-            "package_key": "quote-1.0.47",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "syn",
-            "package_key": "syn-2.0.117",
-            "kind": "normal",
-            "features": [
-              "full",
-              "visit-mut"
-            ],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "default",
-          "is_sync"
-        ]
-      },
       "md-5-0.10.6": {
         "runtime_dependencies": [
           {
@@ -20383,7 +20614,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.8.19": {
+      "pangea-cli-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -20475,7 +20706,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.19",
+            "package_key": "pangea-leaf-0.8.20",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -20607,7 +20838,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.8.19": {
+      "pangea-leaf-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -20687,7 +20918,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.8.19": {
+      "pangea-operator-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -20905,14 +21136,13 @@
           },
           {
             "name": "gix",
-            "package_key": "gix-0.83.0",
+            "package_key": "gix-0.90.0",
             "kind": "normal",
             "features": [
               "blocking-http-transport-reqwest-rust-tls",
               "blocking-network-client",
               "revision",
               "sha1",
-              "tree-editor",
               "worktree-mutation"
             ],
             "uses_default_features": false,
@@ -21221,7 +21451,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.19",
+            "package_key": "pangea-leaf-0.8.20",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -21318,7 +21548,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.8.19",
+            "package_key": "roles-anywhere-0.8.20",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -21647,7 +21877,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.8.19": {
+      "pangea-operator-mcp-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -21801,7 +22031,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.8.19": {
+      "pangea-ruby-eval-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -22067,6 +22297,70 @@
           "default"
         ]
       },
+      "parking_lot-0.13.0": {
+        "runtime_dependencies": [
+          {
+            "name": "lock_api",
+            "package_key": "lock_api-0.5.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          },
+          {
+            "name": "parking_lot_core",
+            "package_key": "parking_lot_core-0.10.0",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": [
+          "default"
+        ]
+      },
+      "parking_lot_core-0.10.0": {
+        "runtime_dependencies": [
+          {
+            "name": "libc",
+            "package_key": "libc-0.2.191",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": "cfg(any(all(unix, not(target_os = \"aix\")), target_os = \"wasi\"))",
+            "tree": "target"
+          },
+          {
+            "name": "libc",
+            "package_key": "libc-0.2.191",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": "cfg(target_os = \"aix\")",
+            "tree": "target"
+          },
+          {
+            "name": "smallvec",
+            "package_key": "smallvec-1.16.7",
+            "kind": "normal",
+            "features": [],
+            "uses_default_features": true,
+            "optional": false,
+            "target": null,
+            "tree": "target"
+          }
+        ],
+        "build_dependencies": [],
+        "features": []
+      },
       "parking_lot_core-0.9.12": {
         "runtime_dependencies": [
           {
@@ -22091,7 +22385,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -23094,7 +23388,7 @@
           "yansi"
         ]
       },
-      "prodash-31.0.0": {
+      "prodash-31.0.1": {
         "runtime_dependencies": [
           {
             "name": "parking_lot",
@@ -25856,7 +26150,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.8.19": {
+      "roles-anywhere-0.8.20": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -27524,7 +27818,6 @@
         ],
         "build_dependencies": [],
         "features": [
-          "compress",
           "default",
           "std"
         ]
@@ -27565,33 +27858,12 @@
         "build_dependencies": [],
         "features": []
       },
-      "sha1-checked-0.10.0": {
-        "runtime_dependencies": [
-          {
-            "name": "digest",
-            "package_key": "digest-0.10.7",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "sha1",
-            "package_key": "sha1-0.10.6",
-            "kind": "normal",
-            "features": [
-              "compress"
-            ],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
+      "sha1dc-0.1.5": {
+        "runtime_dependencies": [],
         "build_dependencies": [],
-        "features": []
+        "features": [
+          "std"
+        ]
       },
       "sha2-0.10.9": {
         "runtime_dependencies": [
@@ -28519,7 +28791,7 @@
           "std"
         ]
       },
-      "smallvec-1.15.1": {
+      "smallvec-1.16.7": {
         "runtime_dependencies": [
           {
             "name": "serde",
@@ -28926,7 +29198,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -29760,7 +30032,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -33387,7 +33659,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -33551,7 +33823,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.1",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -35467,6 +35739,32 @@
               "zeroize"
             ]
           },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              },
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": "cfg(target_os = \"macos\")",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
+          },
           "fsevent-sys-4.1.0": {
             "runtime_dependencies": [
               {
@@ -36985,6 +37283,22 @@
               "zeroize"
             ]
           },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
+          },
           "hyper-util-0.1.20": {
             "runtime_dependencies": [
               {
@@ -38453,6 +38767,22 @@
               "precomputed-tables",
               "zeroize"
             ]
+          },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
           },
           "hyper-util-0.1.20": {
             "runtime_dependencies": [
@@ -39987,6 +40317,32 @@
             "build_dependencies": [],
             "features": []
           },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              },
+              {
+                "name": "libc",
+                "package_key": "libc-0.2.191",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": "cfg(target_os = \"macos\")",
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
+          },
           "fsevent-sys-4.1.0": {
             "runtime_dependencies": [
               {
@@ -41511,6 +41867,22 @@
             "build_dependencies": [],
             "features": []
           },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
+          },
           "hyper-util-0.1.20": {
             "runtime_dependencies": [
               {
@@ -42986,6 +43358,22 @@
             "build_dependencies": [],
             "features": []
           },
+          "dua-core-4.2.0": {
+            "runtime_dependencies": [
+              {
+                "name": "crossbeam",
+                "package_key": "crossbeam-0.8.5",
+                "kind": "normal",
+                "features": [],
+                "uses_default_features": true,
+                "optional": false,
+                "target": null,
+                "tree": "target"
+              }
+            ],
+            "build_dependencies": [],
+            "features": []
+          },
           "hyper-util-0.1.20": {
             "runtime_dependencies": [
               {
@@ -44433,6 +44821,20 @@
     "cron-0.17.0": {
       "edition": "2021"
     },
+    "crossbeam-0.8.5": {
+      "edition": "2021"
+    },
+    "crossbeam-channel-0.5.17": {
+      "edition": "2021"
+    },
+    "crossbeam-deque-0.8.8": {
+      "edition": "2021",
+      "build_script": "build.rs"
+    },
+    "crossbeam-epoch-0.9.21": {
+      "edition": "2021",
+      "build_script": "build.rs"
+    },
     "crossbeam-queue-0.3.12": {
       "edition": "2021"
     },
@@ -44518,6 +44920,9 @@
     "deadpool-runtime-0.1.4": {
       "edition": "2021"
     },
+    "defmt-0.3.101": {
+      "edition": "2021"
+    },
     "defmt-1.1.1": {
       "edition": "2021",
       "build_script": "build.rs",
@@ -44592,6 +44997,9 @@
         }
       ]
     },
+    "dua-core-4.2.0": {
+      "edition": "2024"
+    },
     "dunce-1.0.5": {
       "edition": "2021"
     },
@@ -44639,7 +45047,11 @@
     "fast_chemail-0.9.6": {
       "edition": "2015"
     },
-    "faster-hex-0.10.0": {
+    "faster-hex-0.10.1": {
+      "edition": "2018",
+      "build_script": "build.rs"
+    },
+    "faster-hex-2.1.0": {
       "edition": "2018"
     },
     "fastrand-2.4.1": {
@@ -44754,173 +45166,180 @@
       "edition": "2024",
       "build_script": "build.rs"
     },
-    "gix-0.83.0": {
-      "edition": "2021"
-    },
-    "gix-actor-0.41.2": {
+    "gix-0.90.0": {
       "edition": "2024"
     },
-    "gix-archive-0.32.0": {
-      "edition": "2021"
-    },
-    "gix-attributes-0.33.2": {
+    "gix-actor-0.44.1": {
       "edition": "2024"
     },
-    "gix-bitmap-0.3.3": {
+    "gix-attributes-0.37.1": {
       "edition": "2024"
     },
-    "gix-blame-0.13.0": {
-      "edition": "2021"
-    },
-    "gix-chunk-0.7.3": {
+    "gix-bitmap-0.6.2": {
       "edition": "2024"
     },
-    "gix-command-0.9.2": {
+    "gix-chunk-0.10.2": {
       "edition": "2024"
     },
-    "gix-commitgraph-0.37.1": {
+    "gix-command-0.12.2": {
       "edition": "2024"
     },
-    "gix-config-0.56.0": {
-      "edition": "2021"
-    },
-    "gix-config-value-0.18.1": {
+    "gix-commitgraph-0.42.0": {
       "edition": "2024"
     },
-    "gix-credentials-0.38.2": {
+    "gix-config-0.62.2": {
       "edition": "2024"
     },
-    "gix-date-0.15.6": {
+    "gix-config-value-0.21.2": {
       "edition": "2024"
     },
-    "gix-diff-0.63.0": {
-      "edition": "2021"
-    },
-    "gix-dir-0.25.0": {
-      "edition": "2021"
-    },
-    "gix-discover-0.51.0": {
-      "edition": "2021"
-    },
-    "gix-error-0.2.5": {
+    "gix-credentials-0.42.1": {
       "edition": "2024"
     },
-    "gix-features-0.48.1": {
+    "gix-date-0.18.1": {
       "edition": "2024"
     },
-    "gix-filter-0.30.0": {
-      "edition": "2021"
-    },
-    "gix-fs-0.21.2": {
+    "gix-diff-0.70.0": {
       "edition": "2024"
     },
-    "gix-glob-0.26.1": {
+    "gix-dir-0.32.0": {
       "edition": "2024"
     },
-    "gix-hash-0.25.1": {
+    "gix-discover-0.57.1": {
       "edition": "2024"
     },
-    "gix-hashtable-0.15.2": {
+    "gix-error-0.5.3": {
       "edition": "2024"
     },
-    "gix-ignore-0.21.1": {
+    "gix-filter-0.36.1": {
+      "edition": "2024",
+      "binaries": [
+        {
+          "name": "gix-filter-test-arrow",
+          "path": "tests/helpers/arrow.rs"
+        }
+      ]
+    },
+    "gix-fs-0.24.1": {
       "edition": "2024"
     },
-    "gix-imara-diff-0.2.5": {
+    "gix-glob-0.29.1": {
       "edition": "2024"
     },
-    "gix-index-0.51.0": {
-      "edition": "2021"
-    },
-    "gix-lock-23.0.1": {
+    "gix-hash-0.28.1": {
       "edition": "2024"
     },
-    "gix-merge-0.16.0": {
-      "edition": "2021"
-    },
-    "gix-negotiate-0.31.0": {
-      "edition": "2021"
-    },
-    "gix-object-0.60.0": {
-      "edition": "2021"
-    },
-    "gix-odb-0.80.0": {
-      "edition": "2021"
-    },
-    "gix-pack-0.70.0": {
-      "edition": "2021"
-    },
-    "gix-packetline-0.21.5": {
+    "gix-hashtable-0.18.1": {
       "edition": "2024"
     },
-    "gix-path-0.12.5": {
+    "gix-ignore-0.24.1": {
       "edition": "2024"
     },
-    "gix-pathspec-0.18.1": {
+    "gix-imara-diff-0.3.4": {
       "edition": "2024"
     },
-    "gix-prompt-0.15.1": {
+    "gix-index-0.58.0": {
       "edition": "2024"
     },
-    "gix-protocol-0.61.0": {
-      "edition": "2021"
-    },
-    "gix-quote-0.7.2": {
+    "gix-lock-26.0.1": {
       "edition": "2024"
     },
-    "gix-ref-0.63.0": {
-      "edition": "2021"
+    "gix-macros-0.2.2": {
+      "edition": "2024",
+      "proc_macro": true
     },
-    "gix-refspec-0.41.0": {
-      "edition": "2021"
-    },
-    "gix-revision-0.45.0": {
-      "edition": "2021"
-    },
-    "gix-revwalk-0.31.0": {
-      "edition": "2021"
-    },
-    "gix-sec-0.14.2": {
+    "gix-negotiate-0.38.0": {
       "edition": "2024"
     },
-    "gix-shallow-0.12.1": {
+    "gix-note-0.3.1": {
       "edition": "2024"
     },
-    "gix-status-0.30.0": {
-      "edition": "2021"
-    },
-    "gix-submodule-0.30.0": {
-      "edition": "2021"
-    },
-    "gix-tempfile-23.0.2": {
+    "gix-object-0.66.1": {
       "edition": "2024"
     },
-    "gix-trace-0.1.21": {
+    "gix-odb-0.87.0": {
       "edition": "2024"
     },
-    "gix-transport-0.57.2": {
+    "gix-pack-0.77.0": {
       "edition": "2024"
     },
-    "gix-traverse-0.57.0": {
-      "edition": "2021"
-    },
-    "gix-url-0.36.2": {
+    "gix-packetline-0.24.2": {
       "edition": "2024"
     },
-    "gix-utils-0.3.6": {
+    "gix-parallel-0.50.2": {
       "edition": "2024"
     },
-    "gix-validate-0.11.4": {
+    "gix-path-0.14.2": {
       "edition": "2024"
     },
-    "gix-worktree-0.52.0": {
-      "edition": "2021"
+    "gix-pathspec-0.22.1": {
+      "edition": "2024"
     },
-    "gix-worktree-state-0.30.0": {
-      "edition": "2021"
+    "gix-prompt-0.19.2": {
+      "edition": "2024"
     },
-    "gix-worktree-stream-0.32.0": {
-      "edition": "2021"
+    "gix-protocol-0.68.0": {
+      "edition": "2024"
+    },
+    "gix-quote-0.10.2": {
+      "edition": "2024"
+    },
+    "gix-ref-0.69.1": {
+      "edition": "2024"
+    },
+    "gix-refspec-0.47.1": {
+      "edition": "2024"
+    },
+    "gix-revision-0.52.0": {
+      "edition": "2024"
+    },
+    "gix-revwalk-0.38.0": {
+      "edition": "2024"
+    },
+    "gix-sec-0.16.1": {
+      "edition": "2024"
+    },
+    "gix-shallow-0.15.1": {
+      "edition": "2024"
+    },
+    "gix-status-0.37.0": {
+      "edition": "2024"
+    },
+    "gix-submodule-0.36.1": {
+      "edition": "2024"
+    },
+    "gix-tempfile-26.0.1": {
+      "edition": "2024"
+    },
+    "gix-trace-0.3.2": {
+      "edition": "2024"
+    },
+    "gix-transport-0.62.0": {
+      "edition": "2024"
+    },
+    "gix-traverse-0.64.0": {
+      "edition": "2024"
+    },
+    "gix-url-0.40.1": {
+      "edition": "2024"
+    },
+    "gix-utils-0.5.3": {
+      "edition": "2024"
+    },
+    "gix-validate-0.13.2": {
+      "edition": "2024"
+    },
+    "gix-worktree-0.59.0": {
+      "edition": "2024"
+    },
+    "gix-worktree-state-0.37.0": {
+      "edition": "2024"
+    },
+    "gix-worktree-stream-0.39.0": {
+      "edition": "2024"
+    },
+    "gix-zlib-0.4.1": {
+      "edition": "2024"
     },
     "glob-0.3.3": {
       "edition": "2015"
@@ -45250,6 +45669,9 @@
     "lock_api-0.4.14": {
       "edition": "2021"
     },
+    "lock_api-0.5.0": {
+      "edition": "2024"
+    },
     "log-0.4.35": {
       "edition": "2021"
     },
@@ -45360,10 +45782,6 @@
     },
     "matchit-0.8.4": {
       "edition": "2021"
-    },
-    "maybe-async-0.2.11": {
-      "edition": "2021",
-      "proc_macro": true
     },
     "md-5-0.10.6": {
       "edition": "2018",
@@ -45491,7 +45909,7 @@
       "edition": "2018",
       "proc_macro": true
     },
-    "pangea-cli-0.8.19": {
+    "pangea-cli-0.8.20": {
       "edition": "2021",
       "build_script": "build.rs",
       "binaries": [
@@ -45501,14 +45919,14 @@
         }
       ]
     },
-    "pangea-leaf-0.8.19": {
+    "pangea-leaf-0.8.20": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_leaf",
         "path": "src/lib.rs"
       }
     },
-    "pangea-operator-0.8.19": {
+    "pangea-operator-0.8.20": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_operator",
@@ -45521,7 +45939,7 @@
         }
       ]
     },
-    "pangea-operator-mcp-0.8.19": {
+    "pangea-operator-mcp-0.8.20": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_operator_mcp",
@@ -45534,7 +45952,7 @@
         }
       ]
     },
-    "pangea-ruby-eval-0.8.19": {
+    "pangea-ruby-eval-0.8.20": {
       "edition": "2021",
       "lib_target": {
         "name": "pangea_ruby_eval",
@@ -45556,6 +45974,12 @@
     },
     "parking_lot-0.12.5": {
       "edition": "2021"
+    },
+    "parking_lot-0.13.0": {
+      "edition": "2024"
+    },
+    "parking_lot_core-0.10.0": {
+      "edition": "2024"
     },
     "parking_lot_core-0.9.12": {
       "edition": "2021",
@@ -45695,8 +46119,8 @@
     "procfs-core-0.16.0": {
       "edition": "2018"
     },
-    "prodash-31.0.0": {
-      "edition": "2021"
+    "prodash-31.0.1": {
+      "edition": "2024"
     },
     "prometheus-0.13.4": {
       "edition": "2018",
@@ -45889,7 +46313,7 @@
     "rnix-0.14.0": {
       "edition": "2021"
     },
-    "roles-anywhere-0.8.19": {
+    "roles-anywhere-0.8.20": {
       "edition": "2021",
       "lib_target": {
         "name": "roles_anywhere",
@@ -46070,8 +46494,8 @@
     "sha1-0.11.0": {
       "edition": "2024"
     },
-    "sha1-checked-0.10.0": {
-      "edition": "2021"
+    "sha1dc-0.1.5": {
+      "edition": "2024"
     },
     "sha2-0.10.9": {
       "edition": "2018"
@@ -46139,7 +46563,7 @@
     "slab-0.4.12": {
       "edition": "2018"
     },
-    "smallvec-1.15.1": {
+    "smallvec-1.16.7": {
       "edition": "2018"
     },
     "socket2-0.5.10": {

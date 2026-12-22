@@ -382,13 +382,12 @@ regex = "1"
 # NOT git2: that is libgit2 (C) + OpenSSL, which under `pkgsStatic`
 # (flake.nix:261-288) reintroduces the exact C-toolchain shape this change
 # exists to remove.
-gix = { version = "0.83", default-features = false, features = [
+gix = { version = "0.90", default-features = false, features = [
     "sha1",
     "blocking-network-client",
     "blocking-http-transport-reqwest-rust-tls",
     "worktree-mutation",
     "revision",
-    "tree-editor",
 ] }
 
 # Utilities
