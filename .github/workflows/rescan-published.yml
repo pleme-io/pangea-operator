@@ -17,6 +17,12 @@ jobs:
   rescan:
     if: github.repository == 'pleme-io/pangea-operator'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ghcr.io/pleme-io/pangea-go-compiler
+          - ghcr.io/pleme-io/pangea-operator
     steps:
       - uses: actions/checkout@v4
       - name: Registry login
@@ -26,9 +32,12 @@ jobs:
           client: docker
           username: ${{ github.actor }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Zero-tolerance re-scan of the live tag
+      - name: Read the release version
+        id: release
+        run: echo "version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')" >> "$GITHUB_OUTPUT"
+      - name: Zero-tolerance re-scan of the published release tag
         uses: pleme-io/actions/image-scan@main
         with:
-          image-ref: ghcr.io/pleme-io/pangea-operator:latest-embedded-amd64
+          image-ref: ${{ matrix.image }}:${{ steps.release.outputs.version }}
           fail-on-severity: UNKNOWN
           go-reachability: "true"

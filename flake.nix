@@ -1153,17 +1153,56 @@
           );
           cataloged = lib.unique (lib.mapAttrsToList (_: row: row.publishName) withImages.hardenedImageCatalog.${sys});
           missing = lib.subtractLists cataloged published;
+          rescanLines = map lib.strings.trim (
+            lib.splitString "\n" (builtins.readFile (./. + "/.github/workflows/rescan-published.yml"))
+          );
+          rescanned = lib.unique (
+            lib.concatMap (
+              l:
+              let
+                m = builtins.match "- (ghcr\\.io/[^ :]+)" l;
+              in
+              if m == null then [ ] else m
+            ) rescanLines
+          );
+          imageRefs = lib.filter (lib.hasPrefix "image-ref:") rescanLines;
+          releaseVersion = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+          offRelease = lib.filter (row: row.publishTag != releaseVersion) (
+            lib.attrValues withImages.hardenedImageCatalog.${sys}
+          );
+          rescanProblems =
+            lib.optional (
+              lib.sort lib.lessThan rescanned != lib.sort lib.lessThan cataloged
+            ) "rescan-published scans [${toString rescanned}], the catalog publishes [${toString cataloged}]"
+            ++ lib.optional (
+              imageRefs != [ "image-ref: \${{ matrix.image }}:\${{ steps.release.outputs.version }}" ]
+            ) "rescan-published image-ref is [${lib.concatStringsSep "; " imageRefs}], not the matrix image at the release version"
+            ++ lib.optional (
+              !lib.any (l: lib.hasPrefix "run: echo \"version=" l && lib.hasInfix "[\"workspace\"][\"package\"][\"version\"]" l) rescanLines
+            ) "rescan-published does not read the release version from Cargo.toml workspace.package.version"
+            ++ map (row: "${row.publishName} publishes ${row.publishTag}, the release version is ${releaseVersion}") offRelease;
         in
         {
-          checks.${sys}.image-catalog-coverage = nixpkgs.legacyPackages.${sys}.runCommand "image-catalog-coverage" { } (
-            if missing == [ ] then
-              "touch $out"
-            else
-              ''
-                echo "published images with no hardenedImageCatalog row: ${lib.concatStringsSep " " missing}" >&2
-                exit 1
-              ''
-          );
+          checks.${sys} = {
+            image-catalog-coverage = nixpkgs.legacyPackages.${sys}.runCommand "image-catalog-coverage" { } (
+              if missing == [ ] then
+                "touch $out"
+              else
+                ''
+                  echo "published images with no hardenedImageCatalog row: ${lib.concatStringsSep " " missing}" >&2
+                  exit 1
+                ''
+            );
+            rescan-published-tags = nixpkgs.legacyPackages.${sys}.runCommand "rescan-published-tags" { } (
+              if rescanProblems == [ ] then
+                "touch $out"
+              else
+                ''
+                  echo ${lib.escapeShellArg (lib.concatStringsSep "\n" rescanProblems)} >&2
+                  exit 1
+                ''
+            );
+          };
         };
 
       withEmbedded = lib.foldl' (acc: sys: lib.recursiveUpdate acc (imageCatalogCoverage sys)) withImages [
