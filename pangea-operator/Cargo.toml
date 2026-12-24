@@ -405,7 +405,7 @@ tempfile = "3"
 rand = "0.8"
 once_cell = "1"
 derive_builder = "0.20"
-strum = { version = "0.26", features = ["derive"] }
+strum = { version = "0.27", features = ["derive"] }
 async-trait = "0.1"
 
 # JSON Schema for CRDs
