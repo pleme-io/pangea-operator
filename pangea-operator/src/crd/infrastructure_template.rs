@@ -1146,6 +1146,12 @@ pub struct ProviderCredentials {
         description = "Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin."
     )]
     pub kubernetes: Option<KubernetesCredentials>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider's configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`."
+    )]
+    pub alpaca: Option<AlpacaCredentials>,
 }
 
 /// Typed identifier for each provider known to the operator.
@@ -1174,6 +1180,7 @@ pub enum ProviderKind {
     Purelymail,
     Tailscale,
     Kubernetes,
+    Alpaca,
 }
 
 impl ProviderKind {
@@ -1194,6 +1201,7 @@ impl ProviderKind {
             ProviderKind::Purelymail => "purelymail",
             ProviderKind::Tailscale => "tailscale",
             ProviderKind::Kubernetes => "kubernetes",
+            ProviderKind::Alpaca => "alpaca",
         }
     }
 
@@ -1273,6 +1281,7 @@ impl ProviderKind {
             ProviderKind::Purelymail => true,
             ProviderKind::Tailscale => true,
             ProviderKind::Kubernetes => true,
+            ProviderKind::Alpaca => true,
         }
     }
 }
@@ -1306,6 +1315,7 @@ impl ProviderCredentials {
             purelymail,
             tailscale,
             kubernetes,
+            alpaca,
         } = self;
 
         let mut out = Vec::new();
@@ -1347,6 +1357,9 @@ impl ProviderCredentials {
             .and_then(KubernetesCredentials::static_secret_ref)
         {
             out.push((ProviderKind::Kubernetes, sref));
+        }
+        if let Some(c) = alpaca {
+            out.push((ProviderKind::Alpaca, &c.secret_ref));
         }
         out
     }
@@ -1858,6 +1871,14 @@ pub struct CloudflareCredentials {
 #[serde(rename_all = "camelCase")]
 pub struct GitHubCredentials {
     /// Secret containing the GitHub PAT.
+    pub secret_ref: SecretRef,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Alpaca brokerage credentials configuration.")]
+pub struct AlpacaCredentials {
+    #[schemars(description = "Secret containing the Alpaca `key_id` + `secret_key` pair.")]
     pub secret_ref: SecretRef,
 }
 
@@ -3621,6 +3642,7 @@ mod tests {
             purelymail: None,
             tailscale: None,
             kubernetes: None,
+            alpaca: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3644,6 +3666,7 @@ mod tests {
             purelymail: None,
             tailscale: None,
             kubernetes: None,
+            alpaca: None,
         };
         let refs = creds.iter_secret_refs();
         assert_eq!(refs.len(), 2);
@@ -3831,6 +3854,7 @@ rolesAnywhere:
             purelymail: None,
             tailscale: None,
             kubernetes: None,
+            alpaca: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -4035,9 +4059,18 @@ webIdentity:
             kubernetes: Some(KubernetesCredentials {
                 source: KubernetesCredentialSource::SecretRef(empty_secret_ref("k8s")),
             }),
+            alpaca: Some(AlpacaCredentials {
+                secret_ref: empty_secret_ref("apca"),
+            }),
         };
         let refs = creds.iter_secret_refs();
-        assert_eq!(refs.len(), 12);
+        assert_eq!(refs.len(), 13);
+        assert_eq!(
+            refs.iter()
+                .find(|(k, _)| *k == ProviderKind::Alpaca)
+                .map(|(_, sref)| sref.name.as_str()),
+            Some("apca")
+        );
         assert_eq!(
             refs.iter()
                 .find(|(k, _)| *k == ProviderKind::Kubernetes)

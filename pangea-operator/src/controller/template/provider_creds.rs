@@ -532,6 +532,11 @@ fn provider_config_object(
             );
             Some(serde_json::Value::Object(obj))
         }
+        ProviderKind::Alpaca => {
+            let key_id = first_present(data, &["key_id", "APCA_API_KEY_ID"])?;
+            let secret_key = first_present(data, &["secret_key", "APCA_API_SECRET_KEY"])?;
+            Some(serde_json::json!({ "key_id": key_id, "secret_key": secret_key }))
+        }
         ProviderKind::Purelymail => {
             let api_token = first_present(data, &["api_token", "PURELYMAIL_API_TOKEN"])?;
             let mut obj = serde_json::Map::new();
@@ -1464,6 +1469,24 @@ mod tests {
     fn google_without_credentials_yields_none() {
         let d = data(&[("project", "p1"), ("region", "us-central1")]);
         assert!(provider_config_object(ProviderKind::Google, &d, None).is_none());
+    }
+
+    #[test]
+    fn alpaca_resolves_both_key_halves_and_never_an_environment() {
+        for (id, secret) in [
+            ("key_id", "secret_key"),
+            ("APCA_API_KEY_ID", "APCA_API_SECRET_KEY"),
+        ] {
+            let d = data(&[(id, "PK1"), (secret, "s"), ("environment", "live")]);
+            assert_eq!(
+                provider_config_object(ProviderKind::Alpaca, &d, None),
+                Some(serde_json::json!({ "key_id": "PK1", "secret_key": "s" }))
+            );
+            for half in [id, secret] {
+                let d = data(&[(half, "x")]);
+                assert!(provider_config_object(ProviderKind::Alpaca, &d, None).is_none());
+            }
+        }
     }
 
     #[test]

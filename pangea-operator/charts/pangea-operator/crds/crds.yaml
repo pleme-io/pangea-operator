@@ -486,6 +486,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  alpaca:
+                    description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the Alpaca `key_id` + `secret_key` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   aws:
                     description: AWS credentials configuration.
                     nullable: true
@@ -3319,6 +3339,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  alpaca:
+                    description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the Alpaca `key_id` + `secret_key` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   aws:
                     description: AWS credentials configuration.
                     nullable: true
@@ -4116,6 +4156,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  alpaca:
+                    description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the Alpaca `key_id` + `secret_key` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   aws:
                     description: AWS credentials configuration.
                     nullable: true
@@ -4662,6 +4722,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Akeyless access-id/access-key pair.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      alpaca:
+                        description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret containing the Alpaca `key_id` + `secret_key` pair.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -5430,6 +5510,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Akeyless access-id/access-key pair.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      alpaca:
+                        description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret containing the Alpaca `key_id` + `secret_key` pair.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -6293,6 +6393,26 @@ spec:
                     properties:
                       secretRef:
                         description: Secret containing the Akeyless access-id/access-key pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
+                  alpaca:
+                    description: 'Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider''s configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the Alpaca `key_id` + `secret_key` pair.
                         properties:
                           name:
                             description: Name of the Secret.

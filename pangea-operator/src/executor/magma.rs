@@ -102,9 +102,13 @@ use crate::executor::tofu::TofuResult;
 /// the outage that produced this work.
 fn native_provider_router() -> Arc<dyn magma_apply::engine::ProviderFactory> {
     Arc::new(
-        magma_apply::engine::RoutingProviderFactory::new().with_native("random", || {
-            Box::new(magma_provider_random::RandomProvider::new())
-        }),
+        magma_apply::engine::RoutingProviderFactory::new()
+            .with_native("random", || {
+                Box::new(magma_provider_random::RandomProvider::new())
+            })
+            .with_native("alpaca", || {
+                Box::new(magma_provider_alpaca::AlpacaProvider::new())
+            }),
     )
 }
 
@@ -3503,6 +3507,14 @@ mod pacer_wiring_tests {
             src.contains(r#"with_native("random""#),
             "random must be served in-process before it is dropped from \
              magmaProviderMirrorFor in nix/flake.nix"
+        );
+    }
+
+    #[test]
+    fn the_router_serves_alpaca_natively() {
+        assert!(
+            production_source().contains(r#"with_native("alpaca""#),
+            "alpaca has no binary in the provider mirror, so an unrouted name cannot be dialled"
         );
     }
 }
