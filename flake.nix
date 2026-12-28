@@ -336,6 +336,40 @@
           meta.mainProgram = "terraform-provider-purelymail";
         };
 
+      terraformProviderAkeylessFor =
+        imageSystem:
+        let
+          pkgs = hardenedMirrorPkgsFor imageSystem;
+          floor = import "${substrate}/lib/security/go-module-floor.nix" { inherit lib; };
+        in
+        floor.withGoSymbolTable (
+          floor.withGoModuleFloor
+            {
+              requires =
+                (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
+                  inherit lib;
+                }).meta.requires;
+              vendorHash = "sha256-F0lsUolGHX22NfxP85SfVOTxlJ05vVkFEcxiwDlcf8U=";
+            }
+            (
+              pkgs.buildGoModule {
+                pname = "terraform-provider-akeyless";
+                version = "2.0.6";
+                src = pkgs.fetchFromGitHub {
+                  owner = "akeyless-community";
+                  repo = "terraform-provider-akeyless";
+                  rev = "20c6f82ff9b89056428b4aaa3be024b95555ddd4";
+                  hash = "sha256-zDXJM7ckj6RvUic0LPdWjo6dOEZWlL5PMDf51/37Ihg=";
+                };
+                vendorHash = lib.fakeHash;
+                subPackages = [ "." ];
+                doCheck = false;
+                ldflags = [ "-w" ];
+                meta.mainProgram = "terraform-provider-akeyless";
+              }
+            )
+        );
+
       magmaProviderMirrorFor =
         imageSystem:
         let
@@ -368,6 +402,7 @@
                 ++ [
                   openwrt-uci.packages.${imageSystem}.terraform-provider-openwrt
                   (terraformProviderPurelymailFor imageSystem)
+                  (terraformProviderAkeylessFor imageSystem)
                 ]
               );
           };
@@ -899,7 +934,7 @@
               }).mkGoBinaryFloorCheck {
                 name = "magma-provider-mirror";
                 tree = magmaProviderMirrorFor system;
-                expectBinaries = 9;
+                expectBinaries = 10;
                 moduleFloors =
                   (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
                     inherit lib;
@@ -1260,7 +1295,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"
