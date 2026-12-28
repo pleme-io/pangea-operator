@@ -38,6 +38,7 @@ pub struct PackerBuildSpec {
 
     /// Variables injected into `packer build` via `-var key=value`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
     pub variables: BTreeMap<String, serde_json::Value>,
 
     /// References to variable files injected via `-var-file`.

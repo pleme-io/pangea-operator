@@ -1326,7 +1326,8 @@ spec:
                 nullable: true
                 type: object
               variables:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Variables to pass to the template during compilation.
                 nullable: true
                 type: object
@@ -2005,7 +2006,8 @@ spec:
                 nullable: true
                 type: string
               outputs:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Outputs from the last successful apply.
                 nullable: true
                 type: object

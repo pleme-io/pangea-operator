@@ -1326,7 +1326,8 @@ spec:
                 nullable: true
                 type: object
               variables:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Variables to pass to the template during compilation.
                 nullable: true
                 type: object
@@ -2005,7 +2006,8 @@ spec:
                 nullable: true
                 type: string
               outputs:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Outputs from the last successful apply.
                 nullable: true
                 type: object
@@ -2701,7 +2703,8 @@ spec:
                 description: Tags every template in this namespace hands its AWS provider as `default_tags`. A template's own `default_tags` win per key.
                 type: object
               defaultVariables:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Namespace-default VARIABLES inherited by every template using this namespace — the OUTERMOST layer of the config-inheritance cascade (P1, Terragrunt `root.hcl` parity). Deep-merged under the workspace's and the template's variables (`controller::config_cascade`); a template inherits these fleet-wide defaults and overrides per key.
                 nullable: true
                 type: object
@@ -3139,7 +3142,8 @@ spec:
                           type: object
                       type: object
                     variables:
-                      additionalProperties: true
+                      additionalProperties:
+                        x-kubernetes-preserve-unknown-fields: true
                       description: Variables for this step. Values may contain {{ steps.X.outputs.Y }} references.
                       nullable: true
                       type: object
@@ -3231,7 +3235,8 @@ spec:
                       nullable: true
                       type: string
                     outputs:
-                      additionalProperties: true
+                      additionalProperties:
+                        x-kubernetes-preserve-unknown-fields: true
                       description: Outputs from the template (available after Ready).
                       nullable: true
                       type: object
@@ -3944,8 +3949,10 @@ spec:
                   type: object
                 type: array
               variables:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Variables injected into `packer build` via `-var key=value`.
+                nullable: true
                 type: object
             required:
             - source
@@ -5290,8 +5297,10 @@ spec:
                     nullable: true
                     type: string
                   variables:
-                    additionalProperties: true
+                    additionalProperties:
+                      x-kubernetes-preserve-unknown-fields: true
                     description: Variables injected into `packer build`.
+                    nullable: true
                     type: object
                 required:
                 - source
@@ -8252,7 +8261,8 @@ spec:
                 description: Suspend reconciliation of every template under this catalog.
                 type: boolean
               variables:
-                additionalProperties: true
+                additionalProperties:
+                  x-kubernetes-preserve-unknown-fields: true
                 description: Workspace-default VARIABLES inherited by every template in this workspace — the Terragrunt `root.hcl` / `include` analogue (config inheritance, P1). A template's own `spec.variables` deep-merges ONTO these (innermost-wins per key; nested objects merge recursively), so a template inherits fleet/workspace defaults and overrides only what it needs. Resolved by `controller::config_cascade` at compile time, layered `PangeaNamespace.defaultVariables → this → template.spec.variables`.
                 nullable: true
                 type: object

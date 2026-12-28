@@ -226,6 +226,25 @@ pub fn any_json_schema(_gen: &mut schemars::gen::SchemaGenerator) -> schemars::s
     schemars::schema::Schema::Object(obj)
 }
 
+pub fn any_json_map_schema(
+    _gen: &mut schemars::gen::SchemaGenerator,
+) -> schemars::schema::Schema {
+    let mut any = schemars::schema::SchemaObject::default();
+    any.extensions.insert(
+        "x-kubernetes-preserve-unknown-fields".to_string(),
+        serde_json::Value::Bool(true),
+    );
+    let mut obj = schemars::schema::SchemaObject {
+        instance_type: Some(schemars::schema::InstanceType::Object.into()),
+        ..Default::default()
+    };
+    obj.extensions
+        .insert("nullable".to_string(), serde_json::Value::Bool(true));
+    obj.object().additional_properties =
+        Some(Box::new(schemars::schema::Schema::Object(any)));
+    schemars::schema::Schema::Object(obj)
+}
+
 pub fn crd_definitions(
 ) -> Vec<k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition>
 {
@@ -307,6 +326,30 @@ mod tests {
     /// The generated bundle carries the extension on the dashboard params
     /// field specifically — the helper being right is necessary but not
     /// sufficient, since a field could be repointed at a different helper.
+    #[test]
+    fn no_open_map_loses_what_is_written_into_it() {
+        fn open(at: &str, v: &serde_json::Value, found: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(m) => {
+                    if m.get("additionalProperties") == Some(&serde_json::Value::Bool(true)) {
+                        found.push(at.to_string());
+                    }
+                    for (k, inner) in m {
+                        open(&[at, ".", k].concat(), inner, found);
+                    }
+                }
+                serde_json::Value::Array(l) => l.iter().for_each(|x| open(at, x, found)),
+                _ => {}
+            }
+        }
+        let mut found = Vec::new();
+        for crd in super::crd_definitions() {
+            let name = crd.metadata.name.clone().unwrap_or_default();
+            open(&name, &serde_json::to_value(&crd).unwrap(), &mut found);
+        }
+        assert!(found.is_empty(), "the apiserver drops the content of: {found:#?}");
+    }
+
     #[test]
     fn generated_dashboard_params_preserve_unknown_fields() {
         let crds = generate_crds();
