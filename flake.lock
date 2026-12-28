@@ -471,11 +471,11 @@
     "crate2nix": {
       "flake": false,
       "locked": {
-        "lastModified": 1797517462,
-        "narHash": "sha256-veGKu5xyTR4WfH8Wspw3Ms4wVs+TtT2eiQDBGCm0NGw=",
+        "lastModified": 1798304150,
+        "narHash": "sha256-qbqhYSn9IAFogeesVn158zStQ2p518Gl4uKSUGG7Nu8=",
         "owner": "nix-community",
         "repo": "crate2nix",
-        "rev": "45fc8169399e9a5dd68db945178184579a2393e0",
+        "rev": "1b70b79fbe84cbffa0d25658719731736042c0ba",
         "type": "github"
       },
       "original": {
@@ -1084,11 +1084,11 @@
         "rust-analyzer-src": "rust-analyzer-src"
       },
       "locked": {
-        "lastModified": 1797511324,
-        "narHash": "sha256-Fr6SIBi9wFWXQQyuuZhwBDgC2AM4iIvbANyMtkPq9/U=",
+        "lastModified": 1798376076,
+        "narHash": "sha256-L8YUqQKQT4o8sHc/4ZFOBtEqdZxzWbcYExMCAff3PRI=",
         "owner": "nix-community",
         "repo": "fenix",
-        "rev": "921b377ea827e224bf2b590aabcd2c13fca0e744",
+        "rev": "67c4d7923cd6474b91bfb9a775a0dd65f6f80d74",
         "type": "github"
       },
       "original": {
@@ -2903,11 +2903,11 @@
     "lava-architectures": {
       "flake": false,
       "locked": {
-        "lastModified": 1787515723,
-        "narHash": "sha256-huTVBDgXOZ4+HKR+WkvEat1EShd9YnKpg/u/RsYl/uY=",
+        "lastModified": 1798476243,
+        "narHash": "sha256-FMKeG8Elk519GqE7H8tOfYJCkJZonX02WXwgJl5qxig=",
         "owner": "pleme-io",
         "repo": "lava-architectures",
-        "rev": "8aa098d665818c0db57d0365c67e94220dd6550b",
+        "rev": "70f8cbc4525905b3c6980d439ce8fcf1436c2937",
         "type": "github"
       },
       "original": {
@@ -4195,6 +4195,56 @@
         "type": "github"
       }
     },
+    "pyproject-build-systems": {
+      "inputs": {
+        "nixpkgs": [
+          "substrate",
+          "nixpkgs"
+        ],
+        "pyproject-nix": [
+          "substrate",
+          "pyproject-nix"
+        ],
+        "uv2nix": [
+          "substrate",
+          "uv2nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794012432,
+        "narHash": "sha256-zBKFTg7tEGApNt+CEKI5+WNNomD5MZqYNBr+r6/Bmdg=",
+        "owner": "pyproject-nix",
+        "repo": "build-system-pkgs",
+        "rev": "bdbc5f8dd2ad6136bb2ccecb14f6ec343965b194",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "build-system-pkgs",
+        "type": "github"
+      }
+    },
+    "pyproject-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "substrate",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793820880,
+        "narHash": "sha256-NUMabnvaL/0Ah9WM9pBMXEp+dQjMSYjezZ/fNjXouLQ=",
+        "owner": "pyproject-nix",
+        "repo": "pyproject.nix",
+        "rev": "d43f0e74444c1f266c640fc49ce6ce6fb69d33c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "pyproject.nix",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "bidama-shiryou": "bidama-shiryou",
@@ -4246,11 +4296,11 @@
     "rust-analyzer-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797430188,
-        "narHash": "sha256-Vc+1lraRy+kqYo87BcTCQE7aHWGKBHsFIRex/DZ910o=",
+        "lastModified": 1798309429,
+        "narHash": "sha256-q/tzVdThSqY/Y/EtNFduCMGMtP0Oeq9SF2UPrvR9PGA=",
         "owner": "rust-lang",
         "repo": "rust-analyzer",
-        "rev": "db130ae0da07ba15026514812b6110f71eeb2b2b",
+        "rev": "28ea28964d5e8630bceedf6edb1bc86b325add4a",
         "type": "github"
       },
       "original": {
@@ -4373,11 +4423,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797517494,
-        "narHash": "sha256-l2At/GpEkBCFNqaXDXkRodtb08eN9uLBPyJDldTaP5Y=",
+        "lastModified": 1798453743,
+        "narHash": "sha256-BgiVlosYnFYmHoLD0SyHEXOqcX43wPgHhlASTqFWXls=",
         "owner": "pleme-io",
         "repo": "skill-lint",
-        "rev": "a58ac21990bd21d6ce2511851d1c8945ddc901d1",
+        "rev": "6e071037e27d0e949c78aeb7c5776259fa990360",
         "type": "github"
       },
       "original": {
@@ -4418,15 +4468,18 @@
         "home-manager": "home-manager_2",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs_7",
+        "pyproject-build-systems": "pyproject-build-systems",
+        "pyproject-nix": "pyproject-nix",
         "skill-lint": "skill-lint",
-        "tatara-lisp": "tatara-lisp"
+        "tatara-lisp": "tatara-lisp",
+        "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797702483,
-        "narHash": "sha256-bwYloj8I4Jb3w5lNfmFIhempv8STkZpB7WjkMQTaWBg=",
+        "lastModified": 1798489264,
+        "narHash": "sha256-WaOkzFwSawBFtQ66QorcrIQkKMvMbmli7TDSwku9UGg=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "18965cf43cfc703a7211f7432eaefa5923aeebec",
+        "rev": "cd2e41e3e280e3749ee019609a8da4eb231a6d42",
         "type": "github"
       },
       "original": {
@@ -4659,11 +4712,11 @@
         "substrate": "substrate_2"
       },
       "locked": {
-        "lastModified": 1797316019,
-        "narHash": "sha256-wPyzOQ8sFSuOvxqbp7naE+MYV9/e0X9DfizEPTfuLns=",
+        "lastModified": 1798302382,
+        "narHash": "sha256-/28R4J+IozbT66FEZ8IPR/JuBSyVJtpbb7K9MF8BNEM=",
         "owner": "pleme-io",
         "repo": "tatara-lisp",
-        "rev": "d0383334513c30d379058edc1fff9cb30124e38f",
+        "rev": "632a2c350179e31434683f4e4f47607e32b11085",
         "type": "github"
       },
       "original": {
@@ -4836,6 +4889,31 @@
         "owner": "pleme-io",
         "repo": "tsunagu",
         "rev": "242a5b56f3f83fd59b4a2312716c578be720ef12",
+        "type": "github"
+      }
+    },
+    "uv2nix": {
+      "inputs": {
+        "nixpkgs": [
+          "substrate",
+          "nixpkgs"
+        ],
+        "pyproject-nix": [
+          "substrate",
+          "pyproject-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793272761,
+        "narHash": "sha256-3CE1CEwprYlHRlRVkXDkhqec0jjF9Cti7tdk8vVDsCM=",
+        "owner": "pyproject-nix",
+        "repo": "uv2nix",
+        "rev": "c361746c7d630d98b972378290547c8d35542a7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "uv2nix",
         "type": "github"
       }
     },
