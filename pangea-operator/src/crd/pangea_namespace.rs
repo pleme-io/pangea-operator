@@ -41,7 +41,7 @@ pub struct PangeaNamespaceSpec {
     /// template's variables (`controller::config_cascade`); a template inherits
     /// these fleet-wide defaults and overrides per key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub default_variables: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Default provider configuration for templates in this namespace.

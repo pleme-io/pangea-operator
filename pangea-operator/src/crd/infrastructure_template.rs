@@ -146,7 +146,7 @@ pub struct InfrastructureTemplateSpec {
 
     /// Variables to pass to the template during compilation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub variables: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Whether to automatically apply changes without manual approval.
@@ -2179,7 +2179,7 @@ pub struct InfrastructureTemplateStatus {
 
     /// Outputs from the last successful apply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub outputs: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Human-readable summary of the last plan.

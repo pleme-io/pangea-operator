@@ -3952,7 +3952,6 @@ spec:
                 additionalProperties:
                   x-kubernetes-preserve-unknown-fields: true
                 description: Variables injected into `packer build` via `-var key=value`.
-                nullable: true
                 type: object
             required:
             - source
@@ -5300,7 +5299,6 @@ spec:
                     additionalProperties:
                       x-kubernetes-preserve-unknown-fields: true
                     description: Variables injected into `packer build`.
-                    nullable: true
                     type: object
                 required:
                 - source

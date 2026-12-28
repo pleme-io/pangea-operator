@@ -226,9 +226,7 @@ pub fn any_json_schema(_gen: &mut schemars::gen::SchemaGenerator) -> schemars::s
     schemars::schema::Schema::Object(obj)
 }
 
-pub fn any_json_map_schema(
-    _gen: &mut schemars::gen::SchemaGenerator,
-) -> schemars::schema::Schema {
+fn any_json_map(nullable: bool) -> schemars::schema::Schema {
     let mut any = schemars::schema::SchemaObject::default();
     any.extensions.insert(
         "x-kubernetes-preserve-unknown-fields".to_string(),
@@ -238,11 +236,25 @@ pub fn any_json_map_schema(
         instance_type: Some(schemars::schema::InstanceType::Object.into()),
         ..Default::default()
     };
-    obj.extensions
-        .insert("nullable".to_string(), serde_json::Value::Bool(true));
+    if nullable {
+        obj.extensions
+            .insert("nullable".to_string(), serde_json::Value::Bool(true));
+    }
     obj.object().additional_properties =
         Some(Box::new(schemars::schema::Schema::Object(any)));
     schemars::schema::Schema::Object(obj)
+}
+
+pub fn any_json_map_schema(
+    _gen: &mut schemars::gen::SchemaGenerator,
+) -> schemars::schema::Schema {
+    any_json_map(false)
+}
+
+pub fn optional_any_json_map_schema(
+    _gen: &mut schemars::gen::SchemaGenerator,
+) -> schemars::schema::Schema {
+    any_json_map(true)
 }
 
 pub fn crd_definitions(
@@ -348,6 +360,24 @@ mod tests {
             open(&name, &serde_json::to_value(&crd).unwrap(), &mut found);
         }
         assert!(found.is_empty(), "the apiserver drops the content of: {found:#?}");
+    }
+
+    #[test]
+    fn only_an_optional_open_map_takes_null() {
+        let null = |kind: &str, at: &str| {
+            let crd = super::crd_definitions()
+                .into_iter()
+                .find(|c| c.spec.names.kind == kind)
+                .unwrap();
+            let v = serde_json::to_value(&crd.spec.versions[0].schema).unwrap();
+            let field = v
+                .pointer(&format!("/openAPIV3Schema/properties/{at}"))
+                .unwrap_or_else(|| panic!("{kind} has no {at}"))
+                .clone();
+            field.get("nullable") == Some(&serde_json::Value::Bool(true))
+        };
+        assert!(null("InfrastructureTemplate", "status/properties/outputs"));
+        assert!(!null("PackerBuild", "spec/properties/variables"));
     }
 
     #[test]

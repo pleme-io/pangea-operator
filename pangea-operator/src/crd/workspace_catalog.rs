@@ -54,7 +54,7 @@ pub struct WorkspaceCatalogSpec {
     /// needs. Resolved by `controller::config_cascade` at compile time, layered
     /// `PangeaNamespace.defaultVariables → this → template.spec.variables`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub variables: Option<std::collections::BTreeMap<String, serde_json::Value>>,
 
     /// Suspend reconciliation of every template under this catalog.

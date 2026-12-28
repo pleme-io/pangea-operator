@@ -108,7 +108,7 @@ pub struct FlowStep {
 
     /// Variables for this step. Values may contain {{ steps.X.outputs.Y }} references.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub variables: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Override auto-approve for this step.
@@ -293,7 +293,7 @@ pub struct FlowStepStatus {
 
     /// Outputs from the template (available after Ready).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(schema_with = "crate::crd::any_json_map_schema")]
+    #[schemars(schema_with = "crate::crd::optional_any_json_map_schema")]
     pub outputs: Option<BTreeMap<String, serde_json::Value>>,
 
     /// Name of the managed InfrastructureTemplate.
