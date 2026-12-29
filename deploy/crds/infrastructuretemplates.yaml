@@ -510,6 +510,10 @@ spec:
                     description: AWS credentials configuration.
                     nullable: true
                     properties:
+                      externalId:
+                        description: External id the trust policy of `roleArn` asks for, 2 to 1224 characters of `[A-Za-z0-9+=,.@:/_-]`; needs `roleArn`. An owner of another account uses it to admit one caller for one purpose.
+                        nullable: true
+                        type: string
                       podIdentity:
                         description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
                         nullable: true

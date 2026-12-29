@@ -276,13 +276,14 @@ pub(crate) fn aws_operator_attrs(
         );
     }
     if let Some(role_arn) = aws.and_then(|a| a.role_arn.as_deref()) {
-        attrs.insert(
-            "assume_role".to_string(),
-            serde_json::json!([{
-                "role_arn": role_arn,
-                "session_name": crate::crd::infrastructure_template::DEFAULT_WEB_IDENTITY_SESSION_NAME,
-            }]),
-        );
+        let mut assumed = serde_json::json!({
+            "role_arn": role_arn,
+            "session_name": crate::crd::infrastructure_template::DEFAULT_WEB_IDENTITY_SESSION_NAME,
+        });
+        if let Some(id) = aws.and_then(|a| a.external_id.as_deref()) {
+            assumed["external_id"] = serde_json::Value::String(id.to_string());
+        }
+        attrs.insert("assume_role".to_string(), serde_json::json!([assumed]));
     }
     if !namespace_default_tags.is_empty() {
         attrs.insert(
@@ -1816,6 +1817,35 @@ mod tests {
             "webIdentity": {"roleArn": "arn:aws:iam::111122223333:role/provisioner"}
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn a_role_of_another_account_is_entered_with_its_external_id() {
+        let creds = |extra: serde_json::Value| {
+            let mut v = serde_json::json!({
+                "region": "us-east-2",
+                "webIdentity": {"roleArn": "arn:aws:iam::111122223333:role/core"}
+            });
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value::<crate::crd::AwsCredentials>(v)
+        };
+        let aws = creds(serde_json::json!({"roleArn": "arn:aws:iam::123456789012:role/site", "externalId": "SITECODE7"})).unwrap();
+        let v = with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()).expect("aws block");
+        let p = &v["provider"]["aws"];
+        assert_eq!(p["assume_role_with_web_identity"][0]["role_arn"], "arn:aws:iam::111122223333:role/core");
+        assert_eq!(p["assume_role"][0]["role_arn"], "arn:aws:iam::123456789012:role/site");
+        assert_eq!(p["assume_role"][0]["external_id"], "SITECODE7");
+        assert_eq!(serde_json::to_value(&aws).unwrap()["externalId"], "SITECODE7");
+        let plain = creds(serde_json::json!({"roleArn": "arn:aws:iam::123456789012:role/site"})).unwrap();
+        let v = with_aws_operator_attrs(None, Some(&plain), &BTreeMap::new()).expect("aws block");
+        assert!(v["provider"]["aws"]["assume_role"][0].get("external_id").is_none());
+        for bad in [
+            serde_json::json!({"externalId": "SITECODE7"}),
+            serde_json::json!({"roleArn": "arn:aws:iam::123456789012:role/site", "externalId": "x"}),
+            serde_json::json!({"roleArn": "arn:aws:iam::123456789012:role/site", "externalId": "with space"}),
+        ] {
+            assert!(creds(bad.clone()).is_err(), "accepted {bad}");
+        }
     }
 
     #[test]

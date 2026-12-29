@@ -1384,6 +1384,7 @@ pub struct AwsCredentials {
     pub source: AwsCredentialSource,
     pub region: Option<String>,
     pub role_arn: Option<String>,
+    pub external_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1563,12 +1564,31 @@ struct AwsCredentialsWire {
     /// Optional role ARN to assume.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     role_arn: Option<String>,
+
+    /// External id the trust policy of `roleArn` asks for, 2 to 1224 characters of `[A-Za-z0-9+=,.@:/_-]`; needs `roleArn`. An owner of another account uses it to admit one caller for one purpose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    external_id: Option<String>,
+}
+
+fn check_external_id(external_id: Option<&str>, role_arn: Option<&str>) -> Result<(), String> {
+    let Some(id) = external_id else {
+        return Ok(());
+    };
+    if role_arn.is_none() {
+        return Err("providerCredentials.aws.externalId needs roleArn: only a role that is assumed asks for it".to_string());
+    }
+    let legal = |c: char| c.is_ascii_alphanumeric() || "+=,.@:/_-".contains(c);
+    if !(2..=1224).contains(&id.len()) || !id.chars().all(legal) {
+        return Err("providerCredentials.aws.externalId must be 2 to 1224 characters of [A-Za-z0-9+=,.@:/_-]".to_string());
+    }
+    Ok(())
 }
 
 impl TryFrom<AwsCredentialsWire> for AwsCredentials {
     type Error = String;
 
     fn try_from(w: AwsCredentialsWire) -> Result<Self, Self::Error> {
+        check_external_id(w.external_id.as_deref(), w.role_arn.as_deref())?;
         let source = match (w.secret_ref, w.roles_anywhere, w.web_identity, w.pod_identity) {
             (Some(s), None, None, None) => AwsCredentialSource::SecretRef(s),
             (None, Some(ra), None, None) => {
@@ -1597,6 +1617,7 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
             source,
             region: w.region,
             role_arn: w.role_arn,
+            external_id: w.external_id,
         })
     }
 }
@@ -1616,6 +1637,7 @@ impl From<AwsCredentials> for AwsCredentialsWire {
             pod_identity,
             region: c.region,
             role_arn: c.role_arn,
+            external_id: c.external_id,
         }
     }
 }
@@ -4029,6 +4051,7 @@ webIdentity:
                 source: AwsCredentialSource::SecretRef(empty_secret_ref("aws")),
                 region: None,
                 role_arn: None,
+                external_id: None,
             }),
             cloudflare: Some(CloudflareCredentials {
                 secret_ref: empty_secret_ref("cf"),
