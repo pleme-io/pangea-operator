@@ -33,3 +33,6 @@ pub mod secret_value;
 pub mod secret_variables;
 pub mod status;
 pub mod teardown;
+
+#[cfg(test)]
+pub(crate) mod test_rig;

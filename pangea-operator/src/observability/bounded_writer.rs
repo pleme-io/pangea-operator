@@ -190,6 +190,26 @@ pub struct BoundedWriter<W: io::Write> {
 
 impl<W: io::Write> io::Write for BoundedWriter<W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let Some(masked) = super::log_mask::masked(buf) else {
+            return self.admit(buf);
+        };
+        let mut rest = masked.as_slice();
+        while !rest.is_empty() {
+            match self.admit(rest)? {
+                0 => return Err(io::ErrorKind::WriteZero.into()),
+                n => rest = &rest[n..],
+            }
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl<W: io::Write> BoundedWriter<W> {
+    fn admit(&mut self, buf: &[u8]) -> io::Result<usize> {
         if self.clipped {
             // Already over. Report the bytes as accepted so the formatter
             // finishes normally instead of erroring — the record is being
@@ -217,10 +237,6 @@ impl<W: io::Write> io::Write for BoundedWriter<W> {
             .bytes_shed
             .fetch_add((buf.len() - head) as u64, Ordering::Relaxed);
         Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.flush()
     }
 }
 

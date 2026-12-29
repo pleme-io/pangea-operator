@@ -1385,6 +1385,7 @@ pub struct AwsCredentials {
     pub region: Option<String>,
     pub role_arn: Option<String>,
     pub external_id: Option<String>,
+    pub external_id_secret_ref: Option<SecretKeySelector>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1568,6 +1569,32 @@ struct AwsCredentialsWire {
     /// External id the trust policy of `roleArn` asks for, 2 to 1224 characters of `[A-Za-z0-9+=,.@:/_-]`; needs `roleArn`. An owner of another account uses it to admit one caller for one purpose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     external_id: Option<String>,
+
+    /// The external id by reference: a Secret of the template's own namespace, read on every pass and shown nowhere. Mutually exclusive with `externalId`; needs `roleArn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    external_id_secret_ref: Option<SecretKeySelector>,
+}
+
+#[must_use]
+pub fn external_id_is_legal(id: &str) -> bool {
+    let legal = |c: char| c.is_ascii_alphanumeric() || "+=,.@:/_-".contains(c);
+    (2..=1224).contains(&id.len()) && id.chars().all(legal)
+}
+
+fn check_external_id_ref(w: &AwsCredentialsWire) -> Result<(), String> {
+    let Some(r) = &w.external_id_secret_ref else {
+        return Ok(());
+    };
+    if w.external_id.is_some() {
+        return Err("providerCredentials.aws sets both externalId and externalIdSecretRef; exactly one is allowed".to_string());
+    }
+    if w.role_arn.is_none() {
+        return Err("providerCredentials.aws.externalIdSecretRef needs roleArn: only a role that is assumed asks for it".to_string());
+    }
+    if r.name.is_empty() || r.key.is_empty() {
+        return Err("providerCredentials.aws.externalIdSecretRef needs a name and a key".to_string());
+    }
+    Ok(())
 }
 
 fn check_external_id(external_id: Option<&str>, role_arn: Option<&str>) -> Result<(), String> {
@@ -1577,8 +1604,7 @@ fn check_external_id(external_id: Option<&str>, role_arn: Option<&str>) -> Resul
     if role_arn.is_none() {
         return Err("providerCredentials.aws.externalId needs roleArn: only a role that is assumed asks for it".to_string());
     }
-    let legal = |c: char| c.is_ascii_alphanumeric() || "+=,.@:/_-".contains(c);
-    if !(2..=1224).contains(&id.len()) || !id.chars().all(legal) {
+    if !external_id_is_legal(id) {
         return Err("providerCredentials.aws.externalId must be 2 to 1224 characters of [A-Za-z0-9+=,.@:/_-]".to_string());
     }
     Ok(())
@@ -1588,6 +1614,7 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
     type Error = String;
 
     fn try_from(w: AwsCredentialsWire) -> Result<Self, Self::Error> {
+        check_external_id_ref(&w)?;
         check_external_id(w.external_id.as_deref(), w.role_arn.as_deref())?;
         let source = match (w.secret_ref, w.roles_anywhere, w.web_identity, w.pod_identity) {
             (Some(s), None, None, None) => AwsCredentialSource::SecretRef(s),
@@ -1618,6 +1645,7 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
             region: w.region,
             role_arn: w.role_arn,
             external_id: w.external_id,
+            external_id_secret_ref: w.external_id_secret_ref,
         })
     }
 }
@@ -1638,12 +1666,16 @@ impl From<AwsCredentials> for AwsCredentialsWire {
             region: c.region,
             role_arn: c.role_arn,
             external_id: c.external_id,
+            external_id_secret_ref: c.external_id_secret_ref,
         }
     }
 }
 
 pub const AWS_SOURCE_EXCLUSIVITY_RULE: &str =
     "(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1";
+
+pub const AWS_EXTERNAL_ID_REF_RULE: &str =
+    "!has(self.externalIdSecretRef) || (has(self.roleArn) && !has(self.externalId))";
 
 impl JsonSchema for AwsCredentials {
     fn schema_name() -> String {
@@ -1657,6 +1689,9 @@ impl JsonSchema for AwsCredentials {
             serde_json::json!([{
                 "rule": AWS_SOURCE_EXCLUSIVITY_RULE,
                 "message": "exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set"
+            }, {
+                "rule": AWS_EXTERNAL_ID_REF_RULE,
+                "message": "externalIdSecretRef needs roleArn and excludes externalId"
             }]),
         );
         schemars::schema::Schema::Object(obj)
@@ -4052,6 +4087,7 @@ webIdentity:
                 region: None,
                 role_arn: None,
                 external_id: None,
+                external_id_secret_ref: None,
             }),
             cloudflare: Some(CloudflareCredentials {
                 secret_ref: empty_secret_ref("cf"),

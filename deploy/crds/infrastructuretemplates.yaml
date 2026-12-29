@@ -514,6 +514,20 @@ spec:
                         description: External id the trust policy of `roleArn` asks for, 2 to 1224 characters of `[A-Za-z0-9+=,.@:/_-]`; needs `roleArn`. An owner of another account uses it to admit one caller for one purpose.
                         nullable: true
                         type: string
+                      externalIdSecretRef:
+                        description: 'The external id by reference: a Secret of the template''s own namespace, read on every pass and shown nowhere. Mutually exclusive with `externalId`; needs `roleArn`.'
+                        nullable: true
+                        properties:
+                          key:
+                            description: Key within the Secret's data.
+                            type: string
+                          name:
+                            description: Secret name, in the template's own namespace.
+                            type: string
+                        required:
+                        - key
+                        - name
+                        type: object
                       podIdentity:
                         description: 'EKS Pod Identity source: the pod''s ambient container credentials. Mutually exclusive with the other sources.'
                         nullable: true
@@ -600,6 +614,8 @@ spec:
                     x-kubernetes-validations:
                     - message: exactly one of secretRef, rolesAnywhere, webIdentity or podIdentity must be set
                       rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
+                    - message: externalIdSecretRef needs roleArn and excludes externalId
+                      rule: '!has(self.externalIdSecretRef) || (has(self.roleArn) && !has(self.externalId))'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true

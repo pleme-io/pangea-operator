@@ -30,6 +30,7 @@
 //! [`provider_config_object`] so the two surfaces can never drift.
 
 use crate::backend::BackendConfigGenerator;
+use crate::controller::template::secret_value::read_secret_key;
 use crate::controller::ControllerState;
 use crate::crd::{InfrastructureTemplate, ProviderKind};
 use crate::error::{Error, Result};
@@ -37,6 +38,7 @@ use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::ByteString;
 use kube::api::Api;
 use kube::ResourceExt;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 /// Resolve a `ProviderCredentials` spec into the JSON provider config
@@ -247,11 +249,52 @@ pub async fn resolve_provider_config(
         gh_app_creds.as_ref(),
     );
     let ns_tags = namespace_default_tags(template, state).await;
-    Ok(with_aws_operator_attrs(
-        rendered,
-        provider_creds.aws.as_ref(),
-        &ns_tags,
-    ))
+    let aws = with_resolved_external_id(provider_creds.aws.as_ref(), &default_ns, state).await?;
+    Ok(with_aws_operator_attrs(rendered, aws.as_deref(), &ns_tags))
+}
+
+async fn with_resolved_external_id<'a>(
+    aws: Option<&'a crate::crd::AwsCredentials>,
+    template_ns: &str,
+    state: &ControllerState,
+) -> Result<Option<Cow<'a, crate::crd::AwsCredentials>>> {
+    let Some(aws) = aws else {
+        return Ok(None);
+    };
+    let Some(r) = &aws.external_id_secret_ref else {
+        return Ok(Some(Cow::Borrowed(aws)));
+    };
+    let context = "providerCredentials.aws.externalIdSecretRef";
+    let id = read_secret_key(&state.client, template_ns, &r.name, &r.key, context).await?;
+    if !crate::crd::infrastructure_template::external_id_is_legal(&id) {
+        return Err(Error::Config(format!(
+            "{context}: key '{}' of secret {template_ns}/{} is not 2 to 1224 characters of [A-Za-z0-9+=,.@:/_-]",
+            r.key, r.name
+        )));
+    }
+    let mut resolved = aws.clone();
+    resolved.external_id = Some(id);
+    resolved.external_id_secret_ref = None;
+    Ok(Some(Cow::Owned(resolved)))
+}
+
+#[must_use]
+pub fn values_to_mask(
+    provider_creds: &crate::crd::ProviderCredentials,
+    configs: &BTreeMap<String, serde_json::Value>,
+) -> Vec<serde_json::Value> {
+    provider_creds
+        .aws
+        .as_ref()
+        .filter(|a| a.external_id_secret_ref.is_some())
+        .and_then(|_| {
+            configs
+                .get(ProviderKind::Aws.name())?
+                .pointer("/assume_role/0/external_id")
+        })
+        .cloned()
+        .into_iter()
+        .collect()
 }
 
 pub(crate) fn aws_operator_attrs(
@@ -951,7 +994,9 @@ pub async fn resolve_provider_configs(
 
     if provider_creds.aws.is_some() {
         let ns_tags = namespace_default_tags(template, state).await;
-        fold_aws_operator_attrs(&mut out, provider_creds.aws.as_ref(), &ns_tags);
+        let aws =
+            with_resolved_external_id(provider_creds.aws.as_ref(), &default_ns, state).await?;
+        fold_aws_operator_attrs(&mut out, aws.as_deref(), &ns_tags);
     }
 
     Ok(out)
@@ -1809,6 +1854,94 @@ mod tests {
             "secretRef": {"name": "aws-keys"}
         }));
         assert!(both.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_external_id_by_reference_is_read_on_every_pass_by_both_executors() {
+        use super::super::test_rig;
+        let entries = std::sync::Arc::new(std::sync::Mutex::new(vec![(
+            "site",
+            "external-id",
+            test_rig::EXTERNAL_ID,
+        )]));
+        let server = test_rig::shared_secrets(entries.clone()).await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_rig::state(&server, dir.path()).await;
+        let t = test_rig::by_reference();
+        let creds = t.spec.provider_credentials.as_ref().unwrap();
+        for id in [test_rig::EXTERNAL_ID, "ROTATED-2"] {
+            entries.lock().unwrap()[0].2 = id;
+            let configs = resolve_provider_configs(creds, &t, &state).await.unwrap();
+            assert_eq!(configs["aws"]["assume_role"][0]["external_id"], id);
+            let block = resolve_provider_config(creds, &t, &state)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(block["provider"]["aws"]["assume_role"][0]["external_id"], id);
+            assert_eq!(values_to_mask(creds, &configs), vec![serde_json::json!(id)]);
+        }
+        let inline: crate::crd::ProviderCredentials = serde_json::from_value(serde_json::json!({
+            "aws": {"podIdentity": {}, "roleArn": "arn:aws:iam::123456789012:role/site", "externalId": "SITECODE7"}
+        }))
+        .unwrap();
+        let configs = resolve_provider_configs(&inline, &t, &state).await.unwrap();
+        assert!(values_to_mask(&inline, &configs).is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_external_id_that_cannot_be_read_names_its_reference_and_never_a_value() {
+        use super::super::test_rig;
+        let t = test_rig::by_reference();
+        let creds = t.spec.provider_credentials.as_ref().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        for (entries, want) in [
+            (vec![], vec!["Secret not found", "apps/site"]),
+            (
+                vec![("site", "other", "hidden value")],
+                vec!["externalIdSecretRef", "'external-id'", "apps/site"],
+            ),
+            (
+                vec![("site", "external-id", "hidden value")],
+                vec!["externalIdSecretRef", "'external-id'", "apps/site"],
+            ),
+        ] {
+            let server = test_rig::secrets(entries).await;
+            let state = test_rig::state(&server, dir.path()).await;
+            let magma = resolve_provider_configs(creds, &t, &state).await.unwrap_err();
+            let tofu = resolve_provider_config(creds, &t, &state).await.unwrap_err();
+            for e in [magma.to_string(), format!("{magma:?}"), tofu.to_string()] {
+                assert!(!e.contains("hidden value"), "{e}");
+            }
+            for w in want {
+                assert!(magma.to_string().contains(w), "{w}: {magma}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_external_id_reference_is_refused_beside_a_value_and_without_a_role() {
+        let creds = |extra: serde_json::Value| {
+            let mut v = serde_json::json!({
+                "podIdentity": {},
+                "externalIdSecretRef": {"name": "site", "key": "external-id"}
+            });
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value::<crate::crd::AwsCredentials>(v).map_err(|e| e.to_string())
+        };
+        let role = "arn:aws:iam::123456789012:role/site";
+        let good = creds(serde_json::json!({"roleArn": role})).unwrap();
+        assert_eq!(
+            serde_json::to_value(&good).unwrap()["externalIdSecretRef"]["key"],
+            "external-id"
+        );
+        let both = creds(serde_json::json!({"roleArn": role, "externalId": "SITECODE7"})).unwrap_err();
+        assert!(both.contains("externalId and externalIdSecretRef"), "{both}");
+        let roleless = creds(serde_json::json!({})).unwrap_err();
+        assert!(roleless.contains("needs roleArn"), "{roleless}");
+        let nameless = creds(serde_json::json!({"roleArn": role, "externalIdSecretRef": {"name": "", "key": "k"}}));
+        assert!(nameless.is_err());
+        let crd = crate::crd::generate_crds();
+        assert!(crd.contains(crate::crd::infrastructure_template::AWS_EXTERNAL_ID_REF_RULE));
     }
 
     fn web_identity_aws() -> crate::crd::AwsCredentials {

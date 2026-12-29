@@ -115,6 +115,7 @@ pub async fn resolve_input_variables(
         },
         sensitive: Default::default(),
         optional: Default::default(),
+        masked: Vec::new(),
     };
     if binds_at_compile(template) {
         if let Some(DependencyGate::Inputs(dependencies)) =
@@ -179,6 +180,7 @@ mod tests {
                 .collect(),
             sensitive: pairs.iter().map(|(k, _)| (*k).to_string()).collect(),
             optional: Default::default(),
+            masked: Vec::new(),
         }
     }
 
@@ -230,6 +232,7 @@ mod tests {
             values: Default::default(),
             sensitive: Default::default(),
             optional: Default::default(),
+            masked: Vec::new(),
         };
         check_json_variables(&cluster_body(), &inputs).unwrap_err();
         merge_dependency_inputs(&mut inputs, deps);

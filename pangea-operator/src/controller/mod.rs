@@ -829,6 +829,42 @@ impl ControllerState {
         self.magma_executor_for(template)
     }
 
+    async fn magma_inputs(
+        &self,
+        template: &crate::crd::InfrastructureTemplate,
+    ) -> Result<(
+        std::collections::BTreeMap<String, serde_json::Value>,
+        crate::executor::input_variables::InputVariables,
+    )> {
+        // Resolve spec.providerCredentials → per-provider config
+        // objects. On the magma path this is the ONLY place the
+        // provider gets its credentials (rio renders no provider
+        // block, so the rendered-config loop forwards nothing).
+        let provider_configs = match template.spec.provider_credentials.as_ref() {
+            Some(creds) => {
+                crate::controller::template::provider_creds::resolve_provider_configs(
+                    creds, template, self,
+                )
+                .await?
+            }
+            None => std::collections::BTreeMap::new(),
+        };
+        let mut input_variables =
+            crate::controller::template::secret_variables::resolve_input_variables(
+                template, self,
+            )
+            .await?;
+        if let Some(creds) = template.spec.provider_credentials.as_ref() {
+            input_variables.masked =
+                crate::controller::template::provider_creds::values_to_mask(
+                    creds,
+                    &provider_configs,
+                );
+            crate::observability::log_mask::add(&input_variables.masked);
+        }
+        Ok((provider_configs, input_variables))
+    }
+
     /// Async, credential-aware sibling of
     /// [`executor_for_checked`](Self::executor_for_checked) for the
     /// **mutating** apply/destroy path.
@@ -873,24 +909,7 @@ impl ControllerState {
 
         Ok(match chosen {
             ExecutorBackend::Magma => {
-                // Resolve spec.providerCredentials → per-provider config
-                // objects. On the magma path this is the ONLY place the
-                // provider gets its credentials (rio renders no provider
-                // block, so the rendered-config loop forwards nothing).
-                let provider_configs = match template.spec.provider_credentials.as_ref() {
-                    Some(creds) => {
-                        crate::controller::template::provider_creds::resolve_provider_configs(
-                            creds, template, self,
-                        )
-                        .await?
-                    }
-                    None => std::collections::BTreeMap::new(),
-                };
-                let input_variables =
-                    crate::controller::template::secret_variables::resolve_input_variables(
-                        template, self,
-                    )
-                    .await?;
+                let (provider_configs, input_variables) = self.magma_inputs(template).await?;
                 self.magma_executor_with_provider_configs(
                     template,
                     provider_configs,
@@ -1028,6 +1047,25 @@ impl ControllerState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn the_external_id_a_pass_hands_to_the_provider_is_masked_in_what_it_says() {
+        use template::test_rig;
+        let server = test_rig::secrets(vec![("site", "external-id", test_rig::EXTERNAL_ID)]).await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_rig::state(&server, dir.path()).await;
+        let t = test_rig::by_reference();
+        let (configs, inputs) = state.magma_inputs(&t).await.unwrap();
+        assert_eq!(
+            configs["aws"]["assume_role"][0]["external_id"],
+            test_rig::EXTERNAL_ID
+        );
+        assert_eq!(inputs.masked, vec![serde_json::json!(test_rig::EXTERNAL_ID)]);
+        assert!(!format!("{inputs:?}").contains(test_rig::EXTERNAL_ID));
+        let record = format!("denied for {}", test_rig::EXTERNAL_ID);
+        assert!(crate::observability::log_mask::masked(record.as_bytes()).is_some());
+        assert!(!inputs.values.values().any(|v| v == test_rig::EXTERNAL_ID));
+    }
 
     // ── deletion_decision ───────────────────────────────────────────
     //

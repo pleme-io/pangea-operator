@@ -1129,7 +1129,8 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
                 .iter()
                 .chain(effective.iter())
                 .filter(|(n, _)| inputs.sensitive.contains(*n) || declared.contains(*n))
-                .map(|(_, v)| v),
+                .map(|(_, v)| v)
+                .chain(&inputs.masked),
         )
     }
 
@@ -1416,7 +1417,10 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             None => refresh.await,
         };
         let (plan, report) =
-            planned.map_err(|e| Error::MagmaExecution(format!("magma_plan: {e}")))?;
+            planned.map_err(|e| {
+                let text = self.redactor_for(Some(cfg)).text(&e.to_string());
+                Error::MagmaExecution(format!("magma_plan: {text}"))
+            })?;
         if let Some(beacon) = ctx.and_then(magma_apply::engine::ApplyContext::progress) {
             let errors = beacon.recent_errors();
             crate::github_app::observe_cycle(
@@ -1508,7 +1512,15 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             let env = magma_apply::ConfiguredImportEnvironment::new(&ctx);
             magma_apply::run_explicit_prepass(&env, &directives, state).await
         };
-        outcome.map_err(|e| Error::MagmaExecution(format!("import prepass: {e}")))
+        let redactor = self.redactor_for(cfg);
+        let mut outcome = outcome.map_err(|e| {
+            let text = redactor.text(&e.to_string());
+            Error::MagmaExecution(format!("import prepass: {text}"))
+        })?;
+        for f in &mut outcome.failed {
+            f.reason = redactor.text(&f.reason);
+        }
+        Ok(outcome)
     }
 }
 
@@ -2450,7 +2462,12 @@ where
             magma_apply::run_plan(&plan, &mut state)
                 .map_err(|e| Error::MagmaExecution(format!("structural apply: {e}")))?
         } else {
-            self.run_apply_resumable(&plan, &mut state, &ctx).await?
+            self.run_apply_resumable(&plan, &mut state, &ctx)
+                .await
+                .map_err(|e| match e {
+                    Error::MagmaExecution(m) => Error::MagmaExecution(redactor.text(&m)),
+                    other => other,
+                })?
         };
         // DB-backed path: DO NOT write state here. The state write is
         // deferred into the atomic `put_apply_result` op below so the
@@ -6251,6 +6268,7 @@ mod input_variable_tests {
             values: BTreeMap::from([("wifi_psk_0".to_string(), json!(PSK))]),
             sensitive: BTreeSet::from(["wifi_psk_0".to_string()]),
             optional: BTreeSet::new(),
+            masked: Vec::new(),
         }
     }
 
@@ -6383,6 +6401,157 @@ mod input_variable_tests {
             second["changes"][0]["after"]["values"]["key"],
             json!("${var.wifi_psk_0}")
         );
+    }
+
+    struct Echo {
+        inner: Recording,
+        denial: &'static str,
+        configured: Arc<Mutex<Vec<Value>>>,
+        refuses_import: bool,
+    }
+
+    impl Echo {
+        fn deny(&self) -> ProviderError {
+            ProviderError::Diagnostics(vec![magma_plugin::provider::Diag {
+                severity: magma_plugin::provider::Severity::Error,
+                summary: self.denial.to_string(),
+                detail: String::new(),
+            }])
+        }
+    }
+
+    fn echo_config_type() -> CtyType {
+        CtyType::Object(BTreeMap::from([("external_id".to_string(), CtyType::String)]))
+    }
+
+    #[async_trait::async_trait]
+    impl Provider for Echo {
+        async fn get_schema(&mut self) -> std::result::Result<ProviderSchema, ProviderError> {
+            let mut schema = self.inner.get_schema().await?;
+            schema.provider_config = echo_config_type();
+            Ok(schema)
+        }
+        async fn configure(
+            &mut self,
+            config: &DynamicValue,
+            _: &str,
+        ) -> std::result::Result<(), ProviderError> {
+            self.configured
+                .lock()
+                .unwrap()
+                .push(config.to_json(&echo_config_type()).unwrap());
+            Ok(())
+        }
+        async fn plan_resource_change(
+            &mut self,
+            t: &str,
+            prior: &DynamicValue,
+            proposed: &DynamicValue,
+            config: &DynamicValue,
+        ) -> std::result::Result<ProviderChange, ProviderError> {
+            self.inner.plan_resource_change(t, prior, proposed, config).await
+        }
+        async fn apply_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            _: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            Err(self.deny())
+        }
+        async fn read_resource(
+            &mut self,
+            t: &str,
+            current: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            self.inner.read_resource(t, current).await
+        }
+        async fn read_data_source(
+            &mut self,
+            t: &str,
+            config: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            self.inner.read_data_source(t, config).await
+        }
+        async fn import_resource_state(
+            &mut self,
+            t: &str,
+            id: &str,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            if self.refuses_import {
+                return Err(self.deny());
+            }
+            self.inner.import_resource_state(t, id).await
+        }
+        async fn upgrade_resource_state(
+            &mut self,
+            t: &str,
+            version: i64,
+            raw: &[u8],
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            self.inner.upgrade_resource_state(t, version, raw).await
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_masked_provider_value_reaches_the_provider_and_nothing_that_is_kept_or_said() {
+        const ID: &str = "XID-9954-the-provider-echoes";
+        const DENIAL: &str = "AccessDenied: external id XID-9954-the-provider-echoes is not admitted";
+        let logs = Captured::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(crate::observability::bounded_writer::BoundedMakeWriter::new(
+                logs.clone(),
+                crate::observability::bounded_writer::Bound::new(1 << 20).unwrap(),
+            ))
+            .with_ansi(false)
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let mut inputs = secret_inputs();
+        inputs.masked = vec![json!(ID)];
+        crate::observability::log_mask::add(&inputs.masked);
+        let (mut exec, dir, seen) = executor(inputs, router_body()).await;
+        let configured = Arc::new(Mutex::new(Vec::new()));
+        let witness = Arc::clone(&configured);
+        exec.cfg.provider_configs =
+            BTreeMap::from([("openwrt".to_string(), json!({"external_id": ID}))]);
+        exec.cfg.provider_factory = Some(Arc::new(RoutingProviderFactory::new().with_native(
+            "openwrt",
+            move || {
+                Box::new(Echo {
+                    inner: Recording(Arc::clone(&seen)),
+                    denial: DENIAL,
+                    configured: Arc::clone(&witness),
+                    refuses_import: true,
+                }) as Box<dyn Provider>
+            },
+        )));
+
+        let address = "openwrt_uci_section.wlan0";
+        let mut said = Vec::new();
+        said.push(exec.plan(dir.path(), None, &[]).await.unwrap().stdout);
+        let imported = exec.import(dir.path(), address, "wlan0").await.unwrap();
+        assert!(!imported.success);
+        said.extend([imported.stdout, imported.stderr]);
+        let applied = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(!applied.success);
+        assert!(applied.failed_changes[0].reason.contains("AccessDenied"));
+        assert!(applied.failed_changes[0].reason.contains(REDACTED));
+        said.extend([applied.stdout, applied.stderr]);
+        said.extend(applied.failed_changes.into_iter().map(|f| f.reason));
+        assert_eq!(configured.lock().unwrap()[0]["external_id"], json!(ID));
+
+        for kept in ["main.tf.json", "magma-plan.json", "magma-bundle.json"] {
+            said.push(std::fs::read_to_string(dir.path().join(kept)).unwrap());
+        }
+        let logged = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+        assert!(logged.contains("AccessDenied"), "the denial is logged: {logged}");
+        said.push(logged);
+        for (i, text) in said.iter().enumerate() {
+            assert!(!text.contains(ID), "output #{i} carries the value: {text}");
+        }
     }
 
     #[tokio::test(flavor = "current_thread")]

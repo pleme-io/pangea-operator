@@ -7,6 +7,7 @@ pub struct InputVariables {
     pub values: BTreeMap<String, serde_json::Value>,
     pub sensitive: BTreeSet<String>,
     pub optional: BTreeSet<String>,
+    pub masked: Vec<serde_json::Value>,
 }
 
 impl std::fmt::Debug for InputVariables {

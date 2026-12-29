@@ -385,6 +385,18 @@ the CR; the pod's ambient chain is still never the source. The pod must mount
 the projected token at `tokenFile`. `kubernetes.eks` cannot sign its token from
 this source: give it `awsSecretRef`.
 
+A role of another account often asks for an external id. Give it with `roleArn`:
+
+```yaml
+    roleArn: arn:aws:iam::<other account>:role/<role>
+    externalIdSecretRef: {name: site, key: external-id}   # or externalId: <value>
+```
+
+The Secret is in the template's own namespace and is read on every pass, so a
+changed value counts from the next one. The value goes to the provider only: it is
+masked in provider errors, the bundle and the status, and no stored row holds it.
+Both fields together, or the reference without `roleArn`, are refused.
+
 ## Namespace tags: `PangeaNamespace.spec.defaultTags`
 
 Every template in the namespace hands its AWS provider these tags as

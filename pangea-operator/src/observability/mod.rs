@@ -4,6 +4,7 @@
 
 pub mod bounded_writer;
 pub mod live_metrics;
+pub mod log_mask;
 mod metrics;
 pub mod projection;
 mod tracing_setup;
