@@ -2553,7 +2553,7 @@
         },
         {
           "name": "rustls_webpki",
-          "package_key": "rustls-webpki-0.103.15",
+          "package_key": "rustls-webpki-0.103.17",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -2741,7 +2741,7 @@
         ],
         "rustls-webpki": [
           {
-            "version": "0.103.15",
+            "version": "0.103.17",
             "rename": "rustls_webpki"
           }
         ],
@@ -2806,7 +2806,7 @@
           ],
           "rustls-webpki": [
             {
-              "version": "0.103.15",
+              "version": "0.103.17",
               "rename": "rustls_webpki"
             }
           ],
@@ -10004,15 +10004,15 @@
         "preBuild": "export CARGO_CRATE_NAME=ctutils;"
       }
     },
-    "curve25519-dalek-4.1.3": {
+    "curve25519-dalek-4.1.4": {
       "name": "curve25519-dalek",
-      "version": "4.1.3",
+      "version": "4.1.4",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/curve25519-dalek/curve25519-dalek-4.1.3.crate",
-        "sha256": "97fb8b7c4503de7d6ae7b42ab72a5a59857b4c937ec27a3d4539dba95b5ab2be",
-        "name_with_ext": "curve25519-dalek-4.1.3.tar.gz"
+        "url": "https://static.crates.io/crates/curve25519-dalek/curve25519-dalek-4.1.4.crate",
+        "sha256": "00ec63202285a38b173f6a32e4d8accb41002d00329bffad4e59b9f2741dc8e2",
+        "name_with_ext": "curve25519-dalek-4.1.4.tar.gz"
       },
       "features": [
         "alloc",
@@ -10095,7 +10095,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "curve25519-dalek",
-        "version": "4.1.3",
+        "version": "4.1.4",
         "edition": "2021",
         "features": [
           "alloc",
@@ -12440,7 +12440,7 @@
       "runtime_dependencies": [
         {
           "name": "curve25519_dalek",
-          "package_key": "curve25519-dalek-4.1.3",
+          "package_key": "curve25519-dalek-4.1.4",
           "kind": "normal",
           "features": [
             "digest"
@@ -12495,7 +12495,7 @@
       "crate_renames": {
         "curve25519-dalek": [
           {
-            "version": "4.1.3",
+            "version": "4.1.4",
             "rename": "curve25519_dalek"
           }
         ]
@@ -12513,7 +12513,7 @@
         "crateRenames": {
           "curve25519-dalek": [
             {
-              "version": "4.1.3",
+              "version": "4.1.4",
               "rename": "curve25519_dalek"
             }
           ]
@@ -28366,7 +28366,7 @@
         },
         {
           "name": "webpki_roots",
-          "package_key": "webpki-roots-1.0.7",
+          "package_key": "webpki-roots-1.0.12",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -28403,7 +28403,7 @@
         ],
         "webpki-roots": [
           {
-            "version": "1.0.7",
+            "version": "1.0.12",
             "rename": "webpki_roots"
           }
         ]
@@ -28452,7 +28452,7 @@
           ],
           "webpki-roots": [
             {
-              "version": "1.0.7",
+              "version": "1.0.12",
               "rename": "webpki_roots"
             }
           ]
@@ -28722,7 +28722,7 @@
         },
         {
           "name": "socket2",
-          "package_key": "socket2-0.6.4",
+          "package_key": "socket2-0.5.10",
           "kind": "normal",
           "features": [
             "all"
@@ -40815,9 +40815,9 @@
         "preBuild": "export CARGO_CRATE_NAME=ouroboros_macro;"
       }
     },
-    "pangea-cli-0.8.24": {
+    "pangea-cli-0.8.25": {
       "name": "pangea-cli",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -40925,7 +40925,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.24",
+          "package_key": "pangea-leaf-0.8.25",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41064,7 +41064,7 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.24",
+            "version": "0.8.25",
             "rename": "pangea_leaf"
           }
         ],
@@ -41077,7 +41077,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-cli",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "crateRenames": {
           "cynic-codegen": [
@@ -41088,7 +41088,7 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.24",
+              "version": "0.8.25",
               "rename": "pangea_leaf"
             }
           ],
@@ -41104,9 +41104,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_cli;"
       }
     },
-    "pangea-leaf-0.8.24": {
+    "pangea-leaf-0.8.25": {
       "name": "pangea-leaf",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41214,7 +41214,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-leaf",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "crateRenames": {
           "shigoto-dag": [
@@ -41236,9 +41236,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_leaf;"
       }
     },
-    "pangea-operator-0.8.24": {
+    "pangea-operator-0.8.25": {
       "name": "pangea-operator",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41810,7 +41810,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.24",
+          "package_key": "pangea-leaf-0.8.25",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41820,7 +41820,7 @@
         },
         {
           "name": "pangea_ruby_eval",
-          "package_key": "pangea-ruby-eval-0.8.24",
+          "package_key": "pangea-ruby-eval-0.8.25",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41917,7 +41917,7 @@
         },
         {
           "name": "roles_anywhere",
-          "package_key": "roles-anywhere-0.8.24",
+          "package_key": "roles-anywhere-0.8.25",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42430,13 +42430,13 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.24",
+            "version": "0.8.25",
             "rename": "pangea_leaf"
           }
         ],
         "pangea-ruby-eval": [
           {
-            "version": "0.8.24",
+            "version": "0.8.25",
             "rename": "pangea_ruby_eval"
           }
         ],
@@ -42454,7 +42454,7 @@
         ],
         "roles-anywhere": [
           {
-            "version": "0.8.24",
+            "version": "0.8.25",
             "rename": "roles_anywhere"
           }
         ],
@@ -42509,7 +42509,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "features": [
           "async-graphql",
@@ -42717,13 +42717,13 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.24",
+              "version": "0.8.25",
               "rename": "pangea_leaf"
             }
           ],
           "pangea-ruby-eval": [
             {
-              "version": "0.8.24",
+              "version": "0.8.25",
               "rename": "pangea_ruby_eval"
             }
           ],
@@ -42741,7 +42741,7 @@
           ],
           "roles-anywhere": [
             {
-              "version": "0.8.24",
+              "version": "0.8.25",
               "rename": "roles_anywhere"
             }
           ],
@@ -42800,9 +42800,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator;"
       }
     },
-    "pangea-operator-mcp-0.8.24": {
+    "pangea-operator-mcp-0.8.25": {
       "name": "pangea-operator-mcp",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -42995,7 +42995,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator-mcp",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "crateRenames": {
           "async-trait": [
@@ -43023,9 +43023,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator_mcp;"
       }
     },
-    "pangea-ruby-eval-0.8.24": {
+    "pangea-ruby-eval-0.8.25": {
       "name": "pangea-ruby-eval",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43141,7 +43141,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-ruby-eval",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "crateRenames": {
           "rb-sys": [
@@ -48637,7 +48637,7 @@
         },
         {
           "name": "webpki_roots",
-          "package_key": "webpki-roots-1.0.7",
+          "package_key": "webpki-roots-1.0.12",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -48722,7 +48722,7 @@
         ],
         "webpki-roots": [
           {
-            "version": "1.0.7",
+            "version": "1.0.12",
             "rename": "webpki_roots"
           }
         ]
@@ -48823,7 +48823,7 @@
           ],
           "webpki-roots": [
             {
-              "version": "1.0.7",
+              "version": "1.0.12",
               "rename": "webpki_roots"
             }
           ]
@@ -50072,9 +50072,9 @@
         "preBuild": "export CARGO_CRATE_NAME=rnix;"
       }
     },
-    "roles-anywhere-0.8.24": {
+    "roles-anywhere-0.8.25": {
       "name": "roles-anywhere",
-      "version": "0.8.24",
+      "version": "0.8.25",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -50161,7 +50161,7 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "roles-anywhere",
-        "version": "0.8.24",
+        "version": "0.8.25",
         "edition": "2021",
         "release": true,
         "libName": "roles_anywhere",
@@ -50813,7 +50813,7 @@
         },
         {
           "name": "webpki",
-          "package_key": "rustls-webpki-0.103.15",
+          "package_key": "rustls-webpki-0.103.17",
           "kind": "normal",
           "features": [
             "alloc"
@@ -50860,7 +50860,7 @@
         ],
         "rustls-webpki": [
           {
-            "version": "0.103.15",
+            "version": "0.103.17",
             "rename": "webpki"
           }
         ]
@@ -50895,7 +50895,7 @@
           ],
           "rustls-webpki": [
             {
-              "version": "0.103.15",
+              "version": "0.103.17",
               "rename": "webpki"
             }
           ]
@@ -51143,7 +51143,7 @@
         ],
         "rustls-webpki": [
           {
-            "version": "0.103.15",
+            "version": "0.103.17",
             "rename": "webpki"
           }
         ],
@@ -51185,7 +51185,7 @@
           ],
           "rustls-webpki": [
             {
-              "version": "0.103.15",
+              "version": "0.103.17",
               "rename": "webpki"
             }
           ],
@@ -51206,15 +51206,15 @@
         "preBuild": "export CARGO_CRATE_NAME=rustls_platform_verifier;"
       }
     },
-    "rustls-webpki-0.103.15": {
+    "rustls-webpki-0.103.17": {
       "name": "rustls-webpki",
-      "version": "0.103.15",
+      "version": "0.103.17",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/rustls-webpki/rustls-webpki-0.103.15.crate",
-        "sha256": "f3c3cf1d8b1e7d4927e2d154c3fcb02979afb9939629c62cd9048d4f07b60ac2",
-        "name_with_ext": "rustls-webpki-0.103.15.tar.gz"
+        "url": "https://static.crates.io/crates/rustls-webpki/rustls-webpki-0.103.17.crate",
+        "sha256": "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5",
+        "name_with_ext": "rustls-webpki-0.103.17.tar.gz"
       },
       "features": [
         "alloc",
@@ -51289,7 +51289,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "rustls-webpki",
-        "version": "0.103.15",
+        "version": "0.103.17",
         "edition": "2021",
         "features": [
           "alloc",
@@ -55714,7 +55714,7 @@
         },
         {
           "name": "webpki_roots",
-          "package_key": "webpki-roots-1.0.7",
+          "package_key": "webpki-roots-1.0.12",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -55781,7 +55781,7 @@
         ],
         "webpki-roots": [
           {
-            "version": "1.0.7",
+            "version": "1.0.12",
             "rename": "webpki_roots"
           }
         ]
@@ -55865,7 +55865,7 @@
           ],
           "webpki-roots": [
             {
-              "version": "1.0.7",
+              "version": "1.0.12",
               "rename": "webpki_roots"
             }
           ]
@@ -64349,7 +64349,7 @@
       "runtime_dependencies": [
         {
           "name": "parent",
-          "package_key": "webpki-roots-1.0.7",
+          "package_key": "webpki-roots-1.0.12",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -64362,7 +64362,7 @@
       "crate_renames": {
         "webpki-roots": [
           {
-            "version": "1.0.7",
+            "version": "1.0.12",
             "rename": "parent"
           }
         ]
@@ -64374,7 +64374,7 @@
         "crateRenames": {
           "webpki-roots": [
             {
-              "version": "1.0.7",
+              "version": "1.0.12",
               "rename": "parent"
             }
           ]
@@ -64383,15 +64383,15 @@
         "preBuild": "export CARGO_CRATE_NAME=webpki_roots;"
       }
     },
-    "webpki-roots-1.0.7": {
+    "webpki-roots-1.0.12": {
       "name": "webpki-roots",
-      "version": "1.0.7",
+      "version": "1.0.12",
       "edition": "2021",
       "source": {
         "kind": "registry",
-        "url": "https://static.crates.io/crates/webpki-roots/webpki-roots-1.0.7.crate",
-        "sha256": "52f5ee44c96cf55f1b349600768e3ece3a8f26010c05265ab73f945bb1a2eb9d",
-        "name_with_ext": "webpki-roots-1.0.7.tar.gz"
+        "url": "https://static.crates.io/crates/webpki-roots/webpki-roots-1.0.12.crate",
+        "sha256": "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297",
+        "name_with_ext": "webpki-roots-1.0.12.tar.gz"
       },
       "features": [],
       "proc_macro": false,
@@ -64422,7 +64422,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "webpki-roots",
-        "version": "1.0.7",
+        "version": "1.0.12",
         "edition": "2021",
         "crateRenames": {
           "rustls-pki-types": [
@@ -64753,7 +64753,7 @@
       "runtime_dependencies": [
         {
           "name": "curve25519_dalek",
-          "package_key": "curve25519-dalek-4.1.3",
+          "package_key": "curve25519-dalek-4.1.4",
           "kind": "normal",
           "features": [],
           "uses_default_features": false,
@@ -64788,7 +64788,7 @@
       "crate_renames": {
         "curve25519-dalek": [
           {
-            "version": "4.1.3",
+            "version": "4.1.4",
             "rename": "curve25519_dalek"
           }
         ]
@@ -64805,7 +64805,7 @@
         "crateRenames": {
           "curve25519-dalek": [
             {
-              "version": "4.1.3",
+              "version": "4.1.4",
               "rename": "curve25519_dalek"
             }
           ]
@@ -65738,13 +65738,13 @@
   "root_crate": "pangea-types-0.1.0",
   "workspace_members": [
     "pangea-types-0.1.0",
-    "pangea-leaf-0.8.24",
-    "pangea-operator-0.8.24",
+    "pangea-leaf-0.8.25",
+    "pangea-operator-0.8.25",
     "lava-ruby-0.1.0",
-    "pangea-ruby-eval-0.8.24",
-    "roles-anywhere-0.8.24",
-    "pangea-cli-0.8.24",
-    "pangea-operator-mcp-0.8.24"
+    "pangea-ruby-eval-0.8.25",
+    "roles-anywhere-0.8.25",
+    "pangea-cli-0.8.25",
+    "pangea-operator-mcp-0.8.25"
   ],
   "flake_metadata": {
     "lava-ruby": {
@@ -67080,7 +67080,7 @@
           },
           {
             "name": "rustls_webpki",
-            "package_key": "rustls-webpki-0.103.15",
+            "package_key": "rustls-webpki-0.103.17",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -71266,7 +71266,7 @@
         "runtime_dependencies": [
           {
             "name": "curve25519_dalek",
-            "package_key": "curve25519-dalek-4.1.3",
+            "package_key": "curve25519-dalek-4.1.4",
             "kind": "normal",
             "features": [
               "digest"
@@ -78881,7 +78881,7 @@
           },
           {
             "name": "webpki_roots",
-            "package_key": "webpki-roots-1.0.7",
+            "package_key": "webpki-roots-1.0.12",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -85169,7 +85169,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.8.24": {
+      "pangea-cli-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -85261,7 +85261,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.24",
+            "package_key": "pangea-leaf-0.8.25",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -85393,7 +85393,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.8.24": {
+      "pangea-leaf-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -85473,7 +85473,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.8.24": {
+      "pangea-operator-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86016,7 +86016,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.24",
+            "package_key": "pangea-leaf-0.8.25",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86026,7 +86026,7 @@
           },
           {
             "name": "pangea_ruby_eval",
-            "package_key": "pangea-ruby-eval-0.8.24",
+            "package_key": "pangea-ruby-eval-0.8.25",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86123,7 +86123,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.8.24",
+            "package_key": "roles-anywhere-0.8.25",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86453,7 +86453,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.8.24": {
+      "pangea-operator-mcp-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86607,7 +86607,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.8.24": {
+      "pangea-ruby-eval-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -89271,7 +89271,7 @@
           },
           {
             "name": "webpki_roots",
-            "package_key": "webpki-roots-1.0.7",
+            "package_key": "webpki-roots-1.0.12",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -89988,7 +89988,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.8.24": {
+      "roles-anywhere-0.8.25": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -90218,7 +90218,7 @@
           },
           {
             "name": "webpki",
-            "package_key": "rustls-webpki-0.103.15",
+            "package_key": "rustls-webpki-0.103.17",
             "kind": "normal",
             "features": [
               "alloc"
@@ -90282,7 +90282,7 @@
           "std"
         ]
       },
-      "rustls-webpki-0.103.15": {
+      "rustls-webpki-0.103.17": {
         "runtime_dependencies": [
           {
             "name": "aws_lc_rs",
@@ -92546,7 +92546,7 @@
           },
           {
             "name": "webpki_roots",
-            "package_key": "webpki-roots-1.0.7",
+            "package_key": "webpki-roots-1.0.12",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -96804,7 +96804,7 @@
         "runtime_dependencies": [
           {
             "name": "parent",
-            "package_key": "webpki-roots-1.0.7",
+            "package_key": "webpki-roots-1.0.12",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -96816,7 +96816,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "webpki-roots-1.0.7": {
+      "webpki-roots-1.0.12": {
         "runtime_dependencies": [
           {
             "name": "pki_types",
@@ -96932,7 +96932,7 @@
         "runtime_dependencies": [
           {
             "name": "curve25519_dalek",
-            "package_key": "curve25519-dalek-4.1.3",
+            "package_key": "curve25519-dalek-4.1.4",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -97852,7 +97852,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -98070,7 +98070,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -99293,7 +99293,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -99485,7 +99485,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -100275,7 +100275,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -100285,7 +100285,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -100295,7 +100295,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -100736,7 +100736,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -100928,7 +100928,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -101718,7 +101718,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -101728,7 +101728,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -101738,7 +101738,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -102185,7 +102185,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -102461,7 +102461,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -103632,7 +103632,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -103882,7 +103882,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -104662,7 +104662,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -104672,7 +104672,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -104682,7 +104682,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -105081,7 +105081,7 @@
             "build_dependencies": [],
             "features": []
           },
-          "curve25519-dalek-4.1.3": {
+          "curve25519-dalek-4.1.4": {
             "runtime_dependencies": [
               {
                 "name": "cfg_if",
@@ -105331,7 +105331,7 @@
               },
               {
                 "name": "socket2",
-                "package_key": "socket2-0.6.4",
+                "package_key": "socket2-0.5.10",
                 "kind": "normal",
                 "features": [
                   "all"
@@ -106111,7 +106111,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -106121,7 +106121,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -106131,7 +106131,7 @@
               },
               {
                 "name": "webpki",
-                "package_key": "rustls-webpki-0.103.15",
+                "package_key": "rustls-webpki-0.103.17",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -106165,9 +106165,9 @@
       }
     }
   },
-  "cargo_lock_sha256": "1dbb29b3643d8cf56d5372bf7af3b8f653a8a16d7c7c8960019160a16d176ed5",
+  "cargo_lock_sha256": "461b15cd556ff7588cdeac256a6f91fcd80d4a5a85645e322a1e92aae0b6bb7f",
   "manifest_sha256": {
-    "Cargo.toml": "bdb6f8cd13b0cd9284899d14dd065c6ca3de8481fcb5ab5afe2d6adae9af78fe",
+    "Cargo.toml": "e93684b9461d5dd8d1f44140d5e7828db78ab7819f7018c1816e9dfe84a1482d",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "82ee3bf1a3b72b2565436baca25dad35bef1cd508ff0d4df757e826480610be4",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
