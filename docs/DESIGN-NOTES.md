@@ -156,6 +156,9 @@ and only when the latest such receipt is in a watched namespace, proves an empty
 destroy and is newer than the rows, and no CR, no receipt of another namespace, no
 second stored key and no unreadable receipt could be a namesake.
 
+A list of CRs or receipts that fails, stops half way or does not parse ends the
+sweep with nothing deleted: a failed list never reads as "no CR exists".
+
 The sweep assumes one operator per database. A deleted row leaves the live table at
 once; dead tuples, WAL and backups keep it until Postgres vacuums and they expire.
 

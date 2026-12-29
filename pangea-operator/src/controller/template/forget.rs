@@ -13,7 +13,7 @@ use super::destroy_receipt::{DestroyOutcome, DestroyReceipt, RECEIPT_KEY, RECEIP
 use crate::backend::forget::{ForgetOutcome, ForgetStore, Kept, Proof, RecordedState, Remembered};
 use crate::controller::ControllerState;
 use crate::crd::{template_schema_name, InfrastructureTemplate, LeafLifecycle};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::scope::WatchScope;
 
 pub const FORGET_AFTER_DESTROY_ENV: &str = "PANGEA_FORGET_AFTER_DESTROY";
@@ -165,12 +165,12 @@ pub async fn after_destroy(
     }
     let schema = template_schema_name(template);
     let name = template.name_any();
-    let namesakes = crate::scope::list_templates(
+    let namesakes: Vec<InfrastructureTemplate> = crate::scope::list_every_page(
         &state.client,
+        &crate::scope::watch_scope(),
         &ListParams::default().fields(&format!("metadata.name={name}")),
     )
-    .await
-    .map_err(Error::Kube)?;
+    .await?;
     if let Some(other) = namesakes.iter().find(|t| {
         t.name_any() == name && template_schema_name(t) == schema && !same_object(t, template)
     }) {
@@ -436,27 +436,29 @@ fn parse_receipts(maps: &[ConfigMap]) -> Receipts {
 
 async fn read_receipts(client: &Client, namespace: &str) -> Result<Receipts> {
     let api: Api<ConfigMap> = Api::namespaced(client.clone(), namespace);
-    let list = api
-        .list(&ListParams::default().labels(&format!("{RECEIPT_LABEL}=true")))
-        .await
-        .map_err(Error::Kube)?;
-    Ok(parse_receipts(&list.items))
+    let labelled = ListParams::default().labels(&format!("{RECEIPT_LABEL}=true"));
+    Ok(parse_receipts(
+        &crate::scope::every_page(&api, &labelled).await?,
+    ))
 }
 
-pub async fn sweep_once(client: &Client, forget: &Forget) -> Result<SweepReport> {
-    let scope = crate::scope::watch_scope();
+pub async fn sweep_once(
+    client: &Client,
+    forget: &Forget,
+    scope: &WatchScope,
+    operator_namespace: &str,
+) -> Result<SweepReport> {
     let remembered = forget
         .store
         .remembered(forget.config.forget_grace_secs)
         .await?;
     let state_schemas = forget.store.state_schemas().await?;
-    let templates = crate::scope::list_templates(client, &ListParams::default())
-        .await
-        .map_err(Error::Kube)?;
-    let receipts = read_receipts(client, &crate::config::operator_namespace()).await?;
+    let templates: Vec<InfrastructureTemplate> =
+        crate::scope::list_every_page(client, scope, &ListParams::default()).await?;
+    let receipts = read_receipts(client, operator_namespace).await?;
     Ok(sweep(
         forget,
-        &scope,
+        scope,
         &remembered,
         &state_schemas,
         &Live::of(&templates),
@@ -493,7 +495,9 @@ pub async fn run(state: ControllerState) {
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
-        match sweep_once(&state.client, &forget).await {
+        let scope = crate::scope::watch_scope();
+        let home = crate::config::operator_namespace();
+        match sweep_once(&state.client, &forget, &scope, &home).await {
             Ok(report) => log(&report),
             Err(e) => warn!(error = %e, "orphan sweep failed; nothing was deleted, it runs again"),
         }
@@ -659,9 +663,11 @@ mod tests {
 
 #[cfg(all(test, feature = "executor_magma"))]
 mod destroy_tests {
+    use super::super::test_rig;
     use super::*;
     use crate::backend::InMemoryStateBackend;
     use crate::controller::template_controller::handle_destroying_internal;
+    use crate::error::Error;
     use serde_json::{json, Value};
     use std::sync::Mutex;
     use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -675,12 +681,13 @@ mod destroy_tests {
     struct Memory {
         rows: Mutex<BTreeSet<(String, String)>>,
         fails: Mutex<bool>,
+        remembered: Vec<Remembered>,
     }
 
     #[async_trait::async_trait]
     impl ForgetStore for Memory {
         async fn remembered(&self, _: u64) -> Result<Vec<Remembered>> {
-            Ok(Vec::new())
+            Ok(self.remembered.clone())
         }
         async fn state_schemas(&self) -> Result<Vec<String>> {
             Ok(Vec::new())
@@ -730,7 +737,6 @@ mod destroy_tests {
 
     impl Rig {
         async fn new(policy: ForgetAfterDestroy, lifecycle: &str, namesakes: Vec<Value>) -> Self {
-            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
             let server = MockServer::start().await;
             let reply = template("apps", lifecycle);
             Mock::given(wiremock::matchers::any())
@@ -751,31 +757,13 @@ mod destroy_tests {
                         }
                         "POST" => ResponseTemplate::new(201)
                             .set_body_json(serde_json::from_slice::<Value>(&r.body).unwrap()),
-                        _ => ResponseTemplate::new(404).set_body_json(json!({
-                            "kind": "Status", "apiVersion": "v1", "status": "Failure",
-                            "reason": "NotFound", "message": "not here", "code": 404,
-                        })),
+                        _ => test_rig::not_found(),
                     }
                 })
                 .mount(&server)
                 .await;
-            let config = kube::Config::new(server.uri().parse().unwrap());
             let dir = tempfile::tempdir().unwrap();
-            let mut state = ControllerState::new(
-                Client::try_from(config).unwrap(),
-                Arc::new(crate::observability::Metrics::new()),
-                crate::executor::ExecutorConfig {
-                    workspace_base: dir.path().to_path_buf(),
-                    ..Default::default()
-                },
-                Arc::new(crate::ruby::LavaCompilerBackend::default()),
-                crate::controller::workspace_budget::BudgetConfig {
-                    per_scope: 1,
-                    global: 1,
-                },
-            )
-            .await
-            .unwrap();
+            let mut state = test_rig::state(&server, dir.path()).await;
             state.state_backend = Some(Arc::new(InMemoryStateBackend::new()));
             let store = Arc::new(Memory::default());
             store
@@ -941,5 +929,228 @@ mod destroy_tests {
         );
         assert_eq!(r.schema_name.as_deref(), Some(SCHEMA));
         assert_eq!(r.lifecycle, Some(LeafLifecycle::Persistent));
+    }
+
+    type Pages = BTreeMap<String, Vec<ResponseTemplate>>;
+
+    const HOME: &str = "/api/v1/namespaces/pangea-system/configmaps";
+
+    fn crs_in(namespace: &str) -> String {
+        format!("/apis/pangea.pleme.io/v1alpha1/namespaces/{namespace}/infrastructuretemplates")
+    }
+
+    fn page(kind: &str, items: Vec<Value>, metadata: Value) -> ResponseTemplate {
+        let version = match kind {
+            "ConfigMapList" => "v1",
+            _ => "pangea.pleme.io/v1alpha1",
+        };
+        ResponseTemplate::new(200).set_body_json(json!({
+            "apiVersion": version, "kind": kind, "metadata": metadata, "items": items,
+        }))
+    }
+
+    fn cr(namespace: &str, name: &str) -> Value {
+        let mut t = template(namespace, "ephemeral");
+        t["metadata"]["name"] = json!(name);
+        t
+    }
+
+    fn receipt_map(template_name: &str) -> Value {
+        let body = json!({
+            "templateNamespace": "a", "templateName": template_name, "templateUid": "u",
+            "schemaName": SCHEMA, "lifecycle": "ephemeral", "executor": "magma",
+            "outcome": "destroyed", "authorizedBy": null, "reason": null,
+            "plannedAt": chrono::Utc::now(), "completedAt": chrono::Utc::now(),
+            "stateObserved": true, "planned": [], "destroyed": [], "remaining": [], "error": null,
+        });
+        json!({
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": {"name": format!("destroy-receipt-{template_name}")},
+            "data": {RECEIPT_KEY: body.to_string()},
+        })
+    }
+
+    fn two_pages(kind: &str, first: Value, second: Value) -> Vec<ResponseTemplate> {
+        vec![
+            page(
+                kind,
+                vec![first],
+                json!({"continue": "1", "remainingItemCount": 1}),
+            ),
+            page(kind, vec![second], json!({"continue": ""})),
+        ]
+    }
+
+    fn whole_cluster() -> Pages {
+        let list = "InfrastructureTemplateList";
+        Pages::from([
+            (crs_in("a"), two_pages(list, cr("a", "a-1"), cr("a", "a-2"))),
+            (crs_in("b"), two_pages(list, cr("b", "b-1"), cr("b", "b-2"))),
+            (
+                HOME.to_string(),
+                two_pages(
+                    "ConfigMapList",
+                    receipt_map("gone-1"),
+                    receipt_map("gone-2"),
+                ),
+            ),
+        ])
+    }
+
+    async fn sweep_over(pages: Pages) -> (Result<SweepReport>, Vec<String>, Vec<String>) {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(move |r: &Request| {
+                let nth = r
+                    .url
+                    .query_pairs()
+                    .find(|(k, _)| k == "continue")
+                    .map_or(0, |(_, v)| v.parse().unwrap());
+                pages
+                    .get(r.url.path())
+                    .and_then(|p: &Vec<ResponseTemplate>| p.get(nth))
+                    .cloned()
+                    .unwrap_or_else(test_rig::not_found)
+            })
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_rig::state(&server, dir.path()).await;
+        let names = ["a-1", "a-2", "b-1", "b-2", "gone-1", "gone-2", "unplaced"];
+        let day = chrono::Duration::days(1);
+        let store = Arc::new(Memory {
+            rows: Mutex::new(
+                names
+                    .iter()
+                    .map(|n| (SCHEMA.to_string(), n.to_string()))
+                    .collect(),
+            ),
+            fails: Mutex::new(false),
+            remembered: names
+                .iter()
+                .map(|n| Remembered {
+                    schema: SCHEMA.into(),
+                    template: (*n).into(),
+                    past_grace: true,
+                    updated_at: chrono::Utc::now() - day - day,
+                })
+                .collect(),
+        });
+        let forget = Forget {
+            config: StateConfig {
+                forget_after_destroy: ForgetAfterDestroy::Always,
+                ..StateConfig::default()
+            },
+            store: store.clone(),
+        };
+        let scope = WatchScope::Namespaces(vec!["a".into(), "b".into()]);
+        let report = sweep_once(&state.client, &forget, &scope, "pangea-system").await;
+        let left = store
+            .rows
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, t)| t.clone())
+            .collect();
+        let asked = server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| r.url.to_string())
+            .collect();
+        (report, left, asked)
+    }
+
+    #[tokio::test]
+    async fn a_sweep_reads_every_page_of_every_watched_namespace_and_of_the_receipts() {
+        let (report, left, asked) = sweep_over(whole_cluster()).await;
+        let report = report.unwrap();
+        assert_eq!(
+            report.forgotten,
+            vec!["pangea_env/gone-1", "pangea_env/gone-2"]
+        );
+        assert_eq!(
+            report.spared,
+            vec![("pangea_env/unplaced".to_string(), Spared::OwnerUnknown)]
+        );
+        assert_eq!(left, vec!["a-1", "a-2", "b-1", "b-2", "unplaced"]);
+        assert!(
+            asked
+                .iter()
+                .any(|u| u.contains("/pangea-system/configmaps") && u.contains("destroy-receipt")),
+            "only labelled receipts are asked for: {asked:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_list_that_fails_or_is_incomplete_deletes_nothing() {
+        let status = |code: u16, reason: &str| {
+            ResponseTemplate::new(code).set_body_json(json!({
+                "kind": "Status", "apiVersion": "v1", "status": "Failure",
+                "reason": reason, "message": "refused", "code": code,
+            }))
+        };
+        let list = "InfrastructureTemplateList";
+        let cut = |metadata: Value| page(list, vec![cr("b", "b-1")], metadata);
+        let broken = |path: String, nth: usize, answer: ResponseTemplate| {
+            let mut pages = whole_cluster();
+            pages.get_mut(&path).unwrap()[nth] = answer;
+            pages
+        };
+        for (why, pages) in [
+            (
+                "first list fails",
+                broken(crs_in("a"), 0, status(500, "InternalError")),
+            ),
+            (
+                "a second namespace is forbidden",
+                broken(crs_in("b"), 0, status(403, "Forbidden")),
+            ),
+            (
+                "the kind is not served",
+                broken(crs_in("a"), 0, status(404, "NotFound")),
+            ),
+            (
+                "the second page fails",
+                broken(crs_in("b"), 1, status(500, "InternalError")),
+            ),
+            (
+                "the continue token expired",
+                broken(crs_in("b"), 1, status(410, "Expired")),
+            ),
+            (
+                "items remain with no token",
+                broken(crs_in("b"), 0, cut(json!({"remainingItemCount": 1}))),
+            ),
+            (
+                "the token repeats",
+                broken(crs_in("b"), 1, cut(json!({"continue": "1"}))),
+            ),
+            (
+                "a CR does not parse",
+                broken(
+                    crs_in("b"),
+                    1,
+                    page(
+                        list,
+                        vec![json!({"metadata": {"name": "b-2"}, "spec": 7})],
+                        json!({}),
+                    ),
+                ),
+            ),
+            (
+                "the body is not a list",
+                broken(crs_in("a"), 0, ResponseTemplate::new(200)),
+            ),
+            (
+                "the receipts fail",
+                broken(HOME.to_string(), 1, status(500, "InternalError")),
+            ),
+        ] {
+            let (report, left, _) = sweep_over(pages).await;
+            assert!(report.is_err(), "{why}: {report:?}");
+            assert_eq!(left.len(), 7, "{why}: {left:?}");
+        }
     }
 }

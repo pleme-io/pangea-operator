@@ -52,7 +52,10 @@ mod tests {
         let out = masked(b"denied for log-mask-value-1, tiny").unwrap();
         let out = String::from_utf8(out).unwrap();
         assert!(!out.contains("log-mask-value-1"), "{out}");
-        assert!(out.ends_with(", tiny"), "a short value would mask everything");
+        assert!(
+            out.ends_with(", tiny"),
+            "a short value would mask everything"
+        );
         assert_eq!(masked(b"an ordinary record"), None);
     }
 }

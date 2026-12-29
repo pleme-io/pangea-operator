@@ -138,6 +138,58 @@ where
     Ok(out)
 }
 
+pub const PAGE_SIZE: u32 = 500;
+
+pub async fn every_page<K>(
+    api: &Api<K>,
+    params: &kube::api::ListParams,
+) -> crate::error::Result<Vec<K>>
+where
+    K: kube::Resource<DynamicType = ()> + Clone + serde::de::DeserializeOwned + fmt::Debug,
+{
+    let incomplete = |why: &str| {
+        crate::error::Error::Config(format!(
+            "the list of {} is incomplete: {why}",
+            K::plural(&())
+        ))
+    };
+    let mut page = params.clone().limit(PAGE_SIZE);
+    let mut out = Vec::new();
+    loop {
+        let list = api.list(&page).await.map_err(crate::error::Error::Kube)?;
+        out.extend(list.items);
+        let next = list.metadata.continue_.filter(|t| !t.is_empty());
+        match next {
+            Some(token) if page.continue_token.as_ref() == Some(&token) => {
+                return Err(incomplete("the server repeats its continue token"));
+            }
+            Some(token) => page.continue_token = Some(token),
+            None if list.metadata.remaining_item_count.unwrap_or(0) > 0 => {
+                return Err(incomplete("items remain and no continue token was given"));
+            }
+            None => return Ok(out),
+        }
+    }
+}
+
+pub async fn list_every_page<K>(
+    client: &kube::Client,
+    scope: &WatchScope,
+    params: &kube::api::ListParams,
+) -> crate::error::Result<Vec<K>>
+where
+    K: kube::Resource<Scope = kube::core::NamespaceResourceScope, DynamicType = ()>
+        + Clone
+        + serde::de::DeserializeOwned
+        + fmt::Debug,
+{
+    let mut out = Vec::new();
+    for api in scope.apis::<K>(client) {
+        out.extend(every_page(&api, params).await?);
+    }
+    Ok(out)
+}
+
 pub async fn list_templates(
     client: &kube::Client,
     params: &kube::api::ListParams,
