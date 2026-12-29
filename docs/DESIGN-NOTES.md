@@ -151,6 +151,11 @@ in the deleting transaction. Everything else is left and logged by name:
 | `scope.watch_namespaces` set, and no receipt places it in a watched namespace | its CR may live in a namespace the operator does not read |
 | a state schema with no artifact row | it carries no timestamp, so its age is unknown |
 
+A receipt written before `schemaName` existed places an orphan by its name alone,
+and only when the latest such receipt is in a watched namespace, proves an empty
+destroy and is newer than the rows, and no CR, no receipt of another namespace, no
+second stored key and no unreadable receipt could be a namesake.
+
 The sweep assumes one operator per database. A deleted row leaves the live table at
 once; dead tuples, WAL and backups keep it until Postgres vacuums and they expire.
 

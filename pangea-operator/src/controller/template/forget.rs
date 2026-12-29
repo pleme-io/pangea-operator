@@ -227,6 +227,7 @@ pub struct SweepReport {
 #[derive(Debug, Default)]
 pub struct Live {
     keys: BTreeSet<(String, String)>,
+    names: BTreeSet<String>,
     state_schemas: BTreeSet<String>,
 }
 
@@ -244,8 +245,10 @@ impl Live {
             .map(|t| (template_schema_name(t), t.name_any()))
             .collect();
         let state_schemas = keys.iter().map(|(s, t)| state_schema(s, t)).collect();
+        let names = keys.iter().map(|(_, t)| t.clone()).collect();
         Self {
             keys,
+            names,
             state_schemas,
         }
     }
@@ -258,21 +261,79 @@ impl Live {
     }
 }
 
-type Receipts = BTreeMap<(String, String), DestroyReceipt>;
+#[derive(Debug, Clone, Default)]
+pub struct Receipts {
+    latest: BTreeMap<(String, String), DestroyReceipt>,
+    by_name: BTreeMap<String, Vec<DestroyReceipt>>,
+    unreadable: usize,
+}
+
+fn covers(receipt: &DestroyReceipt, orphan: &Remembered) -> bool {
+    orphan.updated_at <= receipt.completed_at
+}
+
+impl Receipts {
+    #[must_use]
+    pub fn with_unreadable(mut self, unreadable: usize) -> Self {
+        self.unreadable = unreadable;
+        self
+    }
+
+    fn of(&self, orphan: &Remembered) -> Option<&DestroyReceipt> {
+        self.latest
+            .get(&(orphan.schema.clone(), orphan.template.clone()))
+            .filter(|r| covers(r, orphan))
+    }
+
+    fn placing_by_name(
+        &self,
+        orphan: &Remembered,
+        scope: &WatchScope,
+        remembered: &[Remembered],
+        live: &Live,
+    ) -> Option<&DestroyReceipt> {
+        let namesakes = self.by_name.get(&orphan.template)?;
+        let latest = namesakes
+            .iter()
+            .filter(|r| r.schema_name.is_none())
+            .max_by_key(|r| r.completed_at)?;
+        let only_one_namespace = namesakes
+            .iter()
+            .all(|r| r.template_namespace == latest.template_namespace);
+        let only_one_key = remembered
+            .iter()
+            .filter(|r| r.template == orphan.template)
+            .count()
+            == 1;
+        (self.unreadable == 0
+            && only_one_namespace
+            && only_one_key
+            && !live.names.contains(&orphan.template)
+            && scope.admits(&latest.template_namespace)
+            && proven(latest)
+            && covers(latest, orphan))
+        .then_some(latest)
+    }
+}
 
 #[must_use]
 pub fn latest_receipts(receipts: impl IntoIterator<Item = DestroyReceipt>) -> Receipts {
-    let mut out = Receipts::new();
+    let mut out = Receipts::default();
     for r in receipts {
+        out.by_name
+            .entry(r.template_name.clone())
+            .or_default()
+            .push(r.clone());
         let Some(schema) = r.schema_name.clone() else {
             continue;
         };
         let key = (schema, r.template_name.clone());
         if out
+            .latest
             .get(&key)
             .is_none_or(|have| have.completed_at < r.completed_at)
         {
-            out.insert(key, r);
+            out.latest.insert(key, r);
         }
     }
     out
@@ -344,8 +405,8 @@ pub async fn sweep(
     for orphan in remembered.iter().filter(|r| !live.owns(r)) {
         let name = format!("{}/{}", orphan.schema, orphan.template);
         let receipt = receipts
-            .get(&(orphan.schema.clone(), orphan.template.clone()))
-            .filter(|r| orphan.updated_at <= r.completed_at);
+            .of(orphan)
+            .or_else(|| receipts.placing_by_name(orphan, scope, remembered, live));
         match settle_orphan(forget, scope, orphan, receipt).await {
             Ok(None) => report.forgotten.push(name),
             Ok(Some(spared)) => report.spared.push((name, spared)),
@@ -364,15 +425,22 @@ pub async fn sweep(
     report
 }
 
+fn parse_receipts(maps: &[ConfigMap]) -> Receipts {
+    let parsed: Vec<DestroyReceipt> = maps
+        .iter()
+        .filter_map(|cm| serde_json::from_str(cm.data.as_ref()?.get(RECEIPT_KEY)?).ok())
+        .collect();
+    let unreadable = maps.len() - parsed.len();
+    latest_receipts(parsed).with_unreadable(unreadable)
+}
+
 async fn read_receipts(client: &Client, namespace: &str) -> Result<Receipts> {
     let api: Api<ConfigMap> = Api::namespaced(client.clone(), namespace);
     let list = api
         .list(&ListParams::default().labels(&format!("{RECEIPT_LABEL}=true")))
         .await
         .map_err(Error::Kube)?;
-    Ok(latest_receipts(list.items.iter().filter_map(|cm| {
-        serde_json::from_str(cm.data.as_ref()?.get(RECEIPT_KEY)?).ok()
-    })))
+    Ok(parse_receipts(&list.items))
 }
 
 pub async fn sweep_once(client: &Client, forget: &Forget) -> Result<SweepReport> {
@@ -459,6 +527,133 @@ mod tests {
             .as_secs()
         };
         assert_eq!((every(0), every(600), every(u64::MAX)), (60, 600, 86_400));
+    }
+
+    const OLD: &str = "2026-12-01T00:00:00Z";
+    const DESTROYED: &str = "2026-12-02T00:00:00Z";
+    const LATER: &str = "2026-12-03T00:00:00Z";
+
+    fn row(schema: &str, updated_at: &str) -> Remembered {
+        Remembered {
+            schema: schema.into(),
+            template: "db".into(),
+            past_grace: true,
+            updated_at: updated_at.parse().unwrap(),
+        }
+    }
+
+    fn receipt(extra: serde_json::Value) -> DestroyReceipt {
+        let mut r = serde_json::json!({
+            "templateNamespace": "apps", "templateName": "db", "templateUid": "u",
+            "executor": "magma", "outcome": "destroyed", "authorizedBy": null, "reason": null,
+            "plannedAt": DESTROYED, "completedAt": DESTROYED, "stateObserved": true,
+            "planned": ["a.b"], "destroyed": ["a.b"], "remaining": [], "error": null,
+        });
+        r.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(r).unwrap()
+    }
+
+    fn cr(name: &str) -> InfrastructureTemplate {
+        serde_json::from_value(serde_json::json!({
+            "apiVersion": "pangea.pleme.io/v1alpha1", "kind": "InfrastructureTemplate",
+            "metadata": {"name": name, "namespace": "apps"},
+            "spec": {"source": {"inline": "{}"}, "pangeaNamespace": "elsewhere"},
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_receipt_without_a_schema_name_places_an_orphan_only_when_every_condition_holds() {
+        use serde_json::json;
+        let watched = WatchScope::Namespaces(vec!["apps".into(), "more".into()]);
+        let placed = |rows: &[Remembered], receipts: Receipts, live: &[InfrastructureTemplate]| {
+            receipts
+                .of(&rows[0])
+                .or_else(|| receipts.placing_by_name(&rows[0], &watched, rows, &Live::of(live)))
+                .is_some()
+        };
+        let rows = [row("pangea_env", OLD)];
+        let plain = || receipt(json!({}));
+        assert!(placed(&rows, latest_receipts([plain()]), &[cr("other")]));
+
+        for (why, bad) in [
+            ("another name", json!({"templateName": "cache"})),
+            (
+                "an unwatched namespace",
+                json!({"templateNamespace": "secret-ns"}),
+            ),
+            ("a failed destroy", json!({"outcome": "failed"})),
+            ("a state nobody read", json!({"stateObserved": false})),
+            ("something remaining", json!({"remaining": ["a.b"]})),
+        ] {
+            assert!(
+                !placed(&rows, latest_receipts([receipt(bad)]), &[]),
+                "{why}"
+            );
+        }
+        for (why, second) in [
+            (
+                "a later failed destroy",
+                json!({"completedAt": LATER, "outcome": "failed"}),
+            ),
+            (
+                "a namesake in another namespace",
+                json!({"templateNamespace": "more"}),
+            ),
+            (
+                "a namesake that has a schema name",
+                json!({"templateNamespace": "more", "schemaName": "pangea_two"}),
+            ),
+        ] {
+            let both = latest_receipts([plain(), receipt(second)]);
+            assert!(!placed(&rows, both, &[]), "{why}");
+        }
+        assert!(
+            !placed(&[row("pangea_env", LATER)], latest_receipts([plain()]), &[]),
+            "rows newer than the receipt"
+        );
+        assert!(
+            !placed(&rows, latest_receipts([plain()]), &[cr("db")]),
+            "a CR of the same name"
+        );
+        assert!(
+            !placed(
+                &[row("pangea_env", OLD), row("pangea_two", OLD)],
+                latest_receipts([plain()]),
+                &[]
+            ),
+            "two stored keys of the same name"
+        );
+        assert!(
+            !placed(&rows, latest_receipts([plain()]).with_unreadable(1), &[]),
+            "a receipt that cannot be read may be the namesake"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_receipt_is_counted_and_an_old_one_never_proves_ephemeral() {
+        let map = |body: &str| ConfigMap {
+            data: Some(BTreeMap::from([(
+                RECEIPT_KEY.to_string(),
+                body.to_string(),
+            )])),
+            ..Default::default()
+        };
+        let good = serde_json::to_string(&receipt(serde_json::json!({}))).unwrap();
+        let parsed = parse_receipts(&[map(&good), map("{"), ConfigMap::default()]);
+        assert_eq!((parsed.by_name.len(), parsed.unreadable), (1, 2));
+        let scope = WatchScope::Namespaces(vec!["apps".into()]);
+        let old = receipt(serde_json::json!({}));
+        assert_eq!(
+            refusal(ForgetAfterDestroy::Always, &scope, Some(&old)),
+            None
+        );
+        assert_eq!(
+            refusal(ForgetAfterDestroy::Ephemeral, &scope, Some(&old)),
+            Some(Spared::LifecycleUnknown)
+        );
     }
 }
 

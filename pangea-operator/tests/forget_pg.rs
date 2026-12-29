@@ -416,6 +416,21 @@ async fn a_scoped_sweep_leaves_an_orphan_it_cannot_place_in_a_watched_namespace(
             Spared::OwnerUnknown
         )]
     );
+
+    db.seed("before", Some(EMPTY), 2 * DAY).await;
+    let report = db
+        .sweep(
+            ForgetAfterDestroy::Always,
+            &watched,
+            &[],
+            vec![db.receipt("before", None)],
+        )
+        .await;
+    assert_eq!(
+        report.forgotten,
+        vec!["pangea_fg-scoped/before".to_string()],
+        "a receipt written before schemaName existed places its orphan"
+    );
 }
 
 #[tokio::test]
