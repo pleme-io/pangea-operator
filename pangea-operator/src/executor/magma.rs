@@ -130,6 +130,16 @@ impl magma_apply::engine::ProviderFactory for DialErrorWitness {
     }
 }
 
+fn unplanned_replace_from(
+    cfg: &crate::executor::provider_guard::ProviderGuardConfig,
+) -> magma_apply::engine::UnplannedReplace {
+    if cfg.refuse_unplanned_replace {
+        magma_apply::engine::UnplannedReplace::Refuse
+    } else {
+        magma_apply::engine::UnplannedReplace::Allow
+    }
+}
+
 fn rpc_guard_from(
     cfg: &crate::executor::provider_guard::ProviderGuardConfig,
 ) -> magma_apply::guard::RpcGuard {
@@ -2404,6 +2414,7 @@ where
         // Per the MAGMA-NATIVE EXECUTION directive.
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
             .with_provider_factory(self.provider_factory_for(None))
+            .with_unplanned_replace(unplanned_replace_from(&self.cfg.provider_guard))
             .with_variables(variables);
         // Forward each provider's ConfigureProvider value. Two sources,
         // merged per `build_provider_configs`:
@@ -5796,12 +5807,22 @@ mod provider_guard_tests {
         }
     }
 
+    #[test]
+    fn an_unplanned_replace_is_refused_only_when_the_operator_is_told_to() {
+        use magma_apply::engine::UnplannedReplace;
+        let mut cfg = guard(60, 180);
+        assert_eq!(super::unplanned_replace_from(&cfg), UnplannedReplace::Allow);
+        cfg.refuse_unplanned_replace = true;
+        assert_eq!(super::unplanned_replace_from(&cfg), UnplannedReplace::Refuse);
+    }
+
     fn guard(read_secs: u64, idle_secs: u64) -> ProviderGuardConfig {
         ProviderGuardConfig {
             enabled: true,
             dial_secs: 5,
             read_secs,
             idle_secs,
+            refuse_unplanned_replace: false,
         }
     }
 
@@ -5911,8 +5932,8 @@ mod provider_guard_tests {
             .unwrap();
         assert_eq!(
             dials.load(Ordering::SeqCst),
-            2,
-            "the hung process is replaced"
+            3,
+            "the hung process is replaced, and the plan asks about the one update over a connection of its own"
         );
         assert_eq!(
             names_in_state(&exec).await,

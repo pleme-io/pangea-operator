@@ -787,6 +787,8 @@ struct ProviderGuardOverlay {
     read_secs: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     idle_secs: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refuse_unplanned_replace: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1184,6 +1186,7 @@ impl EnvOverlay {
                 dial_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_DIAL_SECS"),
                 read_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_READ_SECS"),
                 idle_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_IDLE_SECS"),
+                refuse_unplanned_replace: env_parse::<bool>("PANGEA_REFUSE_UNPLANNED_REPLACE"),
             },
             github_app: GitHubAppOverlay {
                 token_mint: env_present(crate::github_app::MINT_MODE_ENV)
@@ -2353,17 +2356,19 @@ mod tests {
         let defaults = OperatorConfig::prescribed_default();
         assert_eq!(defaults.provider_guard, ProviderGuardConfig::default());
         assert!(!defaults.provider_guard.enabled);
+        assert!(!defaults.provider_guard.refuse_unplanned_replace);
         assert_eq!(defaults.github_app, GitHubAppConfig::default());
         assert_eq!(defaults.github_app.token_mint, MintMode::Provider);
         let path = scratch_file(
             "provider-guard",
-            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\ngithub_app:\n  token_mint: operator\n",
+            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\n  refuse_unplanned_replace: true\ngithub_app:\n  token_mint: operator\n",
         );
         let v = OperatorConfig::resolve_from(&path, Dict::new())
             .resolution
             .into_value();
         assert!(v.provider_guard.enabled);
         assert_eq!(v.provider_guard.read_secs, 60);
+        assert!(v.provider_guard.refuse_unplanned_replace);
         assert_eq!(v.provider_guard.idle_secs, 180);
         assert_eq!(
             v.provider_guard.dial_secs,
