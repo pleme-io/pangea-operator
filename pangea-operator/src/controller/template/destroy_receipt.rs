@@ -6,7 +6,7 @@ use kube::api::{ObjectMeta, Patch, PatchParams};
 use kube::{Api, Client, ResourceExt};
 use serde::{Deserialize, Serialize};
 
-use crate::crd::{DestroyPlan, InfrastructureTemplate};
+use crate::crd::{DestroyPlan, InfrastructureTemplate, LeafLifecycle};
 
 pub const RECEIPT_LABEL: &str = "pangea.pleme.io/destroy-receipt";
 pub const RECEIPT_KEY: &str = "receipt.json";
@@ -25,6 +25,10 @@ pub struct DestroyReceipt {
     pub template_namespace: String,
     pub template_name: String,
     pub template_uid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifecycle: Option<LeafLifecycle>,
     pub executor: String,
     pub outcome: DestroyOutcome,
     pub authorized_by: Option<String>,
@@ -119,6 +123,8 @@ pub fn receipt(
         template_namespace: template.namespace().unwrap_or_default(),
         template_name: template.name_any(),
         template_uid: template.uid().unwrap_or_default(),
+        schema_name: Some(crate::crd::template_schema_name(template)),
+        lifecycle: Some(template.spec.lifecycle),
         executor: plan.executor.clone(),
         outcome,
         authorized_by,

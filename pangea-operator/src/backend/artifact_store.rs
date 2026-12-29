@@ -131,7 +131,7 @@ impl ArtifactStore {
     /// not yet reachable) converges on the next tick rather than waiting
     /// for a pod restart. Per the ★★ MAGMA-NATIVE EXECUTION directive:
     /// converge, don't gate the magma path off (no disk regression).
-    async fn ensure_ready(&self) -> Result<()> {
+    pub(super) async fn ensure_ready(&self) -> Result<()> {
         if self.ensured.load(Ordering::Relaxed) {
             return Ok(());
         }

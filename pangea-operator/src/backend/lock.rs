@@ -281,7 +281,7 @@ impl Drop for LockGuard {
 }
 
 /// Compute a stable lock ID from schema and template names.
-fn compute_lock_id(schema_name: &str, template_name: &str) -> i64 {
+pub(super) fn compute_lock_id(schema_name: &str, template_name: &str) -> i64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     schema_name.hash(&mut hasher);
     template_name.hash(&mut hasher);

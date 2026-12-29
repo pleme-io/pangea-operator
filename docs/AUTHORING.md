@@ -358,6 +358,7 @@ plan entry ──► create / update ──────────────�
 1. Entering `Destroying` copies the valid `spec.destroyAuthorization` into `status.destroyLatch`. From then on its expiry does not withdraw the destroy: it finishes or fails loudly (`Failed`, retried). Removing or changing the authorization mid-destroy holds the finalizer with a `DestroyAuthorizationWithdrawn` event; nothing is released.
 2. Before the first destroy call the operator reads state into `status.destroyPlan` (every address) and emits a `DestroyPlanned` event. An executor that cannot list state says so (`observed: false`).
 3. After each destroy attempt it writes `ConfigMap destroy-receipt-<ns>-<name>-<uid8>` in the operator namespace (label `pangea.pleme.io/destroy-receipt=true`, key `receipt.json`): planned, destroyed and remaining addresses, outcome, who authorized it and why. It has no owner, so it outlives the template and its namespace. The finalizer is released only after the receipt is written; a destroy that reports success but leaves state behind is `Failed`.
+4. With `state.forget_after_destroy: ephemeral | always` (default `never`), a destroy that the receipt proves empty also deletes the template's rows in `pangea_meta.artifacts` and drops its state schema, in one transaction, before the finalizer is released. A delete that fails keeps the finalizer (`ForgetFailed`, retried): [DESIGN-NOTES.md](DESIGN-NOTES.md#forgetting-a-destroyed-template).
 
 ## Template sources, dialects and scope
 

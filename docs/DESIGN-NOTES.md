@@ -120,6 +120,48 @@ window is `inputs.stale_after_secs` (`PANGEA_INPUTS_STALE_AFTER_SECONDS`;
 default 7200); `0` is off and removes the condition. Suspended templates are not
 judged.
 
+## Forgetting a destroyed template
+
+The stored plan carries values read back from state, so a password outlives the
+thing it opened: the `plan` row, a Ruby template's `rendered_config` and the state
+schema all stayed after the CR and its infrastructure were gone (measured
+2026-12-29). `state.*` turns the forgetting on; the default keeps the old behaviour.
+
+| Setting | Env | Default |
+|---|---|---|
+| `state.forget_after_destroy`: `never`, `ephemeral` (`spec.lifecycle`), `always` | `PANGEA_FORGET_AFTER_DESTROY` | `never` |
+| `state.forget_sweep_interval_secs`, held between 60 and 86400 | `PANGEA_FORGET_SWEEP_INTERVAL_SECS` | `3600` |
+| `state.forget_grace_secs` | `PANGEA_FORGET_GRACE_SECS` | `86400` |
+
+**At a destroy** (`template/forget.rs::after_destroy`) the receipt must say
+`destroyed`, `stateObserved: true` and nothing remaining, and no other watched CR
+may share the key `(pangea_<pangeaNamespace>, <name>)`, which does not carry the
+Kubernetes namespace. An orphaned, retained, partial or unobserved destroy forgets nothing.
+
+**The sweep** (leader only, at start and then per interval) looks at each key with
+no CR. It deletes only when every row is older than the grace, the state row exists
+and lists no resource, and nobody holds the state lock. All of it is checked again
+in the deleting transaction. Everything else is left and logged by name:
+
+| Left | Why |
+|---|---|
+| state lists resources | an orphan with resources, a warning on every sweep |
+| no state row, or unreadable state | nothing proves that nothing is left |
+| `ephemeral`, and no receipt newer than the rows says `lifecycle: ephemeral` | the lifecycle is not recorded anywhere else; receipts written before this setting lack it |
+| `scope.watch_namespaces` set, and no receipt places it in a watched namespace | its CR may live in a namespace the operator does not read |
+| a state schema with no artifact row | it carries no timestamp, so its age is unknown |
+
+The sweep assumes one operator per database. A deleted row leaves the live table at
+once; dead tuples, WAL and backups keep it until Postgres vacuums and they expire.
+
+**Why the plan row is not redacted.** `after` already keeps `${var.x}`; the value
+sits in `before`, which is the state read at plan time. The apply sends `before` to
+the provider as the prior state, after a rotation it holds the old value that the
+Secret no longer has, and re-reading it from state would change it under a resumed
+apply. The live state row holds the same value in the same database anyway.
+A Ruby body is the exception: it binds the value at compile time, so its
+`rendered_config` and `after` hold the literal.
+
 ## `status.planSummary` receipt
 
 **Receipt, 2026-09-18 (the house router's repeater template).** Status read:

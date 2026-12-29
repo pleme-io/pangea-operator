@@ -6386,6 +6386,27 @@ mod input_variable_tests {
     }
 
     #[tokio::test(flavor = "current_thread")]
+    async fn the_stored_plan_holds_a_secret_only_in_before_as_read_from_state() {
+        let (exec, dir, _) = executor(secret_inputs(), router_body()).await;
+        let stored = MagmaExecutor::<InMemoryStateBackend>::plan_checkpoint_path(dir.path());
+        let change = || {
+            let plan: Value = serde_json::from_slice(&std::fs::read(&stored).unwrap()).unwrap();
+            assert_eq!(plan["variables"], json!({}));
+            plan["resource_changes"][0].clone()
+        };
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let create = change();
+        assert_eq!(create["before"], Value::Null);
+        assert_eq!(create["after"]["values"]["key"], json!("${var.wifi_psk_0}"));
+
+        exec.apply(dir.path(), None, true).await.unwrap();
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let settled = change();
+        assert_eq!(settled["before"]["values"]["key"], json!(PSK));
+        assert_eq!(settled["after"]["values"]["key"], json!("${var.wifi_psk_0}"));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
     async fn a_declared_variable_with_no_supplied_value_refuses_naming_it() {
         let (exec, dir, seen) = executor(InputVariables::default(), router_body()).await;
         let err = exec

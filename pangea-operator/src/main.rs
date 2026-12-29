@@ -583,7 +583,7 @@ async fn main() -> Result<()> {
                              /readyz falls back to sharing the magma pool"
                         ),
                     }
-                    let state = state.with_db_pool(pool);
+                    let state = state.with_db_pool(pool).with_forget(&op_cfg.state);
                     // Ensure the durable artifact table exists before any
                     // magma plan/apply persists rendered config / plan /
                     // bundle (zero-disk path). Best-effort: a failure here
@@ -740,6 +740,9 @@ async fn main() -> Result<()> {
         client.clone(),
         metrics.clone(),
         op_cfg.identity.namespace.clone(),
+    ));
+    tokio::spawn(pangea_operator::controller::template::forget::run(
+        state.clone(),
     ));
 
     // Spawn controllers

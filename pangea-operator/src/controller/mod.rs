@@ -497,6 +497,8 @@ pub struct ControllerState {
     pub passes: Arc<template::pass_registry::PassRegistry>,
 
     pub events: Arc<event_sink::EventSink>,
+
+    pub forget: Option<Arc<template::forget::Forget>>,
 }
 
 impl ControllerState {
@@ -567,6 +569,7 @@ impl ControllerState {
             progress: Arc::new(progress::ProgressRegistry::new()),
             passes: Arc::new(template::pass_registry::PassRegistry::default()),
             events,
+            forget: None,
         })
     }
 
@@ -1006,6 +1009,18 @@ impl ControllerState {
         ))));
         // `db_pool` wraps the pool itself; reuse the same Arc'd pool.
         self.db_pool = Some(Arc::new(RwLock::new((*shared).clone())));
+        self
+    }
+
+    pub fn with_forget(mut self, config: &template::forget::StateConfig) -> Self {
+        use template::forget::{Forget, ForgetAfterDestroy};
+        self.forget = match (config.forget_after_destroy, self.artifact_store.clone()) {
+            (ForgetAfterDestroy::Never, _) | (_, None) => None,
+            (_, Some(store)) => Some(Arc::new(Forget {
+                config: config.clone(),
+                store,
+            })),
+        };
         self
     }
 }

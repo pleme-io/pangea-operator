@@ -7695,6 +7695,25 @@ async fn handle_destroying(
     )
     .await;
 
+    match crate::controller::template::forget::after_destroy(template, &receipt, state).await {
+        Ok(settled) => {
+            if let Some((kind, reason, note)) = settled.event() {
+                info!(reason, %note);
+                record_event(template, state, kind, reason, &note).await;
+            }
+        }
+        Err(e) => {
+            let err_msg = format!(
+                "the infrastructure is destroyed, but its stored artifacts and state could not \
+                 be deleted; the finalizer stays and the delete is tried again: {e}"
+            );
+            warn!(%err_msg);
+            update_phase_with_error(template, Phase::Failed, &err_msg, state).await?;
+            record_event(template, state, EventType::Warning, "ForgetFailed", &err_msg).await;
+            return Ok(ReconcileAction::Requeue(ERROR_REQUEUE_INTERVAL));
+        }
+    }
+
     // Clean up workspace
     let ns = template.namespace().unwrap_or_default();
     let name = template.name_any();

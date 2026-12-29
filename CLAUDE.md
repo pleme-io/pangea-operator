@@ -32,6 +32,8 @@ deployment flips it, and the refusal names the knob. Receipt: the org resolver's
 
 **A stalled pass is released, not waited on** (preempt, resume, adopt; three `reactive.*` knobs, all on): [`docs/DESIGN-NOTES.md`](./docs/DESIGN-NOTES.md#stalled-pass-recovery).
 
+**A destroyed template can be forgotten** (`state.forget_after_destroy: never | ephemeral | always`, default `never`; rows, state schema, orphan sweep): [`docs/DESIGN-NOTES.md`](./docs/DESIGN-NOTES.md#forgetting-a-destroyed-template).
+
 Pangea Kubernetes operator, CLI, and web UI (Rust). Workspace members:
 
 - `pangea-types` — shared types (CRD specs, GraphQL schema bridges).

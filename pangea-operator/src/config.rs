@@ -129,6 +129,8 @@ pub struct OperatorConfig {
     pub sources: crate::source::SourcesConfig,
     #[serde(default)]
     pub dialects: crate::source::DialectsConfig,
+    #[serde(default)]
+    pub state: crate::controller::template::forget::StateConfig,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -752,6 +754,17 @@ struct EnvOverlay {
     github_app: GitHubAppOverlay,
     scope: ScopeOverlay,
     dialects: DialectsOverlay,
+    state: StateOverlay,
+}
+
+#[derive(Serialize, Default)]
+struct StateOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    forget_after_destroy: Option<crate::controller::template::forget::ForgetAfterDestroy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    forget_sweep_interval_secs: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    forget_grace_secs: Option<u64>,
 }
 
 #[derive(Serialize, Default)]
@@ -1209,6 +1222,18 @@ impl EnvOverlay {
                     timeout_secs: env_parse::<u64>(crate::source::config::GO_COMPILER_TIMEOUT_ENV),
                 },
             },
+            state: StateOverlay {
+                forget_after_destroy: env_present(
+                    crate::controller::template::forget::FORGET_AFTER_DESTROY_ENV,
+                )
+                .and_then(|v| crate::controller::template::forget::ForgetAfterDestroy::parse(&v)),
+                forget_sweep_interval_secs: env_pos_u64(
+                    crate::controller::template::forget::FORGET_SWEEP_INTERVAL_ENV,
+                ),
+                forget_grace_secs: env_parse::<u64>(
+                    crate::controller::template::forget::FORGET_GRACE_ENV,
+                ),
+            },
         }
     }
 }
@@ -1334,6 +1359,7 @@ impl TieredConfig for OperatorConfig {
             scope: crate::scope::ScopeConfig::default(),
             sources: crate::source::SourcesConfig::default(),
             dialects: crate::source::DialectsConfig::default(),
+            state: crate::controller::template::forget::StateConfig::default(),
         }
     }
 
@@ -1435,6 +1461,7 @@ impl TieredConfig for OperatorConfig {
         c.reactive = ReactiveConfig::default();
         c.inputs = crate::controller::template::inputs::InputsConfig::default();
         c.approval = crate::controller::template::approval::ApprovalConfig::default();
+        c.state = crate::controller::template::forget::StateConfig::default();
         c
     }
 }
@@ -2375,6 +2402,52 @@ mod tests {
             defaults.provider_guard.dial_secs
         );
         assert_eq!(v.github_app.token_mint, MintMode::Operator);
+    }
+
+    #[test]
+    fn state_forget_defaults_to_never_and_is_read_from_the_file_and_env_tiers() {
+        use crate::controller::template::forget::{
+            ForgetAfterDestroy, StateConfig, FORGET_AFTER_DESTROY_ENV, FORGET_GRACE_ENV,
+            FORGET_SWEEP_INTERVAL_ENV,
+        };
+        let _g = ENV_GUARD.lock().unwrap();
+        let today = StateConfig {
+            forget_after_destroy: ForgetAfterDestroy::Never,
+            forget_sweep_interval_secs: 3_600,
+            forget_grace_secs: 86_400,
+        };
+        assert_eq!(OperatorConfig::bare().state, today);
+        assert_eq!(OperatorConfig::prescribed_default().state, today);
+        let path = scratch_file(
+            "state-forget",
+            "state:\n  forget_after_destroy: ephemeral\n  forget_grace_secs: 7200\n",
+        );
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+        let v = r.resolution.into_value().state;
+        assert_eq!(v.forget_after_destroy, ForgetAfterDestroy::Ephemeral);
+        assert_eq!(v.forget_grace_secs, 7_200);
+        assert_eq!(v.forget_sweep_interval_secs, 3_600);
+        std::fs::write(&path, "state:\n  forget_after_destroy: sometimes\n").unwrap();
+        let r = OperatorConfig::resolve_from(&path, Dict::new());
+        assert!(matches!(r.file, FileTier::Refused { .. }), "{:?}", r.file);
+        assert_eq!(r.resolution.into_value().state, today);
+        std::fs::remove_file(path).unwrap();
+        for (raw, want) in [
+            ("always", ForgetAfterDestroy::Always),
+            ("sometimes", ForgetAfterDestroy::Never),
+        ] {
+            std::env::set_var(FORGET_AFTER_DESTROY_ENV, raw);
+            std::env::set_var(FORGET_SWEEP_INTERVAL_ENV, "1");
+            std::env::set_var(FORGET_GRACE_ENV, "60");
+            let v = OperatorConfig::resolve().into_value().state;
+            std::env::remove_var(FORGET_AFTER_DESTROY_ENV);
+            std::env::remove_var(FORGET_SWEEP_INTERVAL_ENV);
+            std::env::remove_var(FORGET_GRACE_ENV);
+            assert_eq!(v.forget_after_destroy, want, "{raw}");
+            assert_eq!(v.forget_grace_secs, 60);
+            assert_eq!(v.sweep_interval().as_secs(), 60, "the interval has a floor");
+        }
     }
 
     #[test]

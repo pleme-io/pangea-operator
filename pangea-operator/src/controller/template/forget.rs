@@ -1,0 +1,750 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use k8s_openapi::api::core::v1::ConfigMap;
+use kube::api::ListParams;
+use kube::runtime::events::EventType;
+use kube::{Api, Client, ResourceExt};
+use serde::{Deserialize, Serialize};
+use tracing::{debug, info, warn};
+
+use super::destroy_receipt::{DestroyOutcome, DestroyReceipt, RECEIPT_KEY, RECEIPT_LABEL};
+use crate::backend::forget::{ForgetOutcome, ForgetStore, Kept, Proof, RecordedState, Remembered};
+use crate::controller::ControllerState;
+use crate::crd::{template_schema_name, InfrastructureTemplate, LeafLifecycle};
+use crate::error::{Error, Result};
+use crate::scope::WatchScope;
+
+pub const FORGET_AFTER_DESTROY_ENV: &str = "PANGEA_FORGET_AFTER_DESTROY";
+pub const FORGET_SWEEP_INTERVAL_ENV: &str = "PANGEA_FORGET_SWEEP_INTERVAL_SECS";
+pub const FORGET_GRACE_ENV: &str = "PANGEA_FORGET_GRACE_SECS";
+pub const MIN_SWEEP_INTERVAL_SECS: u64 = 60;
+pub const MAX_SWEEP_INTERVAL_SECS: u64 = 86_400;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ForgetAfterDestroy {
+    #[default]
+    Never,
+    Ephemeral,
+    Always,
+}
+
+impl ForgetAfterDestroy {
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "never" => Some(Self::Never),
+            "ephemeral" => Some(Self::Ephemeral),
+            "always" => Some(Self::Always),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn admits(self, lifecycle: LeafLifecycle) -> bool {
+        match self {
+            Self::Never => false,
+            Self::Ephemeral => lifecycle.is_ephemeral(),
+            Self::Always => true,
+        }
+    }
+}
+
+fn default_sweep_interval_secs() -> u64 {
+    3_600
+}
+
+fn default_grace_secs() -> u64 {
+    86_400
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateConfig {
+    #[serde(default)]
+    pub forget_after_destroy: ForgetAfterDestroy,
+    #[serde(default = "default_sweep_interval_secs")]
+    pub forget_sweep_interval_secs: u64,
+    #[serde(default = "default_grace_secs")]
+    pub forget_grace_secs: u64,
+}
+
+impl Default for StateConfig {
+    fn default() -> Self {
+        Self {
+            forget_after_destroy: ForgetAfterDestroy::Never,
+            forget_sweep_interval_secs: default_sweep_interval_secs(),
+            forget_grace_secs: default_grace_secs(),
+        }
+    }
+}
+
+impl StateConfig {
+    #[must_use]
+    pub fn sweep_interval(&self) -> Duration {
+        Duration::from_secs(
+            self.forget_sweep_interval_secs
+                .clamp(MIN_SWEEP_INTERVAL_SECS, MAX_SWEEP_INTERVAL_SECS),
+        )
+    }
+}
+
+pub struct Forget {
+    pub config: StateConfig,
+    pub store: Arc<dyn ForgetStore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Settled {
+    Off,
+    NotProven,
+    Shared(String),
+    Kept(Kept),
+    Forgotten { artifacts: u64 },
+}
+
+impl Settled {
+    #[must_use]
+    pub fn event(&self) -> Option<(EventType, &'static str, String)> {
+        match self {
+            Self::Off => None,
+            Self::NotProven => Some((
+                EventType::Warning,
+                "NotForgotten",
+                "The destroy did not prove an empty state, so the stored plan, render and state stay in the database".into(),
+            )),
+            Self::Shared(other) => Some((
+                EventType::Warning,
+                "NotForgotten",
+                format!("{other} stores its artifacts and state under the same key, so they stay in the database"),
+            )),
+            Self::Kept(kept) => Some((
+                EventType::Warning,
+                "NotForgotten",
+                format!("The stored plan, render and state stay in the database: {kept}"),
+            )),
+            Self::Forgotten { artifacts } => Some((
+                EventType::Normal,
+                "Forgotten",
+                format!("Deleted {artifacts} stored artifact(s) and the state schema of this template"),
+            )),
+        }
+    }
+}
+
+#[must_use]
+pub fn proven(receipt: &DestroyReceipt) -> bool {
+    receipt.outcome == DestroyOutcome::Destroyed
+        && receipt.state_observed
+        && receipt.remaining.is_empty()
+}
+
+fn same_object(a: &InfrastructureTemplate, b: &InfrastructureTemplate) -> bool {
+    a.name_any() == b.name_any() && a.namespace() == b.namespace()
+}
+
+pub async fn after_destroy(
+    template: &InfrastructureTemplate,
+    receipt: &DestroyReceipt,
+    state: &ControllerState,
+) -> Result<Settled> {
+    let Some(forget) = state.forget.as_ref() else {
+        return Ok(Settled::Off);
+    };
+    if !forget
+        .config
+        .forget_after_destroy
+        .admits(template.spec.lifecycle)
+    {
+        return Ok(Settled::Off);
+    }
+    if !proven(receipt) {
+        return Ok(Settled::NotProven);
+    }
+    let schema = template_schema_name(template);
+    let name = template.name_any();
+    let namesakes = crate::scope::list_templates(
+        &state.client,
+        &ListParams::default().fields(&format!("metadata.name={name}")),
+    )
+    .await
+    .map_err(Error::Kube)?;
+    if let Some(other) = namesakes.iter().find(|t| {
+        t.name_any() == name && template_schema_name(t) == schema && !same_object(t, template)
+    }) {
+        return Ok(Settled::Shared(format!(
+            "{}/{name}",
+            other.namespace().unwrap_or_default()
+        )));
+    }
+    Ok(
+        match forget
+            .store
+            .forget(&schema, &name, Proof::Destroyed)
+            .await?
+        {
+            ForgetOutcome::Forgotten { artifacts } => Settled::Forgotten { artifacts },
+            ForgetOutcome::Kept(kept) => Settled::Kept(kept),
+        },
+    )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Spared {
+    Kept(Kept),
+    LifecycleUnknown,
+    Persistent,
+    OwnerUnknown,
+    NoArtifacts,
+    Failed(String),
+}
+
+impl std::fmt::Display for Spared {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Kept(kept) => write!(f, "{kept}"),
+            Self::LifecycleUnknown => f.write_str("no destroy receipt says that it was ephemeral"),
+            Self::Persistent => f.write_str("its destroy receipt says that it was persistent"),
+            Self::OwnerUnknown => {
+                f.write_str("no destroy receipt places it in a watched namespace")
+            }
+            Self::NoArtifacts => {
+                f.write_str("a state schema with no artifact row, so its age is unknown")
+            }
+            Self::Failed(e) => write!(f, "the delete failed and is tried again: {e}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SweepReport {
+    pub forgotten: Vec<String>,
+    pub spared: Vec<(String, Spared)>,
+}
+
+#[derive(Debug, Default)]
+pub struct Live {
+    keys: BTreeSet<(String, String)>,
+    state_schemas: BTreeSet<String>,
+}
+
+fn state_schema(schema: &str, template: &str) -> String {
+    pangea_leaf::pg_ident::tofu_state_schema(schema, template)
+        .as_str()
+        .to_owned()
+}
+
+impl Live {
+    #[must_use]
+    pub fn of(templates: &[InfrastructureTemplate]) -> Self {
+        let keys: BTreeSet<(String, String)> = templates
+            .iter()
+            .map(|t| (template_schema_name(t), t.name_any()))
+            .collect();
+        let state_schemas = keys.iter().map(|(s, t)| state_schema(s, t)).collect();
+        Self {
+            keys,
+            state_schemas,
+        }
+    }
+
+    fn owns(&self, r: &Remembered) -> bool {
+        self.keys.contains(&(r.schema.clone(), r.template.clone()))
+            || self
+                .state_schemas
+                .contains(&state_schema(&r.schema, &r.template))
+    }
+}
+
+type Receipts = BTreeMap<(String, String), DestroyReceipt>;
+
+#[must_use]
+pub fn latest_receipts(receipts: impl IntoIterator<Item = DestroyReceipt>) -> Receipts {
+    let mut out = Receipts::new();
+    for r in receipts {
+        let Some(schema) = r.schema_name.clone() else {
+            continue;
+        };
+        let key = (schema, r.template_name.clone());
+        if out
+            .get(&key)
+            .is_none_or(|have| have.completed_at < r.completed_at)
+        {
+            out.insert(key, r);
+        }
+    }
+    out
+}
+
+fn refusal(
+    policy: ForgetAfterDestroy,
+    scope: &WatchScope,
+    receipt: Option<&DestroyReceipt>,
+) -> Option<Spared> {
+    if let WatchScope::Namespaces(_) = scope {
+        if !receipt.is_some_and(|r| scope.admits(&r.template_namespace)) {
+            return Some(Spared::OwnerUnknown);
+        }
+    }
+    match policy {
+        ForgetAfterDestroy::Always => None,
+        ForgetAfterDestroy::Never => Some(Spared::LifecycleUnknown),
+        ForgetAfterDestroy::Ephemeral => match receipt.and_then(|r| r.lifecycle) {
+            Some(LeafLifecycle::Ephemeral) => None,
+            Some(LeafLifecycle::Persistent) => Some(Spared::Persistent),
+            None => Some(Spared::LifecycleUnknown),
+        },
+    }
+}
+
+async fn settle_orphan(
+    forget: &Forget,
+    scope: &WatchScope,
+    orphan: &Remembered,
+    receipt: Option<&DestroyReceipt>,
+) -> Result<Option<Spared>> {
+    if !orphan.past_grace {
+        return Ok(Some(Spared::Kept(Kept::Young)));
+    }
+    let store = forget.store.as_ref();
+    let recorded = store
+        .recorded_state(&orphan.schema, &orphan.template)
+        .await?;
+    if let RecordedState::Resources(names) = recorded {
+        return Ok(Some(Spared::Kept(Kept::Resources(names))));
+    }
+    if let Some(spared) = refusal(forget.config.forget_after_destroy, scope, receipt) {
+        return Ok(Some(spared));
+    }
+    let proof = Proof::Orphaned {
+        grace_secs: forget.config.forget_grace_secs,
+    };
+    Ok(
+        match store
+            .forget(&orphan.schema, &orphan.template, proof)
+            .await?
+        {
+            ForgetOutcome::Forgotten { .. } => None,
+            ForgetOutcome::Kept(kept) => Some(Spared::Kept(kept)),
+        },
+    )
+}
+
+pub async fn sweep(
+    forget: &Forget,
+    scope: &WatchScope,
+    remembered: &[Remembered],
+    state_schemas: &[String],
+    live: &Live,
+    receipts: &Receipts,
+) -> SweepReport {
+    let mut report = SweepReport::default();
+    for orphan in remembered.iter().filter(|r| !live.owns(r)) {
+        let name = format!("{}/{}", orphan.schema, orphan.template);
+        let receipt = receipts
+            .get(&(orphan.schema.clone(), orphan.template.clone()))
+            .filter(|r| orphan.updated_at <= r.completed_at);
+        match settle_orphan(forget, scope, orphan, receipt).await {
+            Ok(None) => report.forgotten.push(name),
+            Ok(Some(spared)) => report.spared.push((name, spared)),
+            Err(e) => report.spared.push((name, Spared::Failed(e.to_string()))),
+        }
+    }
+    let known: BTreeSet<String> = remembered
+        .iter()
+        .map(|r| state_schema(&r.schema, &r.template))
+        .collect();
+    for schema in state_schemas {
+        if !known.contains(schema) && !live.state_schemas.contains(schema) {
+            report.spared.push((schema.clone(), Spared::NoArtifacts));
+        }
+    }
+    report
+}
+
+async fn read_receipts(client: &Client, namespace: &str) -> Result<Receipts> {
+    let api: Api<ConfigMap> = Api::namespaced(client.clone(), namespace);
+    let list = api
+        .list(&ListParams::default().labels(&format!("{RECEIPT_LABEL}=true")))
+        .await
+        .map_err(Error::Kube)?;
+    Ok(latest_receipts(list.items.iter().filter_map(|cm| {
+        serde_json::from_str(cm.data.as_ref()?.get(RECEIPT_KEY)?).ok()
+    })))
+}
+
+pub async fn sweep_once(client: &Client, forget: &Forget) -> Result<SweepReport> {
+    let scope = crate::scope::watch_scope();
+    let remembered = forget
+        .store
+        .remembered(forget.config.forget_grace_secs)
+        .await?;
+    let state_schemas = forget.store.state_schemas().await?;
+    let templates = crate::scope::list_templates(client, &ListParams::default())
+        .await
+        .map_err(Error::Kube)?;
+    let receipts = read_receipts(client, &crate::config::operator_namespace()).await?;
+    Ok(sweep(
+        forget,
+        &scope,
+        &remembered,
+        &state_schemas,
+        &Live::of(&templates),
+        &receipts,
+    )
+    .await)
+}
+
+fn log(report: &SweepReport) {
+    for name in &report.forgotten {
+        info!(orphan = %name, "forgot the artifacts and the empty state of a template that no longer exists");
+    }
+    for (name, spared) in &report.spared {
+        match spared {
+            Spared::Kept(Kept::Young) => debug!(orphan = %name, "orphan kept: {spared}"),
+            Spared::Kept(Kept::Resources(_)) | Spared::Failed(_) => {
+                warn!(orphan = %name, "orphan kept: {spared}");
+            }
+            _ => info!(orphan = %name, "orphan kept: {spared}"),
+        }
+    }
+    info!(
+        forgotten = report.forgotten.len(),
+        kept = report.spared.len(),
+        "orphan sweep finished"
+    );
+}
+
+pub async fn run(state: ControllerState) {
+    let Some(forget) = state.forget.clone() else {
+        return;
+    };
+    let mut tick = tokio::time::interval(forget.config.sweep_interval());
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        match sweep_once(&state.client, &forget).await {
+            Ok(report) => log(&report),
+            Err(e) => warn!(error = %e, "orphan sweep failed; nothing was deleted, it runs again"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_policy_parses_and_admits_by_lifecycle() {
+        use ForgetAfterDestroy::{Always, Ephemeral, Never};
+        use LeafLifecycle as L;
+        assert_eq!(ForgetAfterDestroy::default(), Never);
+        assert_eq!(ForgetAfterDestroy::parse(" Always "), Some(Always));
+        assert_eq!(ForgetAfterDestroy::parse("sometimes"), None);
+        assert!(!Never.admits(L::Ephemeral) && !Never.admits(L::Persistent));
+        assert!(Ephemeral.admits(L::Ephemeral) && !Ephemeral.admits(L::Persistent));
+        assert!(Always.admits(L::Ephemeral) && Always.admits(L::Persistent));
+    }
+
+    #[test]
+    fn the_sweep_interval_is_bounded() {
+        let every = |forget_sweep_interval_secs| {
+            StateConfig {
+                forget_sweep_interval_secs,
+                ..StateConfig::default()
+            }
+            .sweep_interval()
+            .as_secs()
+        };
+        assert_eq!((every(0), every(600), every(u64::MAX)), (60, 600, 86_400));
+    }
+}
+
+#[cfg(all(test, feature = "executor_magma"))]
+mod destroy_tests {
+    use super::*;
+    use crate::backend::InMemoryStateBackend;
+    use crate::controller::template_controller::handle_destroying_internal;
+    use serde_json::{json, Value};
+    use std::sync::Mutex;
+    use wiremock::{Mock, MockServer, Request, ResponseTemplate};
+
+    const NAME: &str = "env-1-db";
+    const SCHEMA: &str = "pangea_env";
+    const TEMPLATE_PATH: &str =
+        "/apis/pangea.pleme.io/v1alpha1/namespaces/apps/infrastructuretemplates/env-1-db";
+
+    #[derive(Default)]
+    struct Memory {
+        rows: Mutex<BTreeSet<(String, String)>>,
+        fails: Mutex<bool>,
+    }
+
+    #[async_trait::async_trait]
+    impl ForgetStore for Memory {
+        async fn remembered(&self, _: u64) -> Result<Vec<Remembered>> {
+            Ok(Vec::new())
+        }
+        async fn state_schemas(&self) -> Result<Vec<String>> {
+            Ok(Vec::new())
+        }
+        async fn recorded_state(&self, _: &str, _: &str) -> Result<RecordedState> {
+            Ok(RecordedState::Empty)
+        }
+        async fn forget(&self, schema: &str, template: &str, _: Proof) -> Result<ForgetOutcome> {
+            if *self.fails.lock().unwrap() {
+                return Err(Error::StateBackend("the database is away".into()));
+            }
+            let gone = self
+                .rows
+                .lock()
+                .unwrap()
+                .remove(&(schema.to_string(), template.to_string()));
+            Ok(ForgetOutcome::Forgotten {
+                artifacts: u64::from(gone),
+            })
+        }
+    }
+
+    fn template(namespace: &str, lifecycle: &str) -> Value {
+        json!({
+            "apiVersion": "pangea.pleme.io/v1alpha1",
+            "kind": "InfrastructureTemplate",
+            "metadata": {
+                "name": NAME, "namespace": namespace, "uid": format!("{namespace}-uid"),
+                "resourceVersion": "7", "generation": 2,
+                "finalizers": [super::super::finalizer::FINALIZER_NAME],
+            },
+            "spec": {
+                "source": {"inline": "{}"}, "dialect": "json", "pangeaNamespace": "env",
+                "executor": "magma", "destroyProtection": false, "lifecycle": lifecycle,
+            },
+            "status": {"phase": "Destroying"},
+        })
+    }
+
+    struct Rig {
+        server: MockServer,
+        state: ControllerState,
+        store: Arc<Memory>,
+        template: InfrastructureTemplate,
+        _dir: tempfile::TempDir,
+    }
+
+    impl Rig {
+        async fn new(policy: ForgetAfterDestroy, lifecycle: &str, namesakes: Vec<Value>) -> Self {
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+            let server = MockServer::start().await;
+            let reply = template("apps", lifecycle);
+            Mock::given(wiremock::matchers::any())
+                .respond_with(move |r: &Request| {
+                    let path = r.url.path();
+                    match r.method.as_str() {
+                        "PATCH" if path.starts_with(TEMPLATE_PATH) => {
+                            ResponseTemplate::new(200).set_body_json(&reply)
+                        }
+                        "GET" if path.ends_with("/infrastructuretemplates") => {
+                            let mut items = vec![reply.clone()];
+                            items.extend(namesakes.clone());
+                            ResponseTemplate::new(200).set_body_json(json!({
+                                "apiVersion": "pangea.pleme.io/v1alpha1",
+                                "kind": "InfrastructureTemplateList",
+                                "metadata": {}, "items": items,
+                            }))
+                        }
+                        "POST" => ResponseTemplate::new(201)
+                            .set_body_json(serde_json::from_slice::<Value>(&r.body).unwrap()),
+                        _ => ResponseTemplate::new(404).set_body_json(json!({
+                            "kind": "Status", "apiVersion": "v1", "status": "Failure",
+                            "reason": "NotFound", "message": "not here", "code": 404,
+                        })),
+                    }
+                })
+                .mount(&server)
+                .await;
+            let config = kube::Config::new(server.uri().parse().unwrap());
+            let dir = tempfile::tempdir().unwrap();
+            let mut state = ControllerState::new(
+                Client::try_from(config).unwrap(),
+                Arc::new(crate::observability::Metrics::new()),
+                crate::executor::ExecutorConfig {
+                    workspace_base: dir.path().to_path_buf(),
+                    ..Default::default()
+                },
+                Arc::new(crate::ruby::LavaCompilerBackend::default()),
+                crate::controller::workspace_budget::BudgetConfig {
+                    per_scope: 1,
+                    global: 1,
+                },
+            )
+            .await
+            .unwrap();
+            state.state_backend = Some(Arc::new(InMemoryStateBackend::new()));
+            let store = Arc::new(Memory::default());
+            store
+                .rows
+                .lock()
+                .unwrap()
+                .insert((SCHEMA.to_string(), NAME.to_string()));
+            state.forget = Some(Arc::new(Forget {
+                config: StateConfig {
+                    forget_after_destroy: policy,
+                    ..StateConfig::default()
+                },
+                store: store.clone(),
+            }));
+            Self {
+                server,
+                state,
+                store,
+                template: serde_json::from_value(template("apps", lifecycle)).unwrap(),
+                _dir: dir,
+            }
+        }
+
+        async fn destroy(&self) {
+            handle_destroying_internal(&self.template, &self.state)
+                .await
+                .unwrap();
+        }
+
+        fn remembers(&self) -> bool {
+            !self.store.rows.lock().unwrap().is_empty()
+        }
+
+        async fn bodies(&self, method: &str, path: &str) -> Vec<String> {
+            self.server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .filter(|r| r.method.as_str() == method && r.url.path() == path)
+                .map(|r| String::from_utf8_lossy(&r.body).into_owned())
+                .collect()
+        }
+
+        async fn released(&self) -> bool {
+            !self.bodies("PATCH", TEMPLATE_PATH).await.is_empty()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_full_destroy_forgets_before_the_finalizer_goes_when_the_policy_says_so() {
+        for (policy, lifecycle, forgets) in [
+            (ForgetAfterDestroy::Never, "ephemeral", false),
+            (ForgetAfterDestroy::Ephemeral, "ephemeral", true),
+            (ForgetAfterDestroy::Always, "ephemeral", true),
+        ] {
+            let rig = Rig::new(policy, lifecycle, vec![]).await;
+            rig.destroy().await;
+            assert_eq!(rig.remembers(), !forgets, "{policy:?}");
+            assert!(rig.released().await, "{policy:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_forget_that_fails_keeps_the_finalizer_and_the_next_pass_finishes() {
+        let rig = Rig::new(ForgetAfterDestroy::Always, "ephemeral", vec![]).await;
+        *rig.store.fails.lock().unwrap() = true;
+        rig.destroy().await;
+        assert!(rig.remembers());
+        assert!(!rig.released().await, "the finalizer must stay");
+        let status = rig
+            .bodies("PATCH", &format!("{TEMPLATE_PATH}/status"))
+            .await
+            .concat();
+        assert!(status.contains("could not be deleted"), "{status}");
+        assert!(status.contains("the database is away"), "{status}");
+
+        *rig.store.fails.lock().unwrap() = false;
+        rig.destroy().await;
+        assert!(!rig.remembers());
+        assert!(rig.released().await);
+    }
+
+    #[tokio::test]
+    async fn a_destroy_that_leaves_a_resource_forgets_nothing() {
+        let rig = Rig::new(ForgetAfterDestroy::Always, "ephemeral", vec![]).await;
+        let left = json!({
+            "version": 4, "terraform_version": "1.7.0", "serial": 1,
+            "lineage": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "outputs": {},
+            "resources": [{
+                "mode": "managed", "type": "nosuchprovider_db", "name": "db",
+                "provider": "provider[\"registry.terraform.io/example/nosuchprovider\"]",
+                "instances": [{"schema_version": 0, "attributes": {"id": "db-1"}}],
+            }],
+        });
+        rig.state
+            .state_backend
+            .as_ref()
+            .unwrap()
+            .save_state(SCHEMA, NAME, "default", left.to_string().as_bytes())
+            .await
+            .unwrap();
+        rig.destroy().await;
+        assert!(rig.remembers());
+        assert!(!rig.released().await);
+    }
+
+    #[tokio::test]
+    async fn a_template_of_another_namespace_under_the_same_key_keeps_the_rows() {
+        let namesake = template("other", "ephemeral");
+        let rig = Rig::new(ForgetAfterDestroy::Always, "ephemeral", vec![namesake]).await;
+        rig.destroy().await;
+        assert!(rig.remembers());
+        assert!(rig.released().await);
+    }
+
+    #[tokio::test]
+    async fn a_receipt_that_does_not_prove_an_empty_state_forgets_nothing() {
+        let rig = Rig::new(ForgetAfterDestroy::Always, "ephemeral", vec![]).await;
+        let plan = super::super::destroy_receipt::destroy_plan(
+            "tofu",
+            Some(vec!["a.b".into()]),
+            chrono::Utc::now(),
+        );
+        for (remaining, succeeded) in [
+            (None, true),
+            (Some(vec!["a.b".to_string()]), true),
+            (Some(vec![]), false),
+        ] {
+            let receipt = super::super::destroy_receipt::receipt(
+                &rig.template,
+                &plan,
+                remaining,
+                succeeded,
+                None,
+                None,
+                None,
+                chrono::Utc::now(),
+            );
+            let settled = after_destroy(&rig.template, &receipt, &rig.state)
+                .await
+                .unwrap();
+            assert_eq!(settled, Settled::NotProven);
+        }
+        assert!(rig.remembers());
+    }
+
+    #[test]
+    fn the_receipt_records_the_key_and_the_lifecycle_a_later_sweep_needs() {
+        let t: InfrastructureTemplate =
+            serde_json::from_value(template("apps", "persistent")).unwrap();
+        let plan =
+            super::super::destroy_receipt::destroy_plan("magma", Some(vec![]), chrono::Utc::now());
+        let r = super::super::destroy_receipt::receipt(
+            &t,
+            &plan,
+            Some(vec![]),
+            true,
+            None,
+            None,
+            None,
+            chrono::Utc::now(),
+        );
+        assert_eq!(r.schema_name.as_deref(), Some(SCHEMA));
+        assert_eq!(r.lifecycle, Some(LeafLifecycle::Persistent));
+    }
+}
