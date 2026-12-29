@@ -2903,11 +2903,11 @@
     "lava-architectures": {
       "flake": false,
       "locked": {
-        "lastModified": 1798476243,
-        "narHash": "sha256-FMKeG8Elk519GqE7H8tOfYJCkJZonX02WXwgJl5qxig=",
+        "lastModified": 1798515294,
+        "narHash": "sha256-1+S5IXf2PK2KezGqtmeGsB6/N0hnJJ3amJgx5YKXJxU=",
         "owner": "pleme-io",
         "repo": "lava-architectures",
-        "rev": "70f8cbc4525905b3c6980d439ce8fcf1436c2937",
+        "rev": "fb4e681f14c7f8dc2d8628403c8cdad9f114c5cd",
         "type": "github"
       },
       "original": {
@@ -4475,11 +4475,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798489264,
-        "narHash": "sha256-WaOkzFwSawBFtQ66QorcrIQkKMvMbmli7TDSwku9UGg=",
+        "lastModified": 1798507093,
+        "narHash": "sha256-6L7/NJYdlf8ANsAQInvD9wYiT5sNXEeFPeGOCh3btsk=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "cd2e41e3e280e3749ee019609a8da4eb231a6d42",
+        "rev": "05a7d335f5ffe460ae1053b405fc956d609a24de",
         "type": "github"
       },
       "original": {
