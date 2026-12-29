@@ -3684,11 +3684,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797702485,
-        "narHash": "sha256-3wYYUyFkpaPMhNL7E1VwSvFFwsKCT4jaHvWnik5pNHQ=",
+        "lastModified": 1798571964,
+        "narHash": "sha256-g4hM4X8xM4PQImk8j7UIWEihjYiSJU83RMor8o7PYic=",
         "owner": "pleme-io",
         "repo": "openwrt-uci",
-        "rev": "778e56b350c8c30c6e498a58281c56e36f5398e6",
+        "rev": "366ee751354b463885d98969eae548831283cbda",
         "type": "github"
       },
       "original": {
