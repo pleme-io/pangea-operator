@@ -132,6 +132,12 @@ schema all stayed after the CR and its infrastructure were gone (measured
 | `state.forget_after_destroy`: `never`, `ephemeral` (`spec.lifecycle`), `always` | `PANGEA_FORGET_AFTER_DESTROY` | `never` |
 | `state.forget_sweep_interval_secs`, held between 60 and 86400 | `PANGEA_FORGET_SWEEP_INTERVAL_SECS` | `3600` |
 | `state.forget_grace_secs` | `PANGEA_FORGET_GRACE_SECS` | `86400` |
+| `state.destroy_receipt_keep_secs`: the sweep deletes a destroy receipt after this time; `0` keeps it for ever | `PANGEA_DESTROY_RECEIPT_KEEP_SECS` | `0` |
+
+A receipt is also the proof the sweep reads, so it goes only when it says
+`destroyed` with nothing remaining, no stored state has the name of its template,
+and it did not change since it was read. A failed, partial or unreadable one stays.
+It needs `state.forget_after_destroy` on, which starts the sweep.
 
 **At a destroy** (`template/forget.rs::after_destroy`) the receipt must say
 `destroyed`, `stateObserved: true` and nothing remaining, and no other watched CR

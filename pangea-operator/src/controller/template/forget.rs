@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use k8s_openapi::api::core::v1::ConfigMap;
-use kube::api::ListParams;
+use chrono::{DateTime, Utc};
+use kube::api::{DeleteParams, ListParams, Preconditions};
 use kube::runtime::events::EventType;
 use kube::{Api, Client, ResourceExt};
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,7 @@ use crate::scope::WatchScope;
 pub const FORGET_AFTER_DESTROY_ENV: &str = "PANGEA_FORGET_AFTER_DESTROY";
 pub const FORGET_SWEEP_INTERVAL_ENV: &str = "PANGEA_FORGET_SWEEP_INTERVAL_SECS";
 pub const FORGET_GRACE_ENV: &str = "PANGEA_FORGET_GRACE_SECS";
+pub const RECEIPT_KEEP_ENV: &str = "PANGEA_DESTROY_RECEIPT_KEEP_SECS";
 pub const MIN_SWEEP_INTERVAL_SECS: u64 = 60;
 pub const MAX_SWEEP_INTERVAL_SECS: u64 = 86_400;
 
@@ -69,6 +71,8 @@ pub struct StateConfig {
     pub forget_sweep_interval_secs: u64,
     #[serde(default = "default_grace_secs")]
     pub forget_grace_secs: u64,
+    #[serde(default)]
+    pub destroy_receipt_keep_secs: u64,
 }
 
 impl Default for StateConfig {
@@ -77,6 +81,7 @@ impl Default for StateConfig {
             forget_after_destroy: ForgetAfterDestroy::Never,
             forget_sweep_interval_secs: default_sweep_interval_secs(),
             forget_grace_secs: default_grace_secs(),
+            destroy_receipt_keep_secs: 0,
         }
     }
 }
@@ -222,6 +227,8 @@ impl std::fmt::Display for Spared {
 pub struct SweepReport {
     pub forgotten: Vec<String>,
     pub spared: Vec<(String, Spared)>,
+    pub receipts_dropped: Vec<String>,
+    pub receipts_failed: Vec<(String, String)>,
 }
 
 #[derive(Debug, Default)]
@@ -425,21 +432,60 @@ pub async fn sweep(
     report
 }
 
+fn parse_receipt(cm: &ConfigMap) -> Option<DestroyReceipt> {
+    serde_json::from_str(cm.data.as_ref()?.get(RECEIPT_KEY)?).ok()
+}
+
 fn parse_receipts(maps: &[ConfigMap]) -> Receipts {
-    let parsed: Vec<DestroyReceipt> = maps
-        .iter()
-        .filter_map(|cm| serde_json::from_str(cm.data.as_ref()?.get(RECEIPT_KEY)?).ok())
-        .collect();
+    let parsed: Vec<DestroyReceipt> = maps.iter().filter_map(parse_receipt).collect();
     let unreadable = maps.len() - parsed.len();
     latest_receipts(parsed).with_unreadable(unreadable)
 }
 
-async fn read_receipts(client: &Client, namespace: &str) -> Result<Receipts> {
-    let api: Api<ConfigMap> = Api::namespaced(client.clone(), namespace);
-    let labelled = ListParams::default().labels(&format!("{RECEIPT_LABEL}=true"));
-    Ok(parse_receipts(
-        &crate::scope::every_page(&api, &labelled).await?,
-    ))
+fn spent<'a>(
+    maps: &'a [ConfigMap],
+    keep_secs: u64,
+    now: DateTime<Utc>,
+    scope: &WatchScope,
+    remembered: &[Remembered],
+) -> Vec<&'a ConfigMap> {
+    let Some(before) = i64::try_from(keep_secs)
+        .ok()
+        .filter(|s| *s > 0)
+        .and_then(chrono::Duration::try_seconds)
+        .and_then(|keep| now.checked_sub_signed(keep))
+    else {
+        return Vec::new();
+    };
+    let wanted: BTreeSet<&str> = remembered.iter().map(|r| r.template.as_str()).collect();
+    maps.iter()
+        .filter(|cm| {
+            parse_receipt(cm).is_some_and(|r| {
+                proven(&r)
+                    && r.completed_at < before
+                    && scope.admits(&r.template_namespace)
+                    && !wanted.contains(r.template_name.as_str())
+            })
+        })
+        .collect()
+}
+
+async fn drop_receipts(api: &Api<ConfigMap>, spent: Vec<&ConfigMap>, report: &mut SweepReport) {
+    for cm in spent {
+        let name = cm.name_any();
+        let only_this_one = DeleteParams {
+            preconditions: Some(Preconditions {
+                uid: cm.uid(),
+                resource_version: cm.resource_version(),
+            }),
+            ..DeleteParams::default()
+        };
+        match api.delete(&name, &only_this_one).await {
+            Ok(_) => report.receipts_dropped.push(name),
+            Err(kube::Error::Api(e)) if e.code == 404 => {}
+            Err(e) => report.receipts_failed.push((name, e.to_string())),
+        }
+    }
 }
 
 pub async fn sweep_once(
@@ -455,16 +501,22 @@ pub async fn sweep_once(
     let state_schemas = forget.store.state_schemas().await?;
     let templates: Vec<InfrastructureTemplate> =
         crate::scope::list_every_page(client, scope, &ListParams::default()).await?;
-    let receipts = read_receipts(client, operator_namespace).await?;
-    Ok(sweep(
+    let api: Api<ConfigMap> = Api::namespaced(client.clone(), operator_namespace);
+    let labelled = ListParams::default().labels(&format!("{RECEIPT_LABEL}=true"));
+    let maps = crate::scope::every_page(&api, &labelled).await?;
+    let mut report = sweep(
         forget,
         scope,
         &remembered,
         &state_schemas,
         &Live::of(&templates),
-        &receipts,
+        &parse_receipts(&maps),
     )
-    .await)
+    .await;
+    let keep = forget.config.destroy_receipt_keep_secs;
+    let spent = spent(&maps, keep, Utc::now(), scope, &remembered);
+    drop_receipts(&api, spent, &mut report).await;
+    Ok(report)
 }
 
 fn log(report: &SweepReport) {
@@ -480,7 +532,11 @@ fn log(report: &SweepReport) {
             _ => info!(orphan = %name, "orphan kept: {spared}"),
         }
     }
+    for (name, why) in &report.receipts_failed {
+        warn!(receipt = %name, "destroy receipt kept, it is tried again: {why}");
+    }
     info!(
+        receipts_dropped = report.receipts_dropped.len(),
         forgotten = report.forgotten.len(),
         kept = report.spared.len(),
         "orphan sweep finished"
@@ -1152,5 +1208,96 @@ mod destroy_tests {
             assert!(report.is_err(), "{why}: {report:?}");
             assert_eq!(left.len(), 7, "{why}: {left:?}");
         }
+    }
+
+    #[test]
+    fn a_receipt_goes_only_when_it_is_old_proven_ours_and_no_stored_state_needs_it() {
+        let now = Utc::now();
+        let map = |name: &str, change: Value| {
+            let mut cm = receipt_map(name);
+            let mut body: Value =
+                serde_json::from_str(cm["data"][RECEIPT_KEY].as_str().unwrap()).unwrap();
+            body["completedAt"] = json!(now - chrono::Duration::seconds(101));
+            body.as_object_mut()
+                .unwrap()
+                .extend(change.as_object().unwrap().clone());
+            cm["data"][RECEIPT_KEY] = json!(body.to_string());
+            serde_json::from_value::<ConfigMap>(cm).unwrap()
+        };
+        let mut unreadable = map("unreadable", json!({}));
+        unreadable.data = None;
+        let maps = [
+            map("old", json!({})),
+            map(
+                "young",
+                json!({"completedAt": now - chrono::Duration::seconds(99)}),
+            ),
+            map("failed", json!({"outcome": "failed"})),
+            map("partial", json!({"remaining": ["a.b"]})),
+            map("unseen", json!({"stateObserved": false})),
+            map("elsewhere", json!({"templateNamespace": "other"})),
+            map("db", json!({})),
+            unreadable,
+        ];
+        let scope = WatchScope::Namespaces(vec!["a".into()]);
+        let stored = [Remembered {
+            schema: SCHEMA.into(),
+            template: "db".into(),
+            past_grace: true,
+            updated_at: now,
+        }];
+        let gone = |keep| {
+            spent(&maps, keep, now, &scope, &stored)
+                .iter()
+                .map(|cm| cm.name_any())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(gone(100), vec!["destroy-receipt-old"]);
+        for forever in [0, u64::MAX] {
+            assert!(gone(forever).is_empty(), "{forever}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_dropped_receipt_is_the_one_that_was_read_and_a_refusal_is_told() {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::method("DELETE"))
+            .respond_with(|r: &Request| {
+                let body: Value = serde_json::from_slice(&r.body).unwrap();
+                assert_eq!(
+                    body["preconditions"],
+                    json!({"uid": "u1", "resourceVersion": "7"})
+                );
+                if r.url.path().ends_with("changed") {
+                    return ResponseTemplate::new(409).set_body_json(json!({
+                        "kind": "Status", "apiVersion": "v1", "status": "Failure",
+                        "reason": "Conflict", "message": "changed", "code": 409,
+                    }));
+                }
+                if r.url.path().ends_with("missing") {
+                    return test_rig::not_found();
+                }
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"kind": "Status", "apiVersion": "v1", "status": "Success"}))
+            })
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_rig::state(&server, dir.path()).await;
+        let maps: Vec<ConfigMap> = ["old", "changed", "missing"]
+            .iter()
+            .map(|n| {
+                let mut cm = receipt_map(n);
+                cm["metadata"]["uid"] = json!("u1");
+                cm["metadata"]["resourceVersion"] = json!("7");
+                serde_json::from_value(cm).unwrap()
+            })
+            .collect();
+        let api = Api::namespaced(state.client.clone(), "pangea-system");
+        let mut report = SweepReport::default();
+        drop_receipts(&api, maps.iter().collect(), &mut report).await;
+        assert_eq!(report.receipts_dropped, vec!["destroy-receipt-old"]);
+        assert_eq!(report.receipts_failed.len(), 1);
+        assert_eq!(report.receipts_failed[0].0, "destroy-receipt-changed");
     }
 }
