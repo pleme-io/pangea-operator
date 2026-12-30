@@ -14,6 +14,10 @@ fn default_idle_secs() -> u64 {
     300
 }
 
+fn default_data_at_plan() -> bool {
+    true
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderGuardConfig {
@@ -27,6 +31,8 @@ pub struct ProviderGuardConfig {
     pub idle_secs: u64,
     #[serde(default)]
     pub refuse_unplanned_replace: bool,
+    #[serde(default = "default_data_at_plan")]
+    pub data_at_plan: bool,
 }
 
 impl Default for ProviderGuardConfig {
@@ -37,6 +43,7 @@ impl Default for ProviderGuardConfig {
             read_secs: default_read_secs(),
             idle_secs: default_idle_secs(),
             refuse_unplanned_replace: false,
+            data_at_plan: default_data_at_plan(),
         }
     }
 }
@@ -99,6 +106,7 @@ mod tests {
             read_secs,
             idle_secs,
             refuse_unplanned_replace: false,
+            data_at_plan: default_data_at_plan(),
         };
         assert_eq!(on(120, 120, 300).refusal(), None);
         assert!(on(0, 120, 300).refusal().is_some());

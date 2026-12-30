@@ -143,6 +143,16 @@ fn unplanned_replace_from(
     }
 }
 
+fn data_at_plan_from(
+    cfg: &crate::executor::provider_guard::ProviderGuardConfig,
+) -> magma_apply::engine::DataAtPlan {
+    if cfg.data_at_plan {
+        magma_apply::engine::DataAtPlan::Read
+    } else {
+        magma_apply::engine::DataAtPlan::Skip
+    }
+}
+
 fn rpc_guard_from(
     cfg: &crate::executor::provider_guard::ProviderGuardConfig,
 ) -> magma_apply::guard::RpcGuard {
@@ -1362,6 +1372,7 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             .then(|| Arc::new(rpc_guard_from(&self.cfg.provider_guard)));
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
             .with_provider_factory(self.provider_factory_for(guard.as_deref()))
+            .with_data_at_plan(data_at_plan_from(&self.cfg.provider_guard))
             .with_variables(cfg.variable_values().unwrap_or_default());
         for (name, value) in self.build_provider_configs(cfg) {
             ctx = ctx.with_provider_config(name, value);
@@ -3668,6 +3679,20 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn the_plan_reads_the_data_sources_unless_the_operator_is_told_not_to() {
+        use magma_apply::engine::DataAtPlan;
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg = magma_config::Config::from_json(json!({ "resource": {} })).unwrap();
+        for (setting, policy) in [(true, DataAtPlan::Read), (false, DataAtPlan::Skip)] {
+            let mut of = fixture_config();
+            of.structural_apply = false;
+            of.provider_guard.data_at_plan = setting;
+            let ctx = MagmaExecutor::new(of).refresh_ctx_for(tmp.path(), &cfg);
+            assert_eq!(ctx.expect("a real context").data_at_plan, policy);
+        }
+    }
+
     fn fixture_config() -> MagmaExecutorConfig<InMemoryStateBackend> {
         MagmaExecutorConfig {
             // Unit tests have no provider binaries — structural apply.
@@ -5859,6 +5884,7 @@ mod provider_guard_tests {
             read_secs,
             idle_secs,
             refuse_unplanned_replace: false,
+            data_at_plan: true,
         }
     }
 

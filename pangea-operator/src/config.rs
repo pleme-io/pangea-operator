@@ -804,6 +804,8 @@ struct ProviderGuardOverlay {
     idle_secs: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     refuse_unplanned_replace: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data_at_plan: Option<bool>,
 }
 
 #[derive(Serialize, Default)]
@@ -1202,6 +1204,7 @@ impl EnvOverlay {
                 read_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_READ_SECS"),
                 idle_secs: env_parse::<u64>("PANGEA_PROVIDER_GUARD_IDLE_SECS"),
                 refuse_unplanned_replace: env_parse::<bool>("PANGEA_REFUSE_UNPLANNED_REPLACE"),
+                data_at_plan: env_parse::<bool>("PANGEA_DATA_AT_PLAN"),
             },
             github_app: GitHubAppOverlay {
                 token_mint: env_present(crate::github_app::MINT_MODE_ENV)
@@ -2389,11 +2392,12 @@ mod tests {
         assert_eq!(defaults.provider_guard, ProviderGuardConfig::default());
         assert!(!defaults.provider_guard.enabled);
         assert!(!defaults.provider_guard.refuse_unplanned_replace);
+        assert!(defaults.provider_guard.data_at_plan);
         assert_eq!(defaults.github_app, GitHubAppConfig::default());
         assert_eq!(defaults.github_app.token_mint, MintMode::Provider);
         let path = scratch_file(
             "provider-guard",
-            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\n  refuse_unplanned_replace: true\ngithub_app:\n  token_mint: operator\n",
+            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\n  refuse_unplanned_replace: true\n  data_at_plan: false\ngithub_app:\n  token_mint: operator\n",
         );
         let v = OperatorConfig::resolve_from(&path, Dict::new())
             .resolution
@@ -2401,6 +2405,7 @@ mod tests {
         assert!(v.provider_guard.enabled);
         assert_eq!(v.provider_guard.read_secs, 60);
         assert!(v.provider_guard.refuse_unplanned_replace);
+        assert!(!v.provider_guard.data_at_plan);
         assert_eq!(v.provider_guard.idle_secs, 180);
         assert_eq!(
             v.provider_guard.dial_secs,

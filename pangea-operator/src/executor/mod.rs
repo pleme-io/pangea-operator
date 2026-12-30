@@ -49,7 +49,7 @@ pub use packer::{
     parse_packer_manifest, parse_packer_manifest_region, PackerCommand, PackerExecutor,
     PackerResult,
 };
-pub use plan::{ChangeType, Plan, PlanSummary, ResourceChange};
+pub use plan::{ChangeType, Plan, PlanSummary, ResourceChange, NO_CHANGES};
 pub use plan_change::{PlanAction, PlannedChange, ResourceKindClass};
 pub use policy::{
     evaluate as evaluate_policy, evaluate_destroy_posture, evaluate_posture,

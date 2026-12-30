@@ -395,11 +395,13 @@ impl ChangeType {
     }
 }
 
+pub const NO_CHANGES: &str = "No changes";
+
 impl PlanSummary {
     /// Format as human-readable string.
     pub fn format(&self) -> String {
         if !self.has_changes {
-            return "No changes".to_string();
+            return NO_CHANGES.to_string();
         }
 
         format!("+{} ~{} -{}", self.added, self.changed, self.destroyed)

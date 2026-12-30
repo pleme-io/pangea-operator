@@ -7,7 +7,7 @@ use pangea_leaf::admit::{drift_slots, order, Candidate, Caps, InFlight, Priority
 
 use crate::config::LeafConfig;
 use crate::controller::scheduling::{BudgetConfig, BudgetPermit, FairBudget};
-use crate::crd::{InfrastructureTemplate, Phase};
+use crate::crd::{InfrastructureTemplate, InfrastructureTemplateStatus, Phase};
 
 pub const QUEUE_TTL: Duration = Duration::from_secs(360);
 pub const WOKEN_TTL: Duration = Duration::from_secs(60);
@@ -202,10 +202,23 @@ pub fn work_class(template: &InfrastructureTemplate, phase: Phase, was_blocked: 
     if was_blocked {
         return WorkClass::Unblocked;
     }
-    if status.is_some_and(|s| s.failure_count > 0) {
+    if status.is_some_and(|s| s.failure_count > 0 || has_open_change(s)) {
         return WorkClass::Retry;
     }
     WorkClass::Drift
+}
+
+fn has_open_change(status: &InfrastructureTemplateStatus) -> bool {
+    let planned_a_change = status
+        .plan_summary
+        .as_deref()
+        .is_some_and(|s| s != crate::executor::NO_CHANGES);
+    planned_a_change
+        && status.last_planned_at.is_some_and(|planned| {
+            status
+                .last_applied_at
+                .is_none_or(|applied| applied < planned)
+        })
 }
 
 #[must_use]
@@ -732,6 +745,25 @@ mod tests {
             ..Default::default()
         });
         t
+    }
+
+    #[test]
+    fn a_change_still_open_after_a_failed_apply_goes_before_the_routine_checks() {
+        let at = |h: u32| Some(format!("2026-12-30T{h:02}:00:00Z").parse().unwrap());
+        let class = |summary: &str, planned, applied| {
+            let mut t = template(3, 3, 0);
+            let status = t.status.as_mut().unwrap();
+            status.plan_summary = Some(summary.into());
+            status.last_planned_at = planned;
+            status.last_applied_at = applied;
+            work_class(&t, Phase::Compiling, false)
+        };
+        assert_eq!(class("+5 ~0 -0", at(13), None), WorkClass::Retry);
+        assert_eq!(class("+5 ~0 -0", at(13), at(12)), WorkClass::Retry);
+        assert_eq!(class("+5 ~0 -0", at(12), at(13)), WorkClass::Drift);
+        assert_eq!(class("No changes", at(13), at(12)), WorkClass::Drift);
+        assert_eq!(class("No changes", at(13), None), WorkClass::Drift);
+        assert_eq!(class("+5 ~0 -0", None, None), WorkClass::Drift);
     }
 
     #[test]
