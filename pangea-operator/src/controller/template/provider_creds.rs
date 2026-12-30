@@ -54,6 +54,7 @@ pub async fn resolve_provider_config(
         .namespace()
         .unwrap_or_else(|| "default".to_string());
 
+    refuse_wrong_login(provider_creds)?;
     let aws_static = provider_creds
         .aws
         .as_ref()
@@ -795,6 +796,9 @@ pub(crate) async fn source_aws_session(
         return Ok(None);
     };
     let ns = template.namespace().unwrap_or_default();
+    if let Some(why) = aws.refusal() {
+        return Err(SourceError::Credentials(why.to_string()));
+    }
     if let Some(wi) = aws.web_identity() {
         return crate::source::creds::web_identity_session(
             fetcher,
@@ -850,6 +854,13 @@ pub(crate) async fn source_google_credentials(
     })?;
     let data = found.data.unwrap_or_default();
     Ok(first_present(&data, &["credentials", "GOOGLE_CREDENTIALS"]))
+}
+
+pub fn refuse_wrong_login(creds: &crate::crd::ProviderCredentials) -> Result<()> {
+    match creds.aws.as_ref().and_then(crate::crd::AwsCredentials::refusal) {
+        Some(why) => Err(Error::Config(why.to_string())),
+        None => Ok(()),
+    }
 }
 
 async fn eks_aws_credentials(
@@ -932,6 +943,7 @@ pub async fn resolve_provider_configs(
     let default_ns = template
         .namespace()
         .unwrap_or_else(|| "default".to_string());
+    refuse_wrong_login(provider_creds)?;
     let aws_region = provider_creds
         .aws
         .as_ref()
@@ -1849,7 +1861,7 @@ mod tests {
         assert_eq!(p["assume_role"][0]["role_arn"], "arn:aws:iam::111122223333:role/adopter");
         assert!(p.get("assume_role_with_web_identity").is_none());
         assert!(p.get("access_key").is_none());
-        let both = serde_json::from_value::<crate::crd::AwsCredentials>(serde_json::json!({
+        let both = crate::crd::AwsCredentials::declared(&serde_json::json!({
             "podIdentity": {},
             "secretRef": {"name": "aws-keys"}
         }));
@@ -1926,7 +1938,7 @@ mod tests {
                 "externalIdSecretRef": {"name": "site", "key": "external-id"}
             });
             v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-            serde_json::from_value::<crate::crd::AwsCredentials>(v).map_err(|e| e.to_string())
+            crate::crd::AwsCredentials::declared(&v)
         };
         let role = "arn:aws:iam::123456789012:role/site";
         let good = creds(serde_json::json!({"roleArn": role})).unwrap();
@@ -1960,7 +1972,7 @@ mod tests {
                 "webIdentity": {"roleArn": "arn:aws:iam::111122223333:role/core"}
             });
             v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-            serde_json::from_value::<crate::crd::AwsCredentials>(v)
+            crate::crd::AwsCredentials::declared(&v)
         };
         let aws = creds(serde_json::json!({"roleArn": "arn:aws:iam::123456789012:role/site", "externalId": "SITECODE7"})).unwrap();
         let v = with_aws_operator_attrs(None, Some(&aws), &BTreeMap::new()).expect("aws block");

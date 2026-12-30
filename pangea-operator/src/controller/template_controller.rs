@@ -401,6 +401,22 @@ async fn reconcile_template(
         return Ok(action);
     }
 
+    let login = template.spec.provider_credentials.as_ref().map(
+        crate::controller::template::provider_creds::refuse_wrong_login,
+    );
+    if let Some(Err(e)) = login {
+        let why = e.to_string();
+        let known = template.status.as_ref().is_some_and(|s| {
+            s.phase == Some(Phase::Failed) && s.last_error.as_deref() == Some(why.as_str())
+        });
+        if !known {
+            warn!(%why, "the declared login is refused");
+            update_phase_with_error(&template, Phase::Failed, &why, &state).await?;
+            record_event(&template, &state, EventType::Warning, "LoginRefused", &why).await;
+        }
+        return Ok(Action::requeue(ERROR_REQUEUE_INTERVAL));
+    }
+
     // Handle deletion via finalizer
     if template.metadata.deletion_timestamp.is_some() {
         if has_finalizer(&template) {
@@ -12431,5 +12447,50 @@ mod require_approval_conformance {
             None,
         );
         assert_eq!(outcome.aggregate, PolicyDecision::AutoApply);
+    }
+}
+
+#[cfg(test)]
+mod wrong_login_tests {
+    use super::*;
+    use crate::controller::template::test_rig;
+    use wiremock::{Mock, ResponseTemplate};
+
+    #[tokio::test]
+    async fn a_template_with_a_wrong_login_fails_by_name_and_nothing_runs() {
+        let server = test_rig::secrets(Vec::new()).await;
+        let mut declared = test_rig::by_reference_json();
+        declared["spec"]["providerCredentials"]["aws"]["secretRef"] =
+            serde_json::json!({ "name": "keys" });
+        Mock::given(wiremock::matchers::method("PATCH"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(declared.clone()))
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = Arc::new(test_rig::state(&server, dir.path()).await);
+        let mut template: InfrastructureTemplate = serde_json::from_value(declared).unwrap();
+        let patches = |requests: Vec<wiremock::Request>| {
+            let status: Vec<String> = requests
+                .iter()
+                .filter(|r| r.method.as_str() == "PATCH")
+                .map(|r| String::from_utf8_lossy(&r.body).to_string())
+                .filter(|body| body.contains("\"phase\""))
+                .collect();
+            assert!(requests.iter().all(|r| !r.url.path().contains("/secrets/")));
+            status
+        };
+        reconcile_template(Arc::new(template.clone()), Arc::clone(&state))
+            .await
+            .unwrap();
+        let first = patches(server.received_requests().await.unwrap());
+        assert_eq!(first.len(), 1, "{first:?}");
+        let status: serde_json::Value = serde_json::from_str(&first[0]).unwrap();
+        assert_eq!(status["status"]["phase"], "Failed");
+        assert!(first[0].contains("more than one of secretRef"));
+
+        template.status = serde_json::from_value(status["status"].clone()).unwrap();
+        reconcile_template(Arc::new(template), state).await.unwrap();
+        let again = patches(server.received_requests().await.unwrap());
+        assert_eq!(again.len(), 1, "a known refusal is not written again");
     }
 }

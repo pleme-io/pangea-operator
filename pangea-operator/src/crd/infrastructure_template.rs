@@ -1378,8 +1378,7 @@ pub struct AkeylessCredentials {
     pub secret_ref: SecretRef,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(try_from = "AwsCredentialsWire", into = "AwsCredentialsWire")]
+#[derive(Debug, Clone)]
 pub struct AwsCredentials {
     pub source: AwsCredentialSource,
     pub region: Option<String>,
@@ -1394,6 +1393,13 @@ pub enum AwsCredentialSource {
     RolesAnywhere(AwsRolesAnywhere),
     WebIdentity(AwsWebIdentity),
     PodIdentity(AwsPodIdentity),
+    Refused(RefusedLogin),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RefusedLogin {
+    pub why: String,
+    declared: serde_json::Value,
 }
 
 /// EKS Pod Identity: the pod's ambient container credentials (the agent's AWS_CONTAINER_CREDENTIALS_FULL_URI), read by the provider's default chain. Carries no fields; `roleArn` beside it chains an assume_role.
@@ -1650,6 +1656,44 @@ impl TryFrom<AwsCredentialsWire> for AwsCredentials {
     }
 }
 
+impl AwsCredentials {
+    pub fn declared(value: &serde_json::Value) -> Result<Self, String> {
+        serde_json::from_value::<AwsCredentialsWire>(value.clone())
+            .map_err(|e| format!("providerCredentials.aws: {e}"))
+            .and_then(Self::try_from)
+    }
+
+    #[must_use]
+    pub fn refusal(&self) -> Option<&str> {
+        match &self.source {
+            AwsCredentialSource::Refused(r) => Some(&r.why),
+            _ => None,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for AwsCredentials {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let declared = serde_json::Value::deserialize(d)?;
+        Ok(Self::declared(&declared).unwrap_or_else(|why| Self {
+            source: AwsCredentialSource::Refused(RefusedLogin { why, declared }),
+            region: None,
+            role_arn: None,
+            external_id: None,
+            external_id_secret_ref: None,
+        }))
+    }
+}
+
+impl Serialize for AwsCredentials {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match &self.source {
+            AwsCredentialSource::Refused(r) => r.declared.serialize(s),
+            _ => AwsCredentialsWire::from(self.clone()).serialize(s),
+        }
+    }
+}
+
 impl From<AwsCredentials> for AwsCredentialsWire {
     fn from(c: AwsCredentials) -> Self {
         let (secret_ref, roles_anywhere, web_identity, pod_identity) = match c.source {
@@ -1657,6 +1701,7 @@ impl From<AwsCredentials> for AwsCredentialsWire {
             AwsCredentialSource::RolesAnywhere(ra) => (None, Some(ra), None, None),
             AwsCredentialSource::WebIdentity(wi) => (None, None, Some(wi), None),
             AwsCredentialSource::PodIdentity(pi) => (None, None, None, Some(pi)),
+            AwsCredentialSource::Refused(_) => (None, None, None, None),
         };
         AwsCredentialsWire {
             secret_ref,
@@ -1702,21 +1747,21 @@ impl AwsCredentials {
     pub fn static_secret_ref(&self) -> Option<&SecretRef> {
         match &self.source {
             AwsCredentialSource::SecretRef(s) => Some(s),
-            AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) => None,
+            AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) | AwsCredentialSource::Refused(_) => None,
         }
     }
 
     pub fn roles_anywhere(&self) -> Option<&AwsRolesAnywhere> {
         match &self.source {
             AwsCredentialSource::RolesAnywhere(ra) => Some(ra),
-            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) => None,
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::WebIdentity(_) | AwsCredentialSource::PodIdentity(_) | AwsCredentialSource::Refused(_) => None,
         }
     }
 
     pub fn web_identity(&self) -> Option<&AwsWebIdentity> {
         match &self.source {
             AwsCredentialSource::WebIdentity(wi) => Some(wi),
-            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::PodIdentity(_) => None,
+            AwsCredentialSource::SecretRef(_) | AwsCredentialSource::RolesAnywhere(_) | AwsCredentialSource::PodIdentity(_) | AwsCredentialSource::Refused(_) => None,
         }
     }
 }
@@ -3872,8 +3917,50 @@ secretVariables:
         assert!(crds.contains("secretKeyRef"), "secretKeyRef missing");
     }
 
-    fn parse_aws(yaml: &str) -> Result<AwsCredentials, serde_yaml::Error> {
-        serde_yaml::from_str(yaml)
+    fn parse_aws(yaml: &str) -> Result<AwsCredentials, String> {
+        AwsCredentials::declared(&serde_yaml::from_str(yaml).unwrap())
+    }
+
+    #[test]
+    fn one_template_with_a_wrong_login_leaves_the_list_readable() {
+        let template = |name: &str, aws: serde_json::Value| {
+            serde_json::json!({
+                "apiVersion": "pangea.pleme.io/v1alpha1",
+                "kind": "InfrastructureTemplate",
+                "metadata": {"name": name, "namespace": "ns"},
+                "spec": {
+                    "source": {"inline": "{}"},
+                    "pangeaNamespace": "one",
+                    "providerCredentials": {"aws": aws}
+                }
+            })
+        };
+        let ra: serde_json::Value = serde_yaml::from_str(RA).unwrap();
+        let mut two = ra.clone();
+        two["secretRef"] = serde_json::json!({"name": "keys"});
+        let mut empty = ra.clone();
+        empty["secretRef"] = serde_json::json!({});
+        let list = serde_json::json!({
+            "apiVersion": "v1", "kind": "List", "metadata": {},
+            "items": [
+                template("good", ra),
+                template("two", two.clone()),
+                template("empty", empty),
+                template("none", serde_json::json!({"region": "r"})),
+            ]
+        });
+        let list: kube::core::ObjectList<InfrastructureTemplate> =
+            serde_json::from_value(list).unwrap();
+        let refusal = |i: usize| {
+            let creds = list.items[i].spec.provider_credentials.as_ref().unwrap();
+            creds.aws.as_ref().unwrap().refusal().map(str::to_string)
+        };
+        assert_eq!(refusal(0), None);
+        assert!(refusal(1).unwrap().contains("more than one"));
+        assert!(refusal(2).unwrap().contains("missing field `name`"));
+        assert!(refusal(3).unwrap().contains("needs exactly one"));
+        let back = serde_json::to_value(&list.items[1].spec.provider_credentials).unwrap();
+        assert_eq!(back["aws"], two);
     }
 
     const RA: &str = r#"
