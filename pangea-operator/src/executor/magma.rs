@@ -2197,6 +2197,14 @@ fn derive_import_id(
     })
 }
 
+fn has_work(plan: &magma_types::Plan, every_read_answered: bool) -> bool {
+    plan.resource_changes.iter().any(|c| match c.action {
+        magma_types::Action::NoOp => false,
+        magma_types::Action::Read => !every_read_answered,
+        _ => true,
+    })
+}
+
 fn changes_tofu_result(stdout: String, started: Instant) -> TofuResult {
     // tofu's `-detailed-exitcode` returns 2 when changes are pending.
     // We honor the same contract so callers' `has_changes()` works.
@@ -2545,11 +2553,10 @@ where
         redactor.value(&mut stdout_value);
         let stdout = serde_json::to_string_pretty(&stdout_value).unwrap_or_default();
 
-        let has_changes = plan
-            .resource_changes
-            .iter()
-            .any(|c| !matches!(c.action, magma_types::Action::NoOp));
-        Ok(if has_changes {
+        let every_read_answered = refresh_report
+            .as_ref()
+            .is_some_and(|r| r.data_read > 0 && r.data_unread == 0);
+        Ok(if has_work(&plan, every_read_answered) {
             changes_tofu_result(stdout, started)
         } else {
             ok_tofu_result(stdout, started)
@@ -6023,7 +6030,7 @@ mod provider_guard_tests {
                 CtyType::String,
             )])),
             resources: BTreeMap::from([("github_repository".to_string(), object_type())]),
-            data_sources: BTreeMap::new(),
+            data_sources: BTreeMap::from([("github_user".to_string(), object_type())]),
             resource_versions: BTreeMap::new(),
         }
     }
@@ -6257,9 +6264,13 @@ mod provider_guard_tests {
         async fn read_data_source(
             &mut self,
             _: &str,
-            _: &DynamicValue,
+            asked: &DynamicValue,
         ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
-            Ok(None)
+            let row = asked.to_json(&object_type()).unwrap();
+            if row["name"] == "dark" {
+                return Err(ProviderError::Transport("no answer".into()));
+            }
+            Ok(Some(DynamicValue::from_json(&row, &object_type()).unwrap()))
         }
         async fn import_resource_state(
             &mut self,
@@ -6609,6 +6620,25 @@ mod provider_guard_tests {
                 .unwrap();
             assert_eq!(saver.0.load(Ordering::SeqCst), saves);
             assert_eq!(store.names().len(), open);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lookup_that_was_answered_is_no_change_and_one_that_was_not_is() {
+        for (looked_up, part, code) in [
+            ("a", "${data.github_user.me.name}", 0),
+            ("b", "${data.github_user.me.name}", 2),
+            ("dark", "a", 2),
+        ] {
+            let (exec, dir, _) = halting(&["a"], true).await;
+            let body = json!({
+                "provider": { "github": { "token": format!("lookup-{looked_up}") } },
+                "data": { "github_user": { "me": { "name": looked_up } } },
+                "resource": { "github_repository": { "a": { "name": part } } },
+            });
+            std::fs::write(dir.path().join("main.tf.json"), body.to_string()).unwrap();
+            let r = exec.plan(dir.path(), None, &[]).await.unwrap();
+            assert_eq!(r.exit_code, code, "{looked_up}: {}", r.stdout);
         }
     }
 
