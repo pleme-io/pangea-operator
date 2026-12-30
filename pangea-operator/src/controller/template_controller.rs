@@ -6012,6 +6012,10 @@ pub(crate) fn classify_import_failure(r: &crate::executor::TofuResult) -> Import
     }
 }
 
+pub(crate) fn import_failure_is_news(class: ImportFailure) -> bool {
+    class != ImportFailure::Absent
+}
+
 /// Try a single import via the resolved executor (magma import RPC on
 /// the magma path; `tofu import` only on the legacy tofu executor).
 /// `Ok(())` if the import adopted; `Err(ImportFailure)` classifying why not.
@@ -6060,6 +6064,10 @@ async fn try_import(
         }
         Ok(r) => {
             let class = classify_import_failure(&r);
+            if !import_failure_is_news(class) {
+                info!(address = %addr, "nothing to import; the apply creates it");
+                return Err(class);
+            }
             warn!(
                 address = %addr,
                 stderr = %r.stderr,
@@ -11716,7 +11724,7 @@ mod import_failure_classification_tests {
     #[cfg(feature = "executor_magma")]
     use std::time::Instant;
 
-    use super::{classify_import_failure, ImportFailure};
+    use super::{classify_import_failure, import_failure_is_news, ImportFailure};
     #[cfg(feature = "executor_magma")]
     use crate::executor::magma::provider_reported_absent;
     use crate::executor::{ImportEvidence, TofuResult};
@@ -11747,6 +11755,8 @@ mod import_failure_classification_tests {
         );
         assert_eq!(r.import_evidence, ImportEvidence::ProviderReportedAbsent);
         assert_eq!(classify_import_failure(&r), ImportFailure::Absent);
+        assert!(!import_failure_is_news(ImportFailure::Absent));
+        assert!(import_failure_is_news(ImportFailure::Ambiguous));
     }
 
     /// The regression: the operator's own explanation decided the class. With

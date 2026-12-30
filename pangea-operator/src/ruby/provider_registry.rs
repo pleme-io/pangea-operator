@@ -52,6 +52,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("purelymail", "continugit/purelymail"),
     ("tailscale", "tailscale/tailscale"),
     ("alpaca", "pleme-io/alpaca"),
+    ("residue", "pleme-io/residue"),
 ];
 
 /// The provider local name a resource type belongs to — everything before the

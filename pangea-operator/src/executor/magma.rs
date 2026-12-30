@@ -108,6 +108,9 @@ fn native_provider_router() -> Arc<dyn magma_apply::engine::ProviderFactory> {
             })
             .with_native("alpaca", || {
                 Box::new(magma_provider_alpaca::AlpacaProvider::new())
+            })
+            .with_native("residue", || {
+                Box::new(magma_provider_residue::ResidueProvider::default())
             }),
     )
 }
@@ -3544,6 +3547,22 @@ mod pacer_wiring_tests {
             production_source().contains(r#"with_native("alpaca""#),
             "alpaca has no binary in the provider mirror, so an unrouted name cannot be dialled"
         );
+    }
+
+    #[tokio::test]
+    async fn the_router_dials_residue_in_process_with_the_block_a_template_renders() {
+        let instance = magma_types::ProviderInstance::default_instance("residue").expect("legal");
+        let dialled = super::native_provider_router()
+            .dial(magma_apply::engine::DialRequest {
+                instance: &instance,
+                config_json: &serde_json::json!({"role_arn": "arn:aws:iam::1:role/make"}),
+                workspace_dir: std::path::Path::new("."),
+                terraform_version: "1.9.0",
+            })
+            .await;
+        if let Err(e) = dialled {
+            panic!("{e}");
+        }
     }
 }
 
