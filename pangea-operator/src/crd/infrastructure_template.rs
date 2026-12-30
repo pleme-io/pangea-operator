@@ -1153,6 +1153,12 @@ pub struct ProviderCredentials {
         description = "Alpaca brokerage credentials (magma executor, native provider). Operator-side authority: the referenced Secret holds an API key pair under `key_id` + `secret_key` (or `APCA_API_KEY_ID` + `APCA_API_SECRET_KEY`), resolved into the `alpaca` provider's configure object. The Secret never chooses the environment: the rendered `provider.alpaca.environment` does, and an absent one is `paper`."
     )]
     pub alpaca: Option<AlpacaCredentials>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider's configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret."
+    )]
+    pub rabbitmq: Option<RabbitMQCredentials>,
 }
 
 /// Typed identifier for each provider known to the operator.
@@ -1182,6 +1188,7 @@ pub enum ProviderKind {
     Tailscale,
     Kubernetes,
     Alpaca,
+    RabbitMQ,
 }
 
 impl ProviderKind {
@@ -1203,6 +1210,7 @@ impl ProviderKind {
             ProviderKind::Tailscale => "tailscale",
             ProviderKind::Kubernetes => "kubernetes",
             ProviderKind::Alpaca => "alpaca",
+            ProviderKind::RabbitMQ => "rabbitmq",
         }
     }
 
@@ -1283,6 +1291,7 @@ impl ProviderKind {
             ProviderKind::Tailscale => true,
             ProviderKind::Kubernetes => true,
             ProviderKind::Alpaca => true,
+            ProviderKind::RabbitMQ => true,
         }
     }
 }
@@ -1317,6 +1326,7 @@ impl ProviderCredentials {
             tailscale,
             kubernetes,
             alpaca,
+            rabbitmq,
         } = self;
 
         let mut out = Vec::new();
@@ -1361,6 +1371,9 @@ impl ProviderCredentials {
         }
         if let Some(c) = alpaca {
             out.push((ProviderKind::Alpaca, &c.secret_ref));
+        }
+        if let Some(c) = rabbitmq {
+            out.push((ProviderKind::RabbitMQ, &c.secret_ref));
         }
         out
     }
@@ -1982,6 +1995,14 @@ pub struct GitHubCredentials {
 #[schemars(description = "Alpaca brokerage credentials configuration.")]
 pub struct AlpacaCredentials {
     #[schemars(description = "Secret containing the Alpaca `key_id` + `secret_key` pair.")]
+    pub secret_ref: SecretRef,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "RabbitMQ management login, by reference only.")]
+pub struct RabbitMQCredentials {
+    #[schemars(description = "Secret containing the RabbitMQ `username` + `password` pair.")]
     pub secret_ref: SecretRef,
 }
 
@@ -3747,6 +3768,7 @@ mod tests {
             tailscale: None,
             kubernetes: None,
             alpaca: None,
+            rabbitmq: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3771,6 +3793,7 @@ mod tests {
             tailscale: None,
             kubernetes: None,
             alpaca: None,
+            rabbitmq: None,
         };
         let refs = creds.iter_secret_refs();
         assert_eq!(refs.len(), 2);
@@ -4001,6 +4024,7 @@ rolesAnywhere:
             tailscale: None,
             kubernetes: None,
             alpaca: None,
+            rabbitmq: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -4210,9 +4234,12 @@ webIdentity:
             alpaca: Some(AlpacaCredentials {
                 secret_ref: empty_secret_ref("apca"),
             }),
+            rabbitmq: Some(RabbitMQCredentials {
+                secret_ref: empty_secret_ref("rabbitmq"),
+            }),
         };
         let refs = creds.iter_secret_refs();
-        assert_eq!(refs.len(), 13);
+        assert_eq!(refs.len(), 14);
         assert_eq!(
             refs.iter()
                 .find(|(k, _)| *k == ProviderKind::Alpaca)

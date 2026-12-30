@@ -52,6 +52,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("purelymail", "continugit/purelymail"),
     ("tailscale", "tailscale/tailscale"),
     ("alpaca", "pleme-io/alpaca"),
+    ("rabbitmq", "cyrilgdn/rabbitmq"),
     ("residue", "pleme-io/residue"),
 ];
 

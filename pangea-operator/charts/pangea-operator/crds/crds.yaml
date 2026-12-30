@@ -826,6 +826,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  rabbitmq:
+                    description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the RabbitMQ `username` + `password` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   tailscale:
                     description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
                     nullable: true
@@ -3704,6 +3724,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  rabbitmq:
+                    description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the RabbitMQ `username` + `password` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   tailscale:
                     description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
                     nullable: true
@@ -4542,6 +4582,26 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  rabbitmq:
+                    description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the RabbitMQ `username` + `password` pair.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
                   tailscale:
                     description: 'Tailscale credentials. Operator-side authority: the referenced Secret holds an OAuth client under `oauth_client_id` + `oauth_client_secret` (or `TAILSCALE_OAUTH_CLIENT_ID` + `TAILSCALE_OAUTH_CLIENT_SECRET`) and optionally `tailnet` (or `TAILSCALE_TAILNET`), resolved into the `tailscale` provider''s configure object. A rendered `provider.tailscale` block''s own attributes override per key.'
                     nullable: true
@@ -5128,6 +5188,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Purelymail account API token.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      rabbitmq:
+                        description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret containing the RabbitMQ `username` + `password` pair.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -5937,6 +6017,26 @@ spec:
                         properties:
                           secretRef:
                             description: Secret containing the Purelymail account API token.
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                        required:
+                        - secretRef
+                        type: object
+                      rabbitmq:
+                        description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                        nullable: true
+                        properties:
+                          secretRef:
+                            description: Secret containing the RabbitMQ `username` + `password` pair.
                             properties:
                               name:
                                 description: Name of the Secret.
@@ -6840,6 +6940,26 @@ spec:
                     properties:
                       secretRef:
                         description: Secret containing the Purelymail account API token.
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    required:
+                    - secretRef
+                    type: object
+                  rabbitmq:
+                    description: 'RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider''s configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret.'
+                    nullable: true
+                    properties:
+                      secretRef:
+                        description: Secret containing the RabbitMQ `username` + `password` pair.
                         properties:
                           name:
                             description: Name of the Secret.

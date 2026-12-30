@@ -64,6 +64,31 @@ pub async fn shared_secrets(entries: SharedSecrets) -> MockServer {
     server
 }
 
+pub async fn whole_secret(name: &'static str, held: Value) -> MockServer {
+    use base64::Engine;
+    let encoded: serde_json::Map<String, Value> = held
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| {
+            let v = base64::engine::general_purpose::STANDARD.encode(v.as_str().unwrap());
+            (k.clone(), json!(v))
+        })
+        .collect();
+    let server = MockServer::start().await;
+    Mock::given(wiremock::matchers::path(format!(
+        "/api/v1/namespaces/apps/secrets/{name}"
+    )))
+    .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+        "apiVersion": "v1", "kind": "Secret",
+        "metadata": {"name": name, "namespace": "apps"},
+        "data": encoded,
+    })))
+    .mount(&server)
+    .await;
+    server
+}
+
 pub fn by_reference() -> InfrastructureTemplate {
     serde_json::from_value(by_reference_json()).unwrap()
 }

@@ -295,6 +295,13 @@ pub fn values_to_mask(
         })
         .cloned()
         .into_iter()
+        .chain(
+            provider_creds
+                .rabbitmq
+                .as_ref()
+                .and_then(|_| configs.get(ProviderKind::RabbitMQ.name())?.get("password"))
+                .cloned(),
+        )
         .collect()
 }
 
@@ -458,6 +465,36 @@ fn first_present(data: &BTreeMap<String, ByteString>, candidates: &[&str]) -> Op
 /// omits that provider, letting the rendered config or the provider's
 /// own pod-env fallback supply it, exactly like the tofu path's
 /// `None`-returns-no-block behavior.
+const RABBITMQ_LOGIN: [[&str; 2]; 2] = [
+    ["username", "RABBITMQ_USERNAME"],
+    ["password", "RABBITMQ_PASSWORD"],
+];
+
+fn refuse_incomplete_login(
+    kind: ProviderKind,
+    secret: &str,
+    data: Option<&BTreeMap<String, ByteString>>,
+) -> Result<()> {
+    if kind != ProviderKind::RabbitMQ {
+        return Ok(());
+    }
+    let none = BTreeMap::new();
+    let data = data.unwrap_or(&none);
+    let missing: Vec<&str> = RABBITMQ_LOGIN
+        .iter()
+        .filter(|keys| first_present(data, *keys).is_none_or(|v| v.is_empty()))
+        .map(|keys| keys[0])
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(Error::Config(format!(
+        "providerCredentials.{}: secret {secret} has no {}",
+        kind.name(),
+        missing.join(" and no ")
+    )))
+}
+
 fn provider_config_object(
     kind: ProviderKind,
     data: &BTreeMap<String, ByteString>,
@@ -581,6 +618,10 @@ fn provider_config_object(
             let key_id = first_present(data, &["key_id", "APCA_API_KEY_ID"])?;
             let secret_key = first_present(data, &["secret_key", "APCA_API_SECRET_KEY"])?;
             Some(serde_json::json!({ "key_id": key_id, "secret_key": secret_key }))
+        }
+        ProviderKind::RabbitMQ => {
+            let [username, password] = RABBITMQ_LOGIN.map(|keys| first_present(data, &keys));
+            Some(serde_json::json!({ "username": username?, "password": password? }))
         }
         ProviderKind::Purelymail => {
             let api_token = first_present(data, &["api_token", "PURELYMAIL_API_TOKEN"])?;
@@ -962,6 +1003,7 @@ pub async fn resolve_provider_configs(
                 name: sref.name.clone(),
             })?;
 
+        refuse_incomplete_login(kind, &format!("{ns}/{}", sref.name), secret.data.as_ref())?;
         let Some(data) = secret.data.as_ref() else {
             // No data block — nothing to forward for this provider.
             // The provider's pod-env fallback still applies.
@@ -1527,6 +1569,53 @@ mod tests {
     fn google_without_credentials_yields_none() {
         let d = data(&[("project", "p1"), ("region", "us-central1")]);
         assert!(provider_config_object(ProviderKind::Google, &d, None).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_rabbitmq_login_joins_the_endpoint_of_the_body_or_is_refused_by_name() {
+        use super::super::test_rig;
+        let creds = serde_json::json!({"rabbitmq": {"secretRef": {"name": "queue-api"}}});
+        let login: crate::crd::ProviderCredentials = serde_json::from_value(creds.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&login).unwrap(), creds);
+        let t = test_rig::by_reference();
+        let dir = tempfile::tempdir().unwrap();
+
+        let server = test_rig::whole_secret(
+            "queue-api",
+            serde_json::json!({"username": "maker", "password": "pw-81-in-no-output", "basic": "x"}),
+        )
+        .await;
+        let state = test_rig::state(&server, dir.path()).await;
+        let configs = resolve_provider_configs(&login, &t, &state).await.unwrap();
+        let body = serde_json::json!({"endpoint": "https://broker"});
+        assert_eq!(
+            merge_provider_config(&configs["rabbitmq"], Some(&body)),
+            serde_json::json!({
+                "endpoint": "https://broker",
+                "username": "maker",
+                "password": "pw-81-in-no-output",
+            })
+        );
+        assert_eq!(
+            values_to_mask(&login, &configs),
+            vec![serde_json::json!("pw-81-in-no-output")]
+        );
+
+        for (held, missing) in [
+            (serde_json::json!({"username": "maker"}), "has no password"),
+            (serde_json::json!({"password": "pw-81-in-no-output", "username": ""}), "has no username"),
+            (serde_json::json!({}), "has no username and no password"),
+        ] {
+            let server = test_rig::whole_secret("queue-api", held).await;
+            let state = test_rig::state(&server, dir.path()).await;
+            let e = resolve_provider_configs(&login, &t, &state)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("providerCredentials.rabbitmq: secret apps/queue-api"), "{e}");
+            assert!(e.ends_with(missing), "{e}");
+            assert!(!e.contains("pw-81"), "{e}");
+        }
     }
 
     #[test]
