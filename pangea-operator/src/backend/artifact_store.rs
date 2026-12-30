@@ -89,6 +89,7 @@ pub mod kind {
     pub const APPLY_CURSOR: &str = "apply_cursor";
     pub const APPLIED_DECLARATION: &str = "applied_declaration";
     pub const DESTROY_REFUSALS: &str = "destroy_refusals";
+    pub const OPEN_CREATES: &str = "open_creates";
 }
 
 /// Postgres-backed store for the operator's durable reconcile
@@ -393,6 +394,29 @@ impl ArtifactStore {
             Some(bytes) => Ok(Some(
                 serde_json::from_slice(&bytes).map_err(Error::Serialization)?,
             )),
+        }
+    }
+
+    pub async fn put_open_creates(
+        &self,
+        schema: &str,
+        template: &str,
+        open: &[magma_apply::intent::Intent],
+    ) -> Result<()> {
+        let bytes = serde_json::to_vec(open).map_err(Error::Serialization)?;
+        self.put(schema, template, kind::OPEN_CREATES, &bytes, None)
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn get_open_creates(
+        &self,
+        schema: &str,
+        template: &str,
+    ) -> Result<Vec<magma_apply::intent::Intent>> {
+        match self.get(schema, template, kind::OPEN_CREATES).await? {
+            None => Ok(Vec::new()),
+            Some(bytes) => serde_json::from_slice(&bytes).map_err(Error::Serialization),
         }
     }
 
@@ -966,6 +990,7 @@ mod tests {
             kind::APPLY_CURSOR,
             kind::APPLIED_DECLARATION,
             kind::DESTROY_REFUSALS,
+            kind::OPEN_CREATES,
         ];
         for (i, a) in kinds.iter().enumerate() {
             for b in &kinds[i + 1..] {

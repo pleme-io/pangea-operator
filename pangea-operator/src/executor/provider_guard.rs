@@ -26,6 +26,14 @@ fn default_stop_reply_secs() -> u64 {
     5
 }
 
+fn default_record_creates() -> bool {
+    true
+}
+
+fn default_save_each_create_up_to() -> usize {
+    500
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderGuardConfig {
@@ -45,6 +53,10 @@ pub struct ProviderGuardConfig {
     pub stop_in_order: bool,
     #[serde(default = "default_stop_reply_secs")]
     pub stop_reply_secs: u64,
+    #[serde(default = "default_record_creates")]
+    pub record_creates: bool,
+    #[serde(default = "default_save_each_create_up_to")]
+    pub save_each_create_up_to: usize,
 }
 
 impl Default for ProviderGuardConfig {
@@ -58,6 +70,8 @@ impl Default for ProviderGuardConfig {
             data_at_plan: default_data_at_plan(),
             stop_in_order: default_stop_in_order(),
             stop_reply_secs: default_stop_reply_secs(),
+            record_creates: default_record_creates(),
+            save_each_create_up_to: default_save_each_create_up_to(),
         }
     }
 }
@@ -123,6 +137,8 @@ mod tests {
             data_at_plan: default_data_at_plan(),
             stop_in_order: default_stop_in_order(),
             stop_reply_secs: default_stop_reply_secs(),
+            record_creates: default_record_creates(),
+            save_each_create_up_to: default_save_each_create_up_to(),
         };
         assert_eq!(on(120, 120, 300).refusal(), None);
         assert!(on(0, 120, 300).refusal().is_some());

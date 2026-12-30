@@ -26,7 +26,11 @@ mod workspace;
 // `MagmaExecutor` ship side-by-side; the controller selects at
 // startup or per-CR.
 #[cfg(feature = "executor_magma")]
+pub mod creates;
+#[cfg(feature = "executor_magma")]
 pub mod magma;
+#[cfg(feature = "executor_magma")]
+pub mod part_finder;
 // Bundle reader — NOT feature-gated. The CR-status fields it produces
 // (`ActionDistribution`, `BundleRef`) are always part of the schema so
 // YAML consumers / dashboards don't have a feature-conditional shape;

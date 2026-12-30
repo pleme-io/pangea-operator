@@ -793,6 +793,8 @@ impl ControllerState {
             provider_factory: None,
             input_variables,
             declared_outputs: !template.spec.output_publication.is_state_row(),
+            creates: None,
+            finder: None,
         };
 
         Arc::new(MagmaExecutor::new(cfg)) as Arc<dyn IacExecutor>

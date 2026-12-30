@@ -301,3 +301,35 @@ apiserver-event speed. Observed peaks on rio: 123 PATCH/sec on a
 single template, 76 reconciles/sec on OperatorPolicy/default, 10/sec on
 PangeaFleetStatus — collectively burning ~7.5 cores via amplified k3s
 API churn.
+
+## A pass that is cut
+
+A pod can be asked to stop, or its node can die. The first is orderly: nothing
+new is sent, the provider is asked to stop, and the id it hands back is saved.
+The second leaves no time, so each create is written down before it is sent.
+
+| Moment | What is stored |
+|---|---|
+| before a create | one open record: address, time, the id it had before; no attributes |
+| after the answer | the state first, then the record is closed |
+| the answer never came | the record stays open |
+
+Before a plan, an apply and a destroy each open record is looked up
+(`executor/part_finder.rs`, one row per type; `magma_apply::intent`).
+
+| Found | Then |
+|---|---|
+| exactly one | it is taken into the state; a destroy then removes it |
+| none | the record is closed and the part is made |
+| more than one, or the lookup failed | the part is refused by name, and a destroy is no success |
+| a type without a row, or a login the lookup cannot use | it is made as before, and the log names it |
+
+An accelerator matches by name, by its tags and by a birth time not before the
+record; a listener and an endpoint group match below their own parent.
+
+| Setting | Env | Default |
+|---|---|---|
+| `provider_guard.stop_in_order` | `PANGEA_STOP_IN_ORDER` | `true` |
+| `provider_guard.stop_reply_secs`: how long a provider has to answer a stop | `PANGEA_STOP_REPLY_SECS` | `5` |
+| `provider_guard.record_creates` | `PANGEA_RECORD_CREATES` | `true` |
+| `provider_guard.save_each_create_up_to`: above this many resources the state is saved at most every 5 seconds, and records stay open in between | `PANGEA_SAVE_EACH_CREATE_UP_TO` | `500` |

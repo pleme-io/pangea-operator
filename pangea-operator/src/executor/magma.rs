@@ -66,6 +66,7 @@
 //! APIs and tested via `InMemoryStateBackend`. `import` returns
 //! NotImplemented (lands in M0.11 alongside auto-import parity).
 
+use crate::executor::creates::{CreateStore, RecordingSink, Saver};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
@@ -511,6 +512,8 @@ pub struct MagmaExecutorConfig<S: StateBackend + ?Sized> {
     pub provider_factory: Option<Arc<dyn magma_apply::engine::ProviderFactory>>,
     pub input_variables: crate::executor::input_variables::InputVariables,
     pub declared_outputs: bool,
+    pub creates: Option<Arc<dyn CreateStore>>,
+    pub finder: Option<Arc<dyn magma_apply::intent::PartFinder>>,
 }
 
 impl<S: StateBackend + ?Sized> Default for MagmaExecutorConfig<S>
@@ -537,6 +540,8 @@ where
             provider_factory: None,
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         }
     }
 }
@@ -562,6 +567,8 @@ impl<S: StateBackend + ?Sized> Clone for MagmaExecutorConfig<S> {
             provider_factory: self.provider_factory.clone(),
             input_variables: self.input_variables.clone(),
             declared_outputs: self.declared_outputs,
+            creates: self.creates.clone(),
+            finder: self.finder.clone(),
         }
     }
 }
@@ -790,6 +797,21 @@ impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> magma_apply::checkpoi
         if !self.debounce.allow() {
             return Ok(());
         }
+        self.save(state, cursor).await
+    }
+}
+
+#[async_trait]
+impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> Saver for StoreCheckpointSink<B, F> {
+    fn due(&self) -> bool {
+        self.debounce.allow()
+    }
+
+    async fn save(
+        &self,
+        state: &magma_types::State,
+        cursor: &magma_apply::cursor::ApplyCursor,
+    ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
         persist_frontier(
             &self.backend,
             self.store.as_ref(),
@@ -811,7 +833,7 @@ impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> magma_apply::checkpoi
     }
 }
 
-const DESTROY_SAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
+const STATE_SAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 
 struct StateSink<'a, B: magma_backend::Backend + ?Sized> {
     backend: &'a B,
@@ -825,11 +847,26 @@ impl<B: magma_backend::Backend + ?Sized> magma_apply::checkpoint::CheckpointSink
     async fn checkpoint(
         &self,
         state: &magma_types::State,
-        _cursor: &magma_apply::cursor::ApplyCursor,
+        cursor: &magma_apply::cursor::ApplyCursor,
     ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
         if !self.debounce.allow() {
             return Ok(());
         }
+        self.save(state, cursor).await
+    }
+}
+
+#[async_trait]
+impl<B: magma_backend::Backend + ?Sized> Saver for StateSink<'_, B> {
+    fn due(&self) -> bool {
+        self.debounce.allow()
+    }
+
+    async fn save(
+        &self,
+        state: &magma_types::State,
+        _cursor: &magma_apply::cursor::ApplyCursor,
+    ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
         self.backend.write_state(state).await.map_err(|e| {
             magma_apply::checkpoint::CheckpointError::new(format!("write state: {e}"))
         })
@@ -1034,6 +1071,11 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             self.cfg.schema_name.clone(),
             self.cfg.template_name.clone(),
         );
+        let recording = self.recording(&sink).await?;
+        let sink: &dyn magma_apply::checkpoint::CheckpointSink = match &recording {
+            Some(r) => r,
+            None => &sink,
+        };
         let frontier_backend = self.make_backend();
 
         // Resume from a durable frontier if one exists AND belongs to THIS
@@ -1064,7 +1106,7 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
                 ctx,
                 resume,
                 Some(quantum),
-                Some(&sink),
+                Some(sink),
             )
             .await;
 
@@ -1098,7 +1140,24 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         state: &mut magma_types::State,
         ctx: &magma_apply::engine::ApplyContext,
     ) -> Result<magma_apply::ApplyOutcome> {
-        let outcome = magma_apply::engine::run_plan_with_providers(plan, state, ctx).await;
+        let backend = self.make_backend();
+        let saver = StateSink {
+            backend: &backend,
+            debounce: Debounce::new(STATE_SAVE_INTERVAL),
+        };
+        let recording = self.recording(&saver).await?;
+        let outcome = magma_apply::engine::run_plan_with_providers_resumable(
+            plan,
+            state,
+            ctx,
+            None,
+            None,
+            recording
+                .as_ref()
+                .map(|r| r as &dyn magma_apply::checkpoint::CheckpointSink),
+        )
+        .await
+        .into_outcome();
         if !ctx.stop_raised() {
             return Ok(outcome);
         }
@@ -1471,6 +1530,93 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             }),
             None => inner,
         }
+    }
+
+    fn create_store(&self) -> Option<Arc<dyn CreateStore>> {
+        if !self.cfg.provider_guard.record_creates || self.cfg.structural_apply {
+            return None;
+        }
+        self.cfg.creates.clone().or_else(|| {
+            self.cfg
+                .artifact_store
+                .clone()
+                .map(|s| s as Arc<dyn CreateStore>)
+        })
+    }
+
+    async fn recording<'a, V: Saver>(
+        &self,
+        saver: &'a V,
+    ) -> Result<Option<RecordingSink<'a, V>>> {
+        let Some(store) = self.create_store() else {
+            return Ok(None);
+        };
+        RecordingSink::load(
+            saver,
+            store,
+            &self.cfg.schema_name,
+            &self.cfg.template_name,
+            self.cfg.provider_guard.save_each_create_up_to,
+        )
+        .await
+        .map(Some)
+    }
+
+    async fn settle_creates(
+        &self,
+        work_dir: &Path,
+        cfg: Option<&magma_config::Config>,
+        state: &mut magma_types::State,
+    ) -> Result<magma_apply::intent::Settlement> {
+        let mut settled = magma_apply::intent::Settlement::default();
+        let Some(store) = self.create_store() else {
+            return Ok(settled);
+        };
+        let (schema, template) = (&self.cfg.schema_name, &self.cfg.template_name);
+        let open = store.get(schema, template).await?;
+        if open.is_empty() {
+            return Ok(settled);
+        }
+        let ctx = cfg.and_then(|c| Some((c, self.refresh_ctx_for(work_dir, c)?)));
+        let Some((cfg, ctx)) = ctx else {
+            settled.unknown = open
+                .iter()
+                .filter(|i| !i.is_answered_by(state))
+                .map(|i| (i.address.clone(), "its declaration is gone".to_string()))
+                .collect();
+            return Ok(settled);
+        };
+        let finder = self.cfg.finder.clone().unwrap_or_else(|| {
+            Arc::new(crate::executor::part_finder::AwsPartFinder::new(
+                self.build_provider_configs(cfg),
+            ))
+        });
+        let mut settled = tokio::time::timeout(
+            std::time::Duration::from_secs(self.cfg.provider_guard.idle_secs),
+            magma_apply::engine::settle_intents(cfg, state, &ctx, finder.as_ref(), &open),
+        )
+        .await
+        .map_err(|_| {
+            Error::MagmaExecution("the lookup of a create without an answer took too long".into())
+        })?;
+        let redactor = self.redactor_for(Some(cfg));
+        for r in &mut settled.refused {
+            r.reason = redactor.text(&r.reason);
+        }
+        if !settled.taken_in.is_empty() {
+            magma_backend::Backend::write_state(&self.make_backend(), state)
+                .await
+                .map_err(|e| Error::MagmaExecution(format!("write state: {e}")))?;
+        }
+        let left: Vec<_> = open
+            .iter()
+            .filter(|i| settled.is_open(&i.address))
+            .cloned()
+            .collect();
+        if left.len() != open.len() {
+            store.put(schema, template, &left).await?;
+        }
+        Ok(settled)
     }
 
     async fn supervised_refresh_then_plan(
@@ -2233,10 +2379,12 @@ where
         // data-source read at plan time is already a real provider
         // RPC).
         let moved = apply_config_moves(&cfg, &mut state)?;
+        let settled = self.settle_creates(work_dir, Some(&cfg), &mut state).await?;
         let refresh_ctx = self.refresh_ctx_for(work_dir, &cfg);
-        let (plan, refresh_report) = self
+        let (mut plan, refresh_report) = self
             .supervised_refresh_then_plan(&cfg, &mut state, refresh_ctx.as_ref())
             .await?;
+        plan.probe_refusals.extend(settled.refused);
 
         // Terraform parity (mirrors magma-cli's `cmd_plan`/`cmd_apply` —
         // see `report_refresh`'s call sites there): persist the
@@ -2467,7 +2615,7 @@ where
             }
         };
 
-        let plan = self.withhold_refused_destroys(plan).await?;
+        let mut plan = self.withhold_refused_destroys(plan).await?;
 
         let backend = self.make_backend();
         self.ensure_state_table().await?;
@@ -2485,6 +2633,16 @@ where
             None => std::collections::BTreeMap::new(),
         };
         let redactor = self.redactor_for(loaded_cfg.as_ref());
+        if self.create_store().is_some() {
+            let settled = self
+                .settle_creates(work_dir, loaded_cfg.as_ref(), &mut state)
+                .await?;
+            plan.probe_refusals.extend(settled.refused);
+            let made = crate::executor::creates::drop_creates_already_made(&mut plan, &state);
+            if !made.is_empty() {
+                tracing::info!(parts = ?made, "apply: already made, not sent again");
+            }
+        }
 
         // REAL apply: drive the providers over gRPC (spawn -> configure ->
         // plan -> apply), folding each resource's provider-returned new_state
@@ -2763,6 +2921,10 @@ where
         let mut state = magma_backend::Backend::read_state(&backend)
             .await
             .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
+        let loaded_cfg = self.load_config_routed(work_dir).await.ok();
+        let settled = self
+            .settle_creates(work_dir, loaded_cfg.as_ref(), &mut state)
+            .await?;
 
         let resource_changes: Vec<magma_types::ResourceChange> = state
             .resources
@@ -2834,7 +2996,7 @@ where
         } else {
             let sink = StateSink {
                 backend: &backend,
-                debounce: Debounce::new(DESTROY_SAVE_INTERVAL),
+                debounce: Debounce::new(STATE_SAVE_INTERVAL),
             };
             magma_apply::engine::run_plan_with_providers_resumable(
                 &plan,
@@ -2857,8 +3019,8 @@ where
         if ctx.stop_raised() && !state.resources.is_empty() {
             return Err(Error::Stopped);
         }
-        let redactor = self.redactor_for(self.load_config_routed(work_dir).await.ok().as_ref());
-        let failed_changes: Vec<_> = outcome
+        let redactor = self.redactor_for(loaded_cfg.as_ref());
+        let mut failed_changes: Vec<_> = outcome
             .failed
             .iter()
             .map(|f| crate::executor::tofu::FailedChangeRecord {
@@ -2867,10 +3029,22 @@ where
                 reason: redactor.text(&f.reason),
             })
             .collect();
+        failed_changes.extend(settled.refused.into_iter().map(|r| {
+            crate::executor::tofu::FailedChangeRecord {
+                address: r.address,
+                action: magma_types::Action::Delete.to_string(),
+                reason: r.reason,
+            }
+        }));
         let mut stdout = format!(
             "magma destroy: removed {} resources\n",
             outcome.applied.len()
         );
+        for (address, why) in &settled.unknown {
+            stdout.push_str(&format!(
+                "{address} was sent to be made and its answer never saved; look for a leftover: {why}\n"
+            ));
+        }
         for f in &failed_changes {
             stdout.push_str(&format!("{} was not removed: {}\n", f.address, f.reason));
         }
@@ -3816,6 +3990,8 @@ mod tests {
             provider_factory: None,
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         }
     }
 
@@ -5042,6 +5218,8 @@ mod tests {
                 provider_factory: None,
                 input_variables: Default::default(),
                 declared_outputs: false,
+                creates: None,
+                finder: None,
             })
         };
 
@@ -5117,6 +5295,8 @@ mod tests {
                 provider_factory: None,
                 input_variables: Default::default(),
                 declared_outputs: false,
+                creates: None,
+                finder: None,
             })
         };
 
@@ -5236,6 +5416,8 @@ mod tests {
             provider_factory: None,
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         };
         let exec = MagmaExecutor::new(cfg.clone());
         let tmp = tempfile::tempdir().unwrap();
@@ -5300,6 +5482,8 @@ mod tests {
             provider_factory: None,
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         };
         let exec = MagmaExecutor::new(cfg);
         let tmp = tempfile::tempdir().unwrap();
@@ -6080,9 +6264,13 @@ mod provider_guard_tests {
         async fn import_resource_state(
             &mut self,
             _: &str,
-            _: &str,
+            id: &str,
         ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
-            Ok(None)
+            let Some(name) = id.strip_prefix("id-") else {
+                return Ok(None);
+            };
+            let row = json!({ "id": id, "name": name });
+            Ok(Some(DynamicValue::from_json(&row, &object_type()).unwrap()))
         }
         async fn upgrade_resource_state(
             &mut self,
@@ -6193,6 +6381,237 @@ mod provider_guard_tests {
         assert!(held.is_err());
     }
 
+    #[derive(Default)]
+    struct Creates {
+        open: std::sync::Mutex<Vec<magma_apply::intent::Intent>>,
+        away: bool,
+    }
+
+    impl Creates {
+        fn names(&self) -> Vec<String> {
+            let open = self.open.lock().unwrap();
+            open.iter().map(|i| i.address.name.clone()).collect()
+        }
+    }
+
+    #[async_trait]
+    impl CreateStore for Creates {
+        async fn put(
+            &self,
+            _: &str,
+            _: &str,
+            open: &[magma_apply::intent::Intent],
+        ) -> Result<()> {
+            if self.away {
+                return Err(Error::MagmaExecution("the store is away".into()));
+            }
+            *self.open.lock().unwrap() = open.to_vec();
+            Ok(())
+        }
+        async fn get(&self, _: &str, _: &str) -> Result<Vec<magma_apply::intent::Intent>> {
+            Ok(self.open.lock().unwrap().clone())
+        }
+    }
+
+    struct Finds(&'static [&'static str]);
+
+    #[async_trait]
+    impl magma_apply::intent::PartFinder for Finds {
+        async fn find(
+            &self,
+            _: &magma_apply::intent::Intent,
+            _: &serde_json::Value,
+            _: &magma_types::ProviderInstance,
+        ) -> magma_apply::intent::Found {
+            match self.0 {
+                [] => magma_apply::intent::Found::Nothing,
+                ids => {
+                    magma_apply::intent::Found::These(ids.iter().map(|i| i.to_string()).collect())
+                }
+            }
+        }
+    }
+
+    async fn recorded(
+        name: &str,
+        finds: &'static [&'static str],
+        open: bool,
+    ) -> (
+        MagmaExecutor<InMemoryStateBackend>,
+        tempfile::TempDir,
+        Arc<Creates>,
+    ) {
+        let (mut exec, dir, _) = halting(&[name], true).await;
+        exec.cfg.stop = None;
+        seed_state(&exec, &[]).await;
+        let store = Arc::new(Creates::default());
+        if open {
+            let empty = magma_backend::Backend::read_state(&exec.make_backend())
+                .await
+                .unwrap();
+            store.open.lock().unwrap().push(magma_apply::intent::Intent::of(
+                &row(name).address,
+                &empty,
+            ));
+        }
+        exec.cfg.creates = Some(Arc::clone(&store) as Arc<dyn CreateStore>);
+        exec.cfg.finder = Some(Arc::new(Finds(finds)));
+        (exec, dir, store)
+    }
+
+    #[tokio::test]
+    async fn a_part_made_by_an_apply_that_was_killed_is_taken_in_by_the_next_plan() {
+        let (exec, dir, store) = recorded("slow", &["id-slow"], false).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let killed = tokio::time::timeout(
+            Duration::from_secs(5),
+            exec.apply(dir.path(), None, true),
+        )
+        .await;
+        assert!(killed.is_err(), "the part never answers");
+        assert!(names_in_state(&exec).await.is_empty());
+        assert_eq!(store.names(), ["slow"]);
+        let again = exec.plan(dir.path(), None, &[]).await.unwrap();
+        assert_eq!(again.exit_code, 0, "{}", again.stdout);
+        assert_eq!(names_in_state(&exec).await.len(), 1);
+        assert!(store.names().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_old_plan_does_not_make_a_part_twice_after_a_restart() {
+        let (mut exec, dir, store) = recorded("held", &["id-held"], false).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let (_, _other, before) = recorded("held", &[], true).await;
+        *store.open.lock().unwrap() = before.open.lock().unwrap().clone();
+        exec.cfg.stop = None;
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(r.success, "{}", r.stdout);
+        assert_eq!(names_in_state(&exec).await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_destroy_removes_a_part_whose_answer_was_lost() {
+        let (exec, dir, store) = recorded("free", &["id-free"], true).await;
+        let r = exec.destroy(dir.path(), true).await.unwrap();
+        assert!(r.success, "{}", r.stdout);
+        assert!(r.stdout.contains("removed 1 resources"), "{}", r.stdout);
+        assert!(names_in_state(&exec).await.is_empty());
+        assert!(store.names().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_destroy_that_cannot_tell_two_parts_apart_is_no_success() {
+        let (exec, dir, store) = recorded("free", &["id-1", "id-2"], true).await;
+        let r = exec.destroy(dir.path(), true).await.unwrap();
+        assert!(!r.success);
+        assert!(r.stdout.contains("id-1, id-2"), "{}", r.stdout);
+        assert_eq!(r.failed_changes[0].address, "github_repository.free");
+        assert_eq!(store.names(), ["free"]);
+    }
+
+    #[tokio::test]
+    async fn an_apply_does_not_make_a_part_while_two_could_be_it() {
+        let (exec, dir, _store) = recorded("free", &["id-1", "id-2"], true).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let bytes = std::fs::read(dir.path().join("magma-plan.json")).unwrap();
+        let plan: magma_types::Plan = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(plan.probe_refusals[0].matched_ids, ["id-1", "id-2"]);
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(!r.success);
+        assert!(names_in_state(&exec).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_part_that_is_made_leaves_no_record_open() {
+        let (exec, dir, store) = recorded("free", &[], false).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(r.success, "{}", r.stdout);
+        assert!(store.names().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_create_that_cannot_be_written_down_is_not_sent_by_the_operator() {
+        let (mut exec, dir, _) = recorded("free", &[], false).await;
+        exec.cfg.creates = Some(Arc::new(Creates {
+            away: true,
+            ..Creates::default()
+        }));
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(!r.success);
+        assert!(names_in_state(&exec).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn with_the_record_off_nothing_is_written_and_nothing_looked_up() {
+        let (mut exec, dir, store) = recorded("free", &["id-1", "id-2"], true).await;
+        exec.cfg.provider_guard.record_creates = false;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(r.success, "{}", r.stdout);
+        assert_eq!(store.names(), ["free"]);
+    }
+
+    struct Slow(std::sync::atomic::AtomicUsize);
+
+    #[async_trait]
+    impl magma_apply::checkpoint::CheckpointSink for Slow {
+        async fn checkpoint(
+            &self,
+            _: &State,
+            _: &magma_apply::cursor::ApplyCursor,
+        ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
+            Ok(())
+        }
+    }
+
+    #[async_trait]
+    impl Saver for Slow {
+        fn due(&self) -> bool {
+            false
+        }
+        async fn save(
+            &self,
+            _: &State,
+            _: &magma_apply::cursor::ApplyCursor,
+        ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_record_is_closed_only_with_the_state_that_holds_the_answer() {
+        use magma_apply::checkpoint::CheckpointSink;
+        use magma_apply::intent::{Answer, Intent};
+        let mut state = State {
+            version: 4,
+            terraform_version: "1.9.0".into(),
+            serial: 1,
+            lineage: uuid::Uuid::nil(),
+            outputs: Default::default(),
+            resources: Vec::new(),
+        };
+        let intent = Intent::of(&row("a").address, &state);
+        state.resources.push(row("a"));
+        let cursor = magma_apply::cursor::ApplyCursor::empty(magma_types::PlanId([1; 32]));
+        for (up_to, saves, open) in [(0, 0, 1), (1, 1, 0)] {
+            let saver = Slow(AtomicUsize::new(0));
+            let store = Arc::new(Creates::default());
+            let sink = RecordingSink::load(&saver, store.clone(), "s", "t", up_to)
+                .await
+                .unwrap();
+            sink.sending(&intent).await.unwrap();
+            assert_eq!(store.names(), ["a"]);
+            sink.answered(&intent, Answer::Made, &state, &cursor)
+                .await
+                .unwrap();
+            assert_eq!(saver.0.load(Ordering::SeqCst), saves);
+            assert_eq!(store.names().len(), open);
+        }
+    }
+
     async fn seeded(
         names: &[&str],
         provider_guard: ProviderGuardConfig,
@@ -6217,6 +6636,8 @@ mod provider_guard_tests {
             provider_factory: Some(factory),
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         });
         seed_state(&exec, names).await;
         let dir = tempfile::tempdir().unwrap();
@@ -6655,6 +7076,8 @@ mod input_variable_tests {
             provider_factory: Some(Arc::new(factory)),
             input_variables: inputs,
             declared_outputs: false,
+            creates: None,
+            finder: None,
         });
         let dir = tempfile::tempdir().unwrap();
         tokio::fs::write(dir.path().join("main.tf.json"), body.to_string())
@@ -7090,6 +7513,8 @@ mod proof_tests {
             provider_factory: Some(Arc::new(factory)),
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         });
         let dir = tempfile::tempdir().unwrap();
         tokio::fs::write(

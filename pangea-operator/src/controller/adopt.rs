@@ -563,18 +563,24 @@ pub struct SignedKms {
     pub region: String,
 }
 
+#[must_use]
+pub fn aws_keys(aws: &Value) -> Option<roles_anywhere::eks::StaticCredentials> {
+    let [access, key, session, _] = AWS_CONFIG_FIELDS.map(|k| {
+        aws.get(k)
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+    });
+    Some(crate::source::remote::AwsSession::new(access?, key?, session).signing())
+}
+
 impl SignedKms {
     #[must_use]
     pub fn from_provider_config(aws: &Value) -> Option<Self> {
-        let [access, key, session, region] = AWS_CONFIG_FIELDS
-            .map(|k| aws.get(k).and_then(Value::as_str).map(str::to_string));
+        let region = aws.get("region").and_then(Value::as_str)?.to_string();
         Some(Self {
-            credentials: roles_anywhere::eks::StaticCredentials {
-                access_key_id: access?,
-                secret_access_key: key?,
-                session_token: session,
-            },
-            region: region?,
+            credentials: aws_keys(aws)?,
+            region,
         })
     }
 
@@ -809,6 +815,8 @@ mod tests {
             provider_factory: Some(Arc::new(factory)),
             input_variables: Default::default(),
             declared_outputs: false,
+            creates: None,
+            finder: None,
         });
         let dir = tempfile::tempdir().unwrap();
         tokio::fs::write(

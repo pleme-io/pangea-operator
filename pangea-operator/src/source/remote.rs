@@ -218,6 +218,15 @@ impl AwsSession {
             session_token,
         }
     }
+
+    #[must_use]
+    pub fn signing(&self) -> roles_anywhere::eks::StaticCredentials {
+        roles_anywhere::eks::StaticCredentials {
+            access_key_id: self.access_key_id.clone(),
+            secret_access_key: self.secret_access_key.clone(),
+            session_token: self.session_token.clone(),
+        }
+    }
 }
 
 fn s3_target(src: &S3Source, region: &str) -> Result<(String, String, String), SourceError> {
@@ -264,11 +273,7 @@ pub async fn s3(
     }
     let mut req = Request::get(url);
     if let Some(s) = session {
-        let creds = roles_anywhere::eks::StaticCredentials {
-            access_key_id: s.access_key_id.clone(),
-            secret_access_key: s.secret_access_key.clone(),
-            session_token: s.session_token.clone(),
-        };
+        let creds = s.signing();
         let (p, q) = path
             .split_once('?')
             .map_or((path.as_str(), ""), |(p, q)| (p, q));
