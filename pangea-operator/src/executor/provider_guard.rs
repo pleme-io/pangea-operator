@@ -18,6 +18,14 @@ fn default_data_at_plan() -> bool {
     true
 }
 
+fn default_stop_in_order() -> bool {
+    true
+}
+
+fn default_stop_reply_secs() -> u64 {
+    5
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderGuardConfig {
@@ -33,6 +41,10 @@ pub struct ProviderGuardConfig {
     pub refuse_unplanned_replace: bool,
     #[serde(default = "default_data_at_plan")]
     pub data_at_plan: bool,
+    #[serde(default = "default_stop_in_order")]
+    pub stop_in_order: bool,
+    #[serde(default = "default_stop_reply_secs")]
+    pub stop_reply_secs: u64,
 }
 
 impl Default for ProviderGuardConfig {
@@ -44,6 +56,8 @@ impl Default for ProviderGuardConfig {
             idle_secs: default_idle_secs(),
             refuse_unplanned_replace: false,
             data_at_plan: default_data_at_plan(),
+            stop_in_order: default_stop_in_order(),
+            stop_reply_secs: default_stop_reply_secs(),
         }
     }
 }
@@ -107,6 +121,8 @@ mod tests {
             idle_secs,
             refuse_unplanned_replace: false,
             data_at_plan: default_data_at_plan(),
+            stop_in_order: default_stop_in_order(),
+            stop_reply_secs: default_stop_reply_secs(),
         };
         assert_eq!(on(120, 120, 300).refusal(), None);
         assert!(on(0, 120, 300).refusal().is_some());

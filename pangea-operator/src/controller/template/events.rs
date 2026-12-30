@@ -5,6 +5,18 @@ use kube::runtime::events::{Event, EventType};
 use kube::Resource;
 use tracing::warn;
 
+const NOTE_BYTES: usize = 1024;
+const CUT: &str = "…";
+
+#[must_use]
+pub fn fitted(note: &str) -> String {
+    if note.len() <= NOTE_BYTES {
+        return note.to_string();
+    }
+    let room = note.floor_char_boundary(NOTE_BYTES - CUT.len());
+    [&note[..room], CUT].concat()
+}
+
 pub async fn record_event(
     template: &InfrastructureTemplate,
     state: &ControllerState,
@@ -22,7 +34,7 @@ pub async fn record_event(
     let event = Event {
         type_: event_type,
         reason: reason.into(),
-        note: Some(message.into()),
+        note: Some(fitted(message)),
         action: reason.into(),
         secondary: None,
     };
@@ -46,6 +58,22 @@ pub async fn record_event(
             crate::controller::status_patch::patch_status(template, &state.client, patch).await
         {
             warn!(error = %e, reason, "event ring could not be written to status.recentEvents");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_fits_what_the_event_api_takes() {
+        assert_eq!(fitted("short"), "short");
+        assert_eq!(fitted(&"a".repeat(1024)).len(), 1024);
+        for long in ["a".repeat(3000), "é".repeat(900)] {
+            let cut = fitted(&long);
+            assert!(cut.len() <= 1024, "{}", cut.len());
+            assert!(cut.ends_with(CUT));
         }
     }
 }

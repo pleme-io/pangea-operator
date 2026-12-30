@@ -789,6 +789,7 @@ impl ControllerState {
             // credentials instead of a null config.
             provider_configs,
             provider_guard: crate::executor::provider_guard::settings(),
+            stop: Some(crate::executor::stopping::signal()),
             provider_factory: None,
             input_variables,
             declared_outputs: !template.spec.output_publication.is_state_row(),

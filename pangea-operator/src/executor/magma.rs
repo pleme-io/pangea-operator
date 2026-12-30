@@ -153,6 +153,20 @@ fn data_at_plan_from(
     }
 }
 
+fn stoppable(
+    ctx: magma_apply::engine::ApplyContext,
+    stop: Option<&magma_apply::stop::StopSignal>,
+    cfg: &crate::executor::provider_guard::ProviderGuardConfig,
+) -> magma_apply::engine::ApplyContext {
+    match stop.filter(|_| cfg.stop_in_order) {
+        Some(signal) => ctx.with_stop(
+            signal.clone(),
+            std::time::Duration::from_secs(cfg.stop_reply_secs),
+        ),
+        None => ctx,
+    }
+}
+
 fn rpc_guard_from(
     cfg: &crate::executor::provider_guard::ProviderGuardConfig,
 ) -> magma_apply::guard::RpcGuard {
@@ -424,6 +438,7 @@ pub struct MagmaExecutorConfig<S: StateBackend + ?Sized> {
     /// Override with `PANGEA_MAGMA_APPLY_QUANTUM_SECS`; `0` disables
     /// resumption (run-to-completion, the pre-M0.16 behaviour).
     pub apply_quantum_secs: Option<u64>,
+    pub stop: Option<magma_apply::stop::StopSignal>,
     /// Whether to run the universal substrate law battery on the
     /// rendered Config before plan/apply. Catches malformed
     /// workspaces (dangling refs, missing providers, duplicate
@@ -511,6 +526,7 @@ where
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: Some(120),
+            stop: None,
             preflight_laws: true,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,
@@ -535,6 +551,7 @@ impl<S: StateBackend + ?Sized> Clone for MagmaExecutorConfig<S> {
             backend_shape: self.backend_shape,
             plan_checkpoint: self.plan_checkpoint,
             apply_quantum_secs: self.apply_quantum_secs,
+            stop: self.stop.clone(),
             preflight_laws: self.preflight_laws,
             drift_policy: self.drift_policy.clone(),
             audit_log_path: self.audit_log_path.clone(),
@@ -794,6 +811,31 @@ impl<B: magma_backend::Backend, F: FrontierStore + ?Sized> magma_apply::checkpoi
     }
 }
 
+const DESTROY_SAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
+
+struct StateSink<'a, B: magma_backend::Backend + ?Sized> {
+    backend: &'a B,
+    debounce: Debounce,
+}
+
+#[async_trait]
+impl<B: magma_backend::Backend + ?Sized> magma_apply::checkpoint::CheckpointSink
+    for StateSink<'_, B>
+{
+    async fn checkpoint(
+        &self,
+        state: &magma_types::State,
+        _cursor: &magma_apply::cursor::ApplyCursor,
+    ) -> std::result::Result<(), magma_apply::checkpoint::CheckpointError> {
+        if !self.debounce.allow() {
+            return Ok(());
+        }
+        self.backend.write_state(state).await.map_err(|e| {
+            magma_apply::checkpoint::CheckpointError::new(format!("write state: {e}"))
+        })
+    }
+}
+
 impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
     pub fn new(cfg: MagmaExecutorConfig<S>) -> Self {
         Self { cfg }
@@ -976,14 +1018,14 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         // run-to-completion path, byte-for-byte. Resumption is opt-out.
         let quantum = self.cfg.apply_quantum_secs.and_then(Quantum::from_secs);
         let Some(quantum) = quantum else {
-            return Ok(magma_apply::engine::run_plan_with_providers(plan, state, ctx).await);
+            return self.run_apply_at_once(plan, state, ctx).await;
         };
 
         // Only the DB-backed path can persist a frontier. Without a store
         // there is nowhere durable to put a cursor, so resumption would be a
         // lie — fall back to run-to-completion rather than pretend.
         let Some(store) = self.cfg.artifact_store.clone() else {
-            return Ok(magma_apply::engine::run_plan_with_providers(plan, state, ctx).await);
+            return self.run_apply_at_once(plan, state, ctx).await;
         };
 
         let sink = StoreCheckpointSink::new(
@@ -1026,7 +1068,7 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
             )
             .await;
 
-            match settle_cycle(
+            let settled = settle_cycle(
                 outcome,
                 state,
                 &frontier_backend,
@@ -1035,12 +1077,35 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
                 &self.cfg.template_name,
                 cycles,
             )
-            .await?
-            {
-                Settled::Done(outcome) => return Ok(outcome),
-                Settled::Continue(cursor) => carried = Some(cursor),
+            .await;
+            match settled {
+                Ok(Settled::Done(outcome)) => return Ok(outcome),
+                other if ctx.stop_raised() => {
+                    if let Err(e) = other {
+                        tracing::warn!(error = %e, "magma apply: stopped in order");
+                    }
+                    return Err(Error::Stopped);
+                }
+                Ok(Settled::Continue(cursor)) => carried = Some(cursor),
+                Err(e) => return Err(e),
             }
         }
+    }
+
+    async fn run_apply_at_once(
+        &self,
+        plan: &magma_types::Plan,
+        state: &mut magma_types::State,
+        ctx: &magma_apply::engine::ApplyContext,
+    ) -> Result<magma_apply::ApplyOutcome> {
+        let outcome = magma_apply::engine::run_plan_with_providers(plan, state, ctx).await;
+        if !ctx.stop_raised() {
+            return Ok(outcome);
+        }
+        magma_backend::Backend::write_state(&self.make_backend(), state)
+            .await
+            .map_err(|e| Error::MagmaExecution(format!("write state: {e}")))?;
+        Err(Error::Stopped)
     }
 
     fn bundle_checkpoint_path(work_dir: &Path) -> PathBuf {
@@ -2442,6 +2507,8 @@ where
             .with_provider_factory(self.provider_factory_for(None))
             .with_unplanned_replace(unplanned_replace_from(&self.cfg.provider_guard))
             .with_variables(variables);
+        ctx = stoppable(ctx, self.cfg.stop.as_ref(), &self.cfg.provider_guard);
+        let _sending = crate::executor::stopping::Sending::begin();
         // Forward each provider's ConfigureProvider value. Two sources,
         // merged per `build_provider_configs`:
         //   * rendered `provider "<name>" { .. }` blocks (the Ruby DSL's
@@ -2733,7 +2800,9 @@ where
         // per-resource delete failures collect into `outcome.failed` and flip
         // the TofuResult to an error below.
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
-            .with_provider_factory(native_provider_router());
+            .with_provider_factory(self.provider_factory_for(None));
+        ctx = stoppable(ctx, self.cfg.stop.as_ref(), &self.cfg.provider_guard);
+        let _sending = crate::executor::stopping::Sending::begin();
         // Provider creds: same two-source merge as apply
         // (`build_provider_configs`) — `spec.providerCredentials` base
         // (resolved from k8s Secrets) augmented by any rendered
@@ -2763,7 +2832,20 @@ where
             magma_apply::run_plan(&plan, &mut state)
                 .map_err(|e| Error::MagmaExecution(format!("structural destroy: {e}")))?
         } else {
-            magma_apply::engine::run_plan_with_providers(&plan, &mut state, &ctx).await
+            let sink = StateSink {
+                backend: &backend,
+                debounce: Debounce::new(DESTROY_SAVE_INTERVAL),
+            };
+            magma_apply::engine::run_plan_with_providers_resumable(
+                &plan,
+                &mut state,
+                &ctx,
+                None,
+                None,
+                Some(&sink),
+            )
+            .await
+            .into_outcome()
         };
         // Destroy emits no bundle, so there is no state+receipt atomicity
         // pairing here — the emptied state goes straight through the
@@ -2772,14 +2854,30 @@ where
             .await
             .map_err(|e| Error::MagmaExecution(format!("write state: {e}")))?;
 
-        let stdout = format!(
+        if ctx.stop_raised() && !state.resources.is_empty() {
+            return Err(Error::Stopped);
+        }
+        let redactor = self.redactor_for(self.load_config_routed(work_dir).await.ok().as_ref());
+        let failed_changes: Vec<_> = outcome
+            .failed
+            .iter()
+            .map(|f| crate::executor::tofu::FailedChangeRecord {
+                address: f.address.to_string(),
+                action: f.action.to_string(),
+                reason: redactor.text(&f.reason),
+            })
+            .collect();
+        let mut stdout = format!(
             "magma destroy: removed {} resources\n",
             outcome.applied.len()
         );
-        Ok(if outcome.failed.is_empty() {
+        for f in &failed_changes {
+            stdout.push_str(&format!("{} was not removed: {}\n", f.address, f.reason));
+        }
+        Ok(if failed_changes.is_empty() {
             ok_tofu_result(stdout, started)
         } else {
-            err_tofu_result(stdout, started)
+            err_tofu_result_with_failures(stdout, started, failed_changes)
         })
     }
 
@@ -3704,6 +3802,7 @@ mod tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             // Test fixtures use minimal Pangea shapes that omit
             // `terraform.required_providers`; preflight would
             // reject them. Production code paths use the
@@ -4933,6 +5032,7 @@ mod tests {
                 backend_shape: BackendShape::Magma,
                 plan_checkpoint: true,
                 apply_quantum_secs: None,
+                stop: None,
                 preflight_laws: false,
                 drift_policy: magma_drift::DriftPolicy::conservative_default(),
                 audit_log_path: None,
@@ -5007,6 +5107,7 @@ mod tests {
                 backend_shape: BackendShape::Magma,
                 plan_checkpoint: true,
                 apply_quantum_secs: None,
+                stop: None,
                 preflight_laws: false,
                 drift_policy: magma_drift::DriftPolicy::conservative_default(),
                 audit_log_path: None,
@@ -5125,6 +5226,7 @@ mod tests {
             backend_shape: BackendShape::Tofu,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: false,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,
@@ -5188,6 +5290,7 @@ mod tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: true, // production default
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,
@@ -5884,8 +5987,210 @@ mod provider_guard_tests {
             read_secs,
             idle_secs,
             refuse_unplanned_replace: false,
-            data_at_plan: true,
+            ..ProviderGuardConfig::default()
         }
+    }
+
+    struct Halting(Arc<tokio::sync::Notify>);
+
+    struct Halt(Arc<tokio::sync::Notify>);
+
+    #[async_trait]
+    impl magma_plugin::provider::ProviderStop for Halt {
+        async fn stop(&self) -> std::result::Result<(), ProviderError> {
+            self.0.notify_one();
+            Ok(())
+        }
+    }
+
+    #[async_trait]
+    impl Provider for Halting {
+        fn stopper(&self) -> Option<Arc<dyn magma_plugin::provider::ProviderStop>> {
+            Some(Arc::new(Halt(Arc::clone(&self.0))))
+        }
+        async fn get_schema(&mut self) -> std::result::Result<ProviderSchema, ProviderError> {
+            Scripted(Behaviour::Answer).get_schema().await
+        }
+        async fn configure(
+            &mut self,
+            _: &DynamicValue,
+            _: &str,
+        ) -> std::result::Result<(), ProviderError> {
+            Ok(())
+        }
+        async fn plan_resource_change(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+            proposed: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<ProviderChange, ProviderError> {
+            Ok(ProviderChange {
+                state: proposed.clone(),
+                requires_replace: Vec::new(),
+            })
+        }
+        async fn apply_resource_change(
+            &mut self,
+            _: &str,
+            prior: &DynamicValue,
+            planned: &DynamicValue,
+            _: &DynamicValue,
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            let asked = planned.to_json(&object_type()).unwrap();
+            let mut row = if asked.is_null() {
+                prior.to_json(&object_type()).unwrap()
+            } else {
+                asked.clone()
+            };
+            let name = row["name"].as_str().unwrap_or_default().to_string();
+            if name.contains("held") {
+                return Err(ProviderError::Transport("it still has a listener".into()));
+            }
+            if name.contains("slow") {
+                self.0.notified().await;
+            }
+            if asked.is_null() {
+                return Ok(planned.clone());
+            }
+            row["id"] = json!(format!("id-{name}"));
+            let made = DynamicValue::from_json(&row, &object_type()).unwrap();
+            if name.contains("slow") {
+                return Err(ProviderError::PartiallyApplied {
+                    diags: Vec::new(),
+                    state: Box::new(made),
+                });
+            }
+            Ok(made)
+        }
+        async fn read_resource(
+            &mut self,
+            _: &str,
+            current: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(Some(current.clone()))
+        }
+        async fn read_data_source(
+            &mut self,
+            _: &str,
+            _: &DynamicValue,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(None)
+        }
+        async fn import_resource_state(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<Option<DynamicValue>, ProviderError> {
+            Ok(None)
+        }
+        async fn upgrade_resource_state(
+            &mut self,
+            _: &str,
+            _: i64,
+            _: &[u8],
+        ) -> std::result::Result<DynamicValue, ProviderError> {
+            Err(ProviderError::NoNewState)
+        }
+    }
+
+    async fn halting(
+        names: &[&str],
+        in_order: bool,
+    ) -> (
+        MagmaExecutor<InMemoryStateBackend>,
+        tempfile::TempDir,
+        magma_apply::stop::Stopper,
+    ) {
+        let stops = Arc::new(tokio::sync::Notify::new());
+        let factory = RoutingProviderFactory::new().with_native("github", move || {
+            Box::new(Halting(Arc::clone(&stops))) as Box<dyn Provider>
+        });
+        let cfg = ProviderGuardConfig {
+            stop_in_order: in_order,
+            ..ProviderGuardConfig::default()
+        };
+        let (mut exec, dir) = seeded(names, cfg, Arc::new(factory)).await;
+        let stopper = magma_apply::stop::Stopper::default();
+        exec.cfg.stop = Some(stopper.signal());
+        (exec, dir, stopper)
+    }
+
+    async fn stopped_soon(stopper: &magma_apply::stop::Stopper) {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        stopper.raise();
+    }
+
+    #[tokio::test]
+    async fn a_failed_destroy_names_the_part_and_the_reason() {
+        let (exec, dir, _stopper) = halting(&["a_free", "b_held"], true).await;
+        let r = exec.destroy(dir.path(), true).await.unwrap();
+        assert!(!r.success);
+        assert!(r.stdout.contains("removed 1 resources"), "{}", r.stdout);
+        assert!(
+            r.stdout.contains("github_repository.b_held was not removed"),
+            "{}",
+            r.stdout
+        );
+        assert!(r.stdout.contains("it still has a listener"), "{}", r.stdout);
+        assert_eq!(r.failed_changes.len(), 1);
+        let left = names_in_state(&exec).await;
+        assert_eq!(left.keys().collect::<Vec<_>>(), ["b_held"]);
+    }
+
+    #[tokio::test]
+    async fn an_apply_that_is_stopped_saves_the_part_it_was_making() {
+        let (exec, dir, stopper) = halting(&["slow"], true).await;
+        seed_state(&exec, &[]).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let (applied, ()) = tokio::time::timeout(Duration::from_secs(30), async {
+            tokio::join!(exec.apply(dir.path(), None, true), stopped_soon(&stopper))
+        })
+        .await
+        .expect("a stop ends the apply");
+        assert!(matches!(applied, Err(Error::Stopped)), "{applied:?}");
+        assert_eq!(names_in_state(&exec).await.len(), 1);
+        let again = exec.plan(dir.path(), None, &[]).await.unwrap();
+        assert_eq!(again.exit_code, 0, "{}", again.stdout);
+    }
+
+    #[tokio::test]
+    async fn a_destroy_that_is_stopped_is_no_success_and_no_failure() {
+        let (exec, dir, stopper) = halting(&["a_slow", "b_slow"], true).await;
+        let (destroyed, ()) = tokio::time::timeout(Duration::from_secs(30), async {
+            tokio::join!(exec.destroy(dir.path(), true), stopped_soon(&stopper))
+        })
+        .await
+        .expect("a stop ends the destroy");
+        assert!(matches!(destroyed, Err(Error::Stopped)), "{destroyed:?}");
+        assert_eq!(names_in_state(&exec).await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_destroy_that_is_killed_has_saved_what_it_already_removed() {
+        let (exec, dir, _stopper) = halting(&["a_free", "b_slow"], true).await;
+        let killed = tokio::time::timeout(
+            Duration::from_secs(5),
+            exec.destroy(dir.path(), true),
+        )
+        .await;
+        assert!(killed.is_err(), "the second part never answers");
+        let left = names_in_state(&exec).await;
+        assert_eq!(left.keys().collect::<Vec<_>>(), ["b_slow"]);
+    }
+
+    #[tokio::test]
+    async fn with_the_orderly_stop_off_a_running_apply_is_left_alone() {
+        let (exec, dir, stopper) = halting(&["slow"], false).await;
+        seed_state(&exec, &[]).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        stopper.raise();
+        let held = tokio::time::timeout(
+            Duration::from_secs(3),
+            exec.apply(dir.path(), None, true),
+        )
+        .await;
+        assert!(held.is_err());
     }
 
     async fn seeded(
@@ -5902,6 +6207,7 @@ mod provider_guard_tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: false,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,
@@ -6339,6 +6645,7 @@ mod input_variable_tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: true,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,
@@ -6773,6 +7080,7 @@ mod proof_tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: false,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,

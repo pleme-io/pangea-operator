@@ -40,6 +40,9 @@ pub enum Error {
     #[error("Magma execution failed: {0}")]
     MagmaExecution(String),
 
+    #[error("stopped in order: the operator is shutting down, what was made is saved")]
+    Stopped,
+
     /// Packer execution error.
     #[error("Packer execution failed: {0}")]
     PackerExecution(String),
@@ -188,6 +191,7 @@ impl Error {
             | Error::Database(_)
             | Error::Timeout(_)
             | Error::LockFailed(_)
+            | Error::Stopped
             | Error::Io(_)
             | Error::PackerExecution(_)
             | Error::AmiTestFailed(_)
@@ -228,6 +232,7 @@ impl Error {
             Error::Compilation(_) => "compilation",
             Error::TofuExecution(_) => "tofu_execution",
             Error::MagmaExecution(_) => "magma_execution",
+            Error::Stopped => "stopped",
             Error::PackerExecution(_) => "packer_execution",
             Error::PackerManifest(_) => "packer_manifest",
             Error::AmiTestFailed(_) => "ami_test_failed",

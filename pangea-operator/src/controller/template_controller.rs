@@ -138,6 +138,9 @@ async fn run_lane(
             move |template, ctx| {
                 let state = Arc::clone(&ctx);
                 async move {
+                    if crate::executor::stopping::is_raised() {
+                        return Ok(Action::requeue(SHORT_REQUEUE_INTERVAL));
+                    }
                     let key = super::template::pass_registry::pass_key(
                         &template.namespace().unwrap_or_default(),
                         &template.name_any(),
@@ -929,6 +932,14 @@ async fn reconcile_template(
     // gating) and delegates the body work to phase handlers.
     let action = match dispatch_template_phase(current_phase, &template, &state).await {
         Ok(action) => action,
+        Err(Error::Stopped) => {
+            let _settling = crate::executor::stopping::Sending::begin();
+            info!(phase = %current_phase, "stopped in order; the next operator plans again");
+            if current_phase != Phase::Destroying {
+                update_phase(&template, Phase::Planning, &state).await?;
+            }
+            return Ok(Action::requeue(SHORT_REQUEUE_INTERVAL));
+        }
         Err(e) => {
             // HONEST FEEDBACK. A hard reconcile error otherwise escapes via `?`
             // to `error_policy`, which only WARN-logs + requeues — the CR status

@@ -967,10 +967,19 @@ async fn main() -> Result<()> {
     // measured ~11m plan + ~11m apply on pleme-io-opensource), and pure
     // latency for the far more common idle shutdown. It waits on the
     // admission budget now — see `drain` for the incident that motivated it.
+    let in_order = op_cfg.provider_guard.stop_in_order;
+    if in_order {
+        pangea_operator::executor::stopping::raise();
+    }
     let drain_budget = std::time::Duration::from_secs(op_cfg.reconcile.drain_max_wait_secs);
     let in_flight_budgets = state.workspace_budgets.clone();
     match pangea_operator::drain::await_in_flight(
-        move || in_flight_budgets.total_in_flight(),
+        move || {
+            pangea_operator::executor::stopping::awaited(
+                in_order,
+                in_flight_budgets.total_in_flight(),
+            )
+        },
         drain_budget,
         std::time::Duration::from_secs(1),
     )

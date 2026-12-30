@@ -115,6 +115,20 @@ pub struct ApplyResult {
     pub success: bool,
 }
 
+fn said(r: &TofuResult) -> String {
+    if r.success || r.stderr.is_empty() {
+        return r.stdout.clone();
+    }
+    if r.stdout.is_empty() {
+        return r.stderr.clone();
+    }
+    [r.stdout.as_str(), r.stderr.as_str()].join("\n")
+}
+
+fn failed_addresses(r: &TofuResult) -> Vec<String> {
+    r.failed_changes.iter().map(|f| f.address.clone()).collect()
+}
+
 /// Result of a `WorkspaceRunner::compile` call.
 ///
 /// Placeholder for slice 3 — today's controller compiles via the
@@ -302,7 +316,7 @@ impl WorkspaceRunner for TofuWorkspaceRunner {
         Ok(ApplyResult {
             artifact: None,
             failed: extract_failed_addresses_from_tofu(&r),
-            raw_stdout: r.stdout,
+            raw_stdout: said(&r),
             success: r.success,
         })
     }
@@ -326,7 +340,7 @@ impl WorkspaceRunner for TofuWorkspaceRunner {
         Ok(ApplyResult {
             artifact: None,
             failed: extract_failed_addresses_from_tofu(&r),
-            raw_stdout: r.stdout,
+            raw_stdout: said(&r),
             success: r.success,
         })
     }
@@ -490,8 +504,8 @@ impl WorkspaceRunner for MagmaWorkspaceRunner {
         };
         Ok(ApplyResult {
             artifact,
-            failed: Vec::new(), // magma surfaces failures via Error::MagmaExecution today
-            raw_stdout: r.stdout,
+            failed: failed_addresses(&r),
+            raw_stdout: said(&r),
             success: r.success,
         })
     }
@@ -511,8 +525,8 @@ impl WorkspaceRunner for MagmaWorkspaceRunner {
             .await?;
         Ok(ApplyResult {
             artifact: None,
-            failed: Vec::new(),
-            raw_stdout: r.stdout,
+            failed: failed_addresses(&r),
+            raw_stdout: said(&r),
             success: r.success,
         })
     }
@@ -764,6 +778,25 @@ mod tests {
         };
         let addrs = extract_failed_addresses_from_tofu(&r);
         assert_eq!(addrs, vec!["github_repository.foo".to_string()]);
+    }
+
+    #[test]
+    fn a_failure_keeps_its_text_whichever_stream_carried_it() {
+        let told = |success: bool, stdout: &str, stderr: &str| {
+            said(&TofuResult {
+                exit_code: i32::from(!success),
+                stdout: stdout.to_string(),
+                stderr: stderr.to_string(),
+                success,
+                duration: std::time::Duration::from_secs(1),
+                failed_changes: Vec::new(),
+                import_evidence: Default::default(),
+            })
+        };
+        assert_eq!(told(false, "", "refused"), "refused");
+        assert_eq!(told(false, "removed 0", "refused"), "removed 0\nrefused");
+        assert_eq!(told(false, "removed 0", ""), "removed 0");
+        assert_eq!(told(true, "removed 2", "a warning"), "removed 2");
     }
 
     #[test]

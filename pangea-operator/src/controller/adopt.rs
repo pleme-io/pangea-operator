@@ -799,6 +799,7 @@ mod tests {
             backend_shape: BackendShape::Magma,
             plan_checkpoint: true,
             apply_quantum_secs: None,
+            stop: None,
             preflight_laws: false,
             drift_policy: magma_drift::DriftPolicy::conservative_default(),
             audit_log_path: None,

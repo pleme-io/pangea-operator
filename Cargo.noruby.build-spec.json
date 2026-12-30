@@ -33929,15 +33929,15 @@
         "preBuild": "export CARGO_CRATE_NAME=lru;"
       }
     },
-    "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-apply",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34000,7 +34000,7 @@
         },
         {
           "name": "magma_attest",
-          "package_key": "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34010,7 +34010,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34020,7 +34020,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34030,7 +34030,7 @@
         },
         {
           "name": "magma_graph",
-          "package_key": "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34040,7 +34040,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34050,7 +34050,7 @@
         },
         {
           "name": "magma_plugin",
-          "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34060,7 +34060,7 @@
         },
         {
           "name": "magma_providers",
-          "package_key": "magma-providers-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-providers-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34070,7 +34070,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34080,7 +34080,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34318,15 +34318,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_apply;"
       }
     },
-    "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-attest",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34369,7 +34369,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34435,15 +34435,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_attest;"
       }
     },
-    "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-backend",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34464,7 +34464,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34474,7 +34474,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34608,15 +34608,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_backend;"
       }
     },
-    "magma-bundle-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-bundle-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-bundle",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34659,7 +34659,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34669,7 +34669,7 @@
         },
         {
           "name": "magma_drift",
-          "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34679,7 +34679,7 @@
         },
         {
           "name": "magma_fsm",
-          "package_key": "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34689,7 +34689,7 @@
         },
         {
           "name": "magma_stream",
-          "package_key": "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34699,7 +34699,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34813,15 +34813,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_bundle;"
       }
     },
-    "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-config",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34832,7 +34832,7 @@
       "runtime_dependencies": [
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34908,15 +34908,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_config;"
       }
     },
-    "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-converge",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -34979,7 +34979,7 @@
         },
         {
           "name": "magma_apply",
-          "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34989,7 +34989,7 @@
         },
         {
           "name": "magma_backend",
-          "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -34999,7 +34999,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35009,7 +35009,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35019,7 +35019,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35029,7 +35029,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35232,15 +35232,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_converge;"
       }
     },
-    "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-cty",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35302,15 +35302,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_cty;"
       }
     },
-    "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-drift",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35363,7 +35363,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35441,15 +35441,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_drift;"
       }
     },
-    "magma-flow-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-flow-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-flow",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35470,7 +35470,7 @@
         },
         {
           "name": "magma_backend",
-          "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35480,7 +35480,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35490,7 +35490,7 @@
         },
         {
           "name": "magma_pangea",
-          "package_key": "magma-pangea-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-pangea-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35500,7 +35500,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35510,7 +35510,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35655,15 +35655,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_flow;"
       }
     },
-    "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-fsm",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35686,7 +35686,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35752,15 +35752,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_fsm;"
       }
     },
-    "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-graph",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35771,7 +35771,7 @@
       "runtime_dependencies": [
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35837,15 +35837,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_graph;"
       }
     },
-    "magma-operator-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-operator-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-operator-backend",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -35866,7 +35866,7 @@
         },
         {
           "name": "magma_backend",
-          "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35876,7 +35876,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -35886,7 +35886,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36001,15 +36001,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_operator_backend;"
       }
     },
-    "magma-pangea-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-pangea-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-pangea",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [
         "default"
@@ -36032,7 +36032,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36042,7 +36042,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36052,7 +36052,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36062,7 +36062,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36220,15 +36220,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_pangea;"
       }
     },
-    "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-plan",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -36261,7 +36261,7 @@
         },
         {
           "name": "magma_attest",
-          "package_key": "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36271,7 +36271,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36281,7 +36281,7 @@
         },
         {
           "name": "magma_graph",
-          "package_key": "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36291,7 +36291,7 @@
         },
         {
           "name": "magma_plugin",
-          "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36301,7 +36301,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36311,7 +36311,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36472,15 +36472,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_plan;"
       }
     },
-    "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-plugin",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -36576,7 +36576,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36586,7 +36586,7 @@
         },
         {
           "name": "magma_protocol",
-          "package_key": "magma-protocol-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-protocol-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36596,7 +36596,7 @@
         },
         {
           "name": "magma_provider_api",
-          "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36606,7 +36606,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -36843,15 +36843,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_plugin;"
       }
     },
-    "magma-protocol-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-protocol-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-protocol",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37027,15 +37027,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_protocol;"
       }
     },
-    "magma-provider-alpaca-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-provider-alpaca-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-provider-alpaca",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37056,7 +37056,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37066,7 +37066,7 @@
         },
         {
           "name": "magma_provider_api",
-          "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37147,15 +37147,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_provider_alpaca;"
       }
     },
-    "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-provider-api",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37176,7 +37176,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37232,15 +37232,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_provider_api;"
       }
     },
-    "magma-provider-random-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-provider-random-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-provider-random",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37281,7 +37281,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37291,7 +37291,7 @@
         },
         {
           "name": "magma_provider_api",
-          "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37369,15 +37369,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_provider_random;"
       }
     },
-    "magma-provider-residue-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-provider-residue-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-provider-residue",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37440,7 +37440,7 @@
         },
         {
           "name": "magma_cty",
-          "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37450,7 +37450,7 @@
         },
         {
           "name": "magma_provider_api",
-          "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37562,15 +37562,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_provider_residue;"
       }
     },
-    "magma-providers-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-providers-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-providers",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37581,7 +37581,7 @@
       "runtime_dependencies": [
         {
           "name": "magma_plugin",
-          "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37591,7 +37591,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37700,15 +37700,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_providers;"
       }
     },
-    "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-state",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37751,7 +37751,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37873,15 +37873,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_state;"
       }
     },
-    "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-stream",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -37934,7 +37934,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -37944,7 +37944,7 @@
         },
         {
           "name": "magma_drift",
-          "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38065,15 +38065,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_stream;"
       }
     },
-    "magma-test-laws-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-test-laws-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-test-laws",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [
         "architecture-laws",
@@ -38090,7 +38090,7 @@
       "runtime_dependencies": [
         {
           "name": "magma_apply",
-          "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38100,7 +38100,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38110,7 +38110,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38120,7 +38120,7 @@
         },
         {
           "name": "magma_flow",
-          "package_key": "magma-flow-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-flow-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38130,7 +38130,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38140,7 +38140,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38150,7 +38150,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -38306,15 +38306,15 @@
         "preBuild": "export CARGO_CRATE_NAME=magma_test_laws;"
       }
     },
-    "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+    "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
       "name": "magma-types",
       "version": "0.1.49",
       "edition": "2024",
       "source": {
         "kind": "git",
         "url": "https://github.com/pleme-io/magma",
-        "rev": "4092e1e02f2cddcc8acb88939a82afc3c128ae70",
-        "sha256": "sha256-mQEjlb5j8joPo6FlyjEJo8ps6oylZpcRkIwG1OsfkoY="
+        "rev": "43cd1f72205898dd11dcdfcc14c38f71ad209747",
+        "sha256": "sha256-R/U9yPQG0WqgZ78qEwuHukvb8a9pDKNsRPTTMFAi92o="
       },
       "features": [],
       "proc_macro": false,
@@ -41008,9 +41008,9 @@
         "preBuild": "export CARGO_CRATE_NAME=ouroboros_macro;"
       }
     },
-    "pangea-cli-0.8.27": {
+    "pangea-cli-0.8.28": {
       "name": "pangea-cli",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41118,7 +41118,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.27",
+          "package_key": "pangea-leaf-0.8.28",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41257,7 +41257,7 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.27",
+            "version": "0.8.28",
             "rename": "pangea_leaf"
           }
         ],
@@ -41270,7 +41270,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-cli",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "crateRenames": {
           "cynic-codegen": [
@@ -41281,7 +41281,7 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.27",
+              "version": "0.8.28",
               "rename": "pangea_leaf"
             }
           ],
@@ -41297,9 +41297,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_cli;"
       }
     },
-    "pangea-leaf-0.8.27": {
+    "pangea-leaf-0.8.28": {
       "name": "pangea-leaf",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41407,7 +41407,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-leaf",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "crateRenames": {
           "shigoto-dag": [
@@ -41429,9 +41429,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_leaf;"
       }
     },
-    "pangea-operator-0.8.27": {
+    "pangea-operator-0.8.28": {
       "name": "pangea-operator",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41802,7 +41802,7 @@
         },
         {
           "name": "magma_apply",
-          "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41812,7 +41812,7 @@
         },
         {
           "name": "magma_backend",
-          "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41822,7 +41822,7 @@
         },
         {
           "name": "magma_bundle",
-          "package_key": "magma-bundle-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-bundle-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41832,7 +41832,7 @@
         },
         {
           "name": "magma_config",
-          "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41842,7 +41842,7 @@
         },
         {
           "name": "magma_converge",
-          "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41852,7 +41852,7 @@
         },
         {
           "name": "magma_drift",
-          "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41862,7 +41862,7 @@
         },
         {
           "name": "magma_fsm",
-          "package_key": "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41872,7 +41872,7 @@
         },
         {
           "name": "magma_operator_backend",
-          "package_key": "magma-operator-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-operator-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41882,7 +41882,7 @@
         },
         {
           "name": "magma_plan",
-          "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41892,7 +41892,7 @@
         },
         {
           "name": "magma_provider_alpaca",
-          "package_key": "magma-provider-alpaca-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-alpaca-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41902,7 +41902,7 @@
         },
         {
           "name": "magma_provider_random",
-          "package_key": "magma-provider-random-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-random-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41912,7 +41912,7 @@
         },
         {
           "name": "magma_provider_residue",
-          "package_key": "magma-provider-residue-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-provider-residue-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41922,7 +41922,7 @@
         },
         {
           "name": "magma_state",
-          "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41932,7 +41932,7 @@
         },
         {
           "name": "magma_stream",
-          "package_key": "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41942,7 +41942,7 @@
         },
         {
           "name": "magma_test_laws",
-          "package_key": "magma-test-laws-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-test-laws-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [
             "preflight"
@@ -41954,7 +41954,7 @@
         },
         {
           "name": "magma_types",
-          "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+          "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42011,7 +42011,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.27",
+          "package_key": "pangea-leaf-0.8.28",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42108,7 +42108,7 @@
         },
         {
           "name": "roles_anywhere",
-          "package_key": "roles-anywhere-0.8.27",
+          "package_key": "roles-anywhere-0.8.28",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42627,7 +42627,7 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.27",
+            "version": "0.8.28",
             "rename": "pangea_leaf"
           }
         ],
@@ -42645,7 +42645,7 @@
         ],
         "roles-anywhere": [
           {
-            "version": "0.8.27",
+            "version": "0.8.28",
             "rename": "roles_anywhere"
           }
         ],
@@ -42700,7 +42700,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "features": [
           "async-graphql",
@@ -42912,7 +42912,7 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.27",
+              "version": "0.8.28",
               "rename": "pangea_leaf"
             }
           ],
@@ -42930,7 +42930,7 @@
           ],
           "roles-anywhere": [
             {
-              "version": "0.8.27",
+              "version": "0.8.28",
               "rename": "roles_anywhere"
             }
           ],
@@ -42989,9 +42989,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator;"
       }
     },
-    "pangea-operator-mcp-0.8.27": {
+    "pangea-operator-mcp-0.8.28": {
       "name": "pangea-operator-mcp",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43184,7 +43184,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator-mcp",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "crateRenames": {
           "async-trait": [
@@ -43212,9 +43212,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator_mcp;"
       }
     },
-    "pangea-ruby-eval-0.8.27": {
+    "pangea-ruby-eval-0.8.28": {
       "name": "pangea-ruby-eval",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43330,7 +43330,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-ruby-eval",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "crateRenames": {
           "rb-sys": [
@@ -50261,9 +50261,9 @@
         "preBuild": "export CARGO_CRATE_NAME=rnix;"
       }
     },
-    "roles-anywhere-0.8.27": {
+    "roles-anywhere-0.8.28": {
       "name": "roles-anywhere",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -50350,7 +50350,7 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "roles-anywhere",
-        "version": "0.8.27",
+        "version": "0.8.28",
         "edition": "2021",
         "release": true,
         "libName": "roles_anywhere",
@@ -65927,13 +65927,13 @@
   "root_crate": "pangea-types-0.1.0",
   "workspace_members": [
     "pangea-types-0.1.0",
-    "pangea-leaf-0.8.27",
-    "pangea-operator-0.8.27",
+    "pangea-leaf-0.8.28",
+    "pangea-operator-0.8.28",
     "lava-ruby-0.1.0",
-    "pangea-ruby-eval-0.8.27",
-    "roles-anywhere-0.8.27",
-    "pangea-cli-0.8.27",
-    "pangea-operator-mcp-0.8.27"
+    "pangea-ruby-eval-0.8.28",
+    "roles-anywhere-0.8.28",
+    "pangea-cli-0.8.28",
+    "pangea-operator-mcp-0.8.28"
   ],
   "flake_metadata": {
     "lava-ruby": {
@@ -81703,7 +81703,7 @@
           "hashbrown"
         ]
       },
-      "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -81759,7 +81759,7 @@
           },
           {
             "name": "magma_attest",
-            "package_key": "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81769,7 +81769,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81779,7 +81779,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81789,7 +81789,7 @@
           },
           {
             "name": "magma_graph",
-            "package_key": "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81799,7 +81799,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81809,7 +81809,7 @@
           },
           {
             "name": "magma_plugin",
-            "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81819,7 +81819,7 @@
           },
           {
             "name": "magma_providers",
-            "package_key": "magma-providers-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-providers-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81829,7 +81829,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81839,7 +81839,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -81947,7 +81947,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -81983,7 +81983,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82027,7 +82027,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -82041,7 +82041,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82051,7 +82051,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82139,7 +82139,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-bundle-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-bundle-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -82175,7 +82175,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82185,7 +82185,7 @@
           },
           {
             "name": "magma_drift",
-            "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82195,7 +82195,7 @@
           },
           {
             "name": "magma_fsm",
-            "package_key": "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82205,7 +82205,7 @@
           },
           {
             "name": "magma_stream",
-            "package_key": "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82215,7 +82215,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82259,11 +82259,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82317,7 +82317,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -82373,7 +82373,7 @@
           },
           {
             "name": "magma_apply",
-            "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82383,7 +82383,7 @@
           },
           {
             "name": "magma_backend",
-            "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82393,7 +82393,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82403,7 +82403,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82413,7 +82413,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82423,7 +82423,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82508,7 +82508,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "rmpv",
@@ -82556,7 +82556,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -82602,7 +82602,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82646,7 +82646,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-flow-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-flow-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "hex",
@@ -82660,7 +82660,7 @@
           },
           {
             "name": "magma_backend",
-            "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82670,7 +82670,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82680,7 +82680,7 @@
           },
           {
             "name": "magma_pangea",
-            "package_key": "magma-pangea-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-pangea-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82690,7 +82690,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82700,7 +82700,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82775,7 +82775,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "chrono",
@@ -82791,7 +82791,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82835,11 +82835,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82883,7 +82883,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-operator-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-operator-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -82897,7 +82897,7 @@
           },
           {
             "name": "magma_backend",
-            "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82907,7 +82907,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82917,7 +82917,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82974,7 +82974,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-pangea-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-pangea-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -82988,7 +82988,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -82998,7 +82998,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83008,7 +83008,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83018,7 +83018,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83105,7 +83105,7 @@
           "default"
         ]
       },
-      "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83131,7 +83131,7 @@
           },
           {
             "name": "magma_attest",
-            "package_key": "magma-attest-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-attest-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83141,7 +83141,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83151,7 +83151,7 @@
           },
           {
             "name": "magma_graph",
-            "package_key": "magma-graph-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-graph-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83161,7 +83161,7 @@
           },
           {
             "name": "magma_plugin",
-            "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83171,7 +83171,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83181,7 +83181,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83248,7 +83248,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83337,7 +83337,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83347,7 +83347,7 @@
           },
           {
             "name": "magma_protocol",
-            "package_key": "magma-protocol-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-protocol-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83357,7 +83357,7 @@
           },
           {
             "name": "magma_provider_api",
-            "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83367,7 +83367,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83498,7 +83498,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-protocol-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-protocol-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "prost",
@@ -83600,7 +83600,7 @@
         ],
         "features": []
       },
-      "magma-provider-alpaca-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-provider-alpaca-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83614,7 +83614,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83624,7 +83624,7 @@
           },
           {
             "name": "magma_provider_api",
-            "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83659,7 +83659,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83673,7 +83673,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83695,7 +83695,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-provider-random-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-provider-random-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83729,7 +83729,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83739,7 +83739,7 @@
           },
           {
             "name": "magma_provider_api",
-            "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83771,7 +83771,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-provider-residue-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-provider-residue-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -83827,7 +83827,7 @@
           },
           {
             "name": "magma_cty",
-            "package_key": "magma-cty-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-cty-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83837,7 +83837,7 @@
           },
           {
             "name": "magma_provider_api",
-            "package_key": "magma-provider-api-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-api-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83903,11 +83903,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-providers-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-providers-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "magma_plugin",
-            "package_key": "magma-plugin-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plugin-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83917,7 +83917,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83992,7 +83992,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -84028,7 +84028,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84116,7 +84116,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "async_trait",
@@ -84162,7 +84162,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84172,7 +84172,7 @@
           },
           {
             "name": "magma_drift",
-            "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84247,11 +84247,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "magma-test-laws-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-test-laws-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "magma_apply",
-            "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84261,7 +84261,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84271,7 +84271,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84281,7 +84281,7 @@
           },
           {
             "name": "magma_flow",
-            "package_key": "magma-flow-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-flow-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84291,7 +84291,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84301,7 +84301,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84311,7 +84311,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -84372,7 +84372,7 @@
           "workspace-laws"
         ]
       },
-      "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70": {
+      "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747": {
         "runtime_dependencies": [
           {
             "name": "chrono",
@@ -85490,7 +85490,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.8.27": {
+      "pangea-cli-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -85582,7 +85582,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.27",
+            "package_key": "pangea-leaf-0.8.28",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -85714,7 +85714,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.8.27": {
+      "pangea-leaf-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -85794,7 +85794,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.8.27": {
+      "pangea-operator-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86138,7 +86138,7 @@
           },
           {
             "name": "magma_apply",
-            "package_key": "magma-apply-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-apply-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86148,7 +86148,7 @@
           },
           {
             "name": "magma_backend",
-            "package_key": "magma-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86158,7 +86158,7 @@
           },
           {
             "name": "magma_bundle",
-            "package_key": "magma-bundle-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-bundle-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86168,7 +86168,7 @@
           },
           {
             "name": "magma_config",
-            "package_key": "magma-config-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-config-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86178,7 +86178,7 @@
           },
           {
             "name": "magma_converge",
-            "package_key": "magma-converge-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-converge-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86188,7 +86188,7 @@
           },
           {
             "name": "magma_drift",
-            "package_key": "magma-drift-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-drift-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86198,7 +86198,7 @@
           },
           {
             "name": "magma_fsm",
-            "package_key": "magma-fsm-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-fsm-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86208,7 +86208,7 @@
           },
           {
             "name": "magma_operator_backend",
-            "package_key": "magma-operator-backend-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-operator-backend-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86218,7 +86218,7 @@
           },
           {
             "name": "magma_plan",
-            "package_key": "magma-plan-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-plan-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86228,7 +86228,7 @@
           },
           {
             "name": "magma_provider_alpaca",
-            "package_key": "magma-provider-alpaca-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-alpaca-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86238,7 +86238,7 @@
           },
           {
             "name": "magma_provider_random",
-            "package_key": "magma-provider-random-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-random-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86248,7 +86248,7 @@
           },
           {
             "name": "magma_provider_residue",
-            "package_key": "magma-provider-residue-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-provider-residue-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86258,7 +86258,7 @@
           },
           {
             "name": "magma_state",
-            "package_key": "magma-state-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-state-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86268,7 +86268,7 @@
           },
           {
             "name": "magma_stream",
-            "package_key": "magma-stream-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-stream-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86278,7 +86278,7 @@
           },
           {
             "name": "magma_test_laws",
-            "package_key": "magma-test-laws-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-test-laws-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [
               "preflight"
@@ -86290,7 +86290,7 @@
           },
           {
             "name": "magma_types",
-            "package_key": "magma-types-0.1.49-4092e1e02f2cddcc8acb88939a82afc3c128ae70",
+            "package_key": "magma-types-0.1.49-43cd1f72205898dd11dcdfcc14c38f71ad209747",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86347,7 +86347,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.27",
+            "package_key": "pangea-leaf-0.8.28",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86444,7 +86444,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.8.27",
+            "package_key": "roles-anywhere-0.8.28",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86772,7 +86772,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.8.27": {
+      "pangea-operator-mcp-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86926,7 +86926,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.8.27": {
+      "pangea-ruby-eval-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -90307,7 +90307,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.8.27": {
+      "roles-anywhere-0.8.28": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -106484,14 +106484,14 @@
       }
     }
   },
-  "cargo_lock_sha256": "bce48afd2a0a18f3f11f21341400ecaab52d777fa115008caaff0351e5f19c9d",
+  "cargo_lock_sha256": "4ee42de675ec87bf8be5852c09dbb1ca078b78b26bf5c9c6789fafae666b0b58",
   "manifest_sha256": {
-    "Cargo.toml": "e95cf8ce3d2f41032842e8bdca01997064bb211b25ead43fd8cef23f5bd5accf",
+    "Cargo.toml": "971f45ba92a204c9ed259b750c168aed5592a5801d035427dc2fd44faa9a3896",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "82ee3bf1a3b72b2565436baca25dad35bef1cd508ff0d4df757e826480610be4",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
     "pangea-operator-mcp/Cargo.toml": "72a01f5815a03b1c418697a985ede13816d4f5aec385332ec436e2155713dea8",
-    "pangea-operator/Cargo.toml": "e212b9516bc4dfcfda432c5dc2163001512258b226c0863e1dfa44fcd2f69eda",
+    "pangea-operator/Cargo.toml": "8acb8c5096f41dfbe4f8993363c6d0848d2dd9a1c99a02573b270e3731dfd71c",
     "pangea-ruby-eval/Cargo.toml": "a65712c95619fda84a8cebaa9f887919acf4e71f4125f085797dfaf478eb380a",
     "pangea-types/Cargo.toml": "bba5d0bee1d04b3ddaefa9f7234a1e5a11e3388dd89e62a3deb4a91b66cd4abc",
     "roles-anywhere/Cargo.toml": "82d3c7379682699c55a98bced056af9bf0a853f9c0248e674b729d72007bea5a"
