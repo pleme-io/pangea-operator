@@ -376,6 +376,8 @@
                   rev = "v${version}";
                   inherit hash;
                 };
+                # A source with a vendor tree of its own would hide the raised modules.
+                postPatch = "rm -rf vendor";
                 vendorHash = lib.fakeHash;
                 subPackages = [ "." ];
                 doCheck = false;
@@ -389,12 +391,12 @@
         google = cloudProviderFor "google" {
           version = "8.12.0";
           hash = "sha256-moZJ4K6zqzgebOVBT5eKkDn4kS56AXzeUSVCo3SJ/+M=";
-          vendorHash = lib.fakeHash;
+          vendorHash = "sha256-rrJ93wlmnPNGdwQ1qSt3rQFEfO+Qy518Wl7PyqTGHKw=";
         };
         azurerm = cloudProviderFor "azurerm" {
           version = "5.16.0";
           hash = "sha256-fOfFh0OqmN/h9gZJL1kWRbmupIoPXlVslMPAvfsGU9E=";
-          vendorHash = lib.fakeHash;
+          vendorHash = "sha256-A6tutNVYoDO+scLsAmDa8zhdY33iaP9+tFhSz1IRJ5c=";
         };
       };
 
