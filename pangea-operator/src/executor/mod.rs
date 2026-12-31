@@ -17,6 +17,7 @@ pub mod plan_change;
 pub mod policy;
 pub mod provider_guard;
 pub mod recording;
+pub mod sensitive_outputs;
 pub mod stopping;
 mod tofu;
 pub mod variable_resolver;

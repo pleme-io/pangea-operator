@@ -4734,9 +4734,16 @@ async fn handle_applying(
         // fail the reconcile (apply already succeeded).
         if !template.spec.output_bindings.is_empty() {
             let outs_map = outputs.unwrap_or_default();
+            let sensitive = crate::controller::template::outputs::read_bound_sensitive(
+                template,
+                &executor,
+                &workspace.path,
+            )
+            .await;
             let results = crate::controller::template::output_bindings::apply_output_bindings(
                 template,
                 &outs_map,
+                &sensitive,
                 &state.client,
             )
             .await;
@@ -4759,6 +4766,9 @@ async fn handle_applying(
                     } => "published",
                     crate::controller::template::output_bindings::PublishStatus::OutputMissing => {
                         "output_missing"
+                    }
+                    crate::controller::template::output_bindings::PublishStatus::Withheld => {
+                        "withheld"
                     }
                     crate::controller::template::output_bindings::PublishStatus::Errored(_) => {
                         "errored"

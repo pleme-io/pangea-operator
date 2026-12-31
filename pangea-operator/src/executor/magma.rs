@@ -79,6 +79,7 @@ use crate::backend::state_backend::StateBackend;
 use crate::error::{Error, Result};
 use crate::executor::iac_executor::{IacExecutor, ProofPlan};
 use crate::executor::plan_change::PlannedChange;
+use crate::executor::sensitive_outputs::SensitiveOutputs;
 use crate::executor::tofu::TofuResult;
 
 /// Which providers this operator serves IN-PROCESS, and which still fall
@@ -2080,33 +2081,22 @@ pub(crate) fn planned_changes_from_magma_plan(
         .collect()
 }
 
-pub(crate) fn declared_outputs(
-    cfg: &magma_config::Config,
+fn resolved_outputs<'a>(
+    cfg: &'a magma_config::Config,
     state: &magma_types::State,
-) -> std::result::Result<serde_json::Map<String, serde_json::Value>, Vec<String>> {
+) -> std::result::Result<Vec<(&'a String, bool, serde_json::Value)>, Vec<String>> {
     let mut map = magma_config::state_resolution_map(state);
     if let Ok(values) = cfg.variable_values() {
         magma_config::insert_variables_into_resolution_map(&mut map, &values);
     }
     let mut names: Vec<&String> = cfg.outputs.keys().collect();
     names.sort();
-    let mut outputs = serde_json::Map::new();
+    let mut outputs = Vec::new();
     let mut unresolved = Vec::new();
     for name in names {
         let decl = &cfg.outputs[name];
         match magma_config::resolve_config(&decl.value, &map) {
-            Ok(_) if decl.sensitive => {
-                outputs.insert(
-                    name.clone(),
-                    serde_json::json!({ "value": null, "sensitive": true }),
-                );
-            }
-            Ok(value) => {
-                outputs.insert(
-                    name.clone(),
-                    serde_json::json!({ "value": value, "sensitive": false }),
-                );
-            }
+            Ok(value) => outputs.push((name, decl.sensitive, value)),
             Err(_) => unresolved.push(name.clone()),
         }
     }
@@ -2115,6 +2105,34 @@ pub(crate) fn declared_outputs(
     } else {
         Err(unresolved)
     }
+}
+
+pub(crate) fn declared_outputs(
+    cfg: &magma_config::Config,
+    state: &magma_types::State,
+) -> std::result::Result<serde_json::Map<String, serde_json::Value>, Vec<String>> {
+    Ok(resolved_outputs(cfg, state)?
+        .into_iter()
+        .map(|(name, sensitive, value)| {
+            let shown = if sensitive { serde_json::Value::Null } else { value };
+            (
+                name.clone(),
+                serde_json::json!({ "value": shown, "sensitive": sensitive }),
+            )
+        })
+        .collect())
+}
+
+pub(crate) fn declared_sensitive_outputs(
+    cfg: &magma_config::Config,
+    state: &magma_types::State,
+    names: &std::collections::BTreeSet<String>,
+) -> std::result::Result<SensitiveOutputs, Vec<String>> {
+    Ok(resolved_outputs(cfg, state)?
+        .into_iter()
+        .filter(|(name, sensitive, _)| *sensitive && names.contains(*name))
+        .map(|(name, _, value)| (name.clone(), value))
+        .collect())
 }
 
 /// An empty state — the fallback when the pre-apply state read fails.
@@ -3128,6 +3146,28 @@ where
         let stdout = serde_json::to_string_pretty(&serde_json::Value::Object(outputs))
             .map_err(|e| Error::MagmaExecution(format!("encode outputs: {e}")))?;
         Ok(ok_tofu_result(stdout, started))
+    }
+
+    async fn sensitive_outputs(
+        &self,
+        work_dir: &Path,
+        names: &std::collections::BTreeSet<String>,
+    ) -> Result<SensitiveOutputs> {
+        if !self.cfg.declared_outputs || names.is_empty() {
+            return Ok(SensitiveOutputs::default());
+        }
+        let backend = self.make_backend();
+        self.ensure_state_table().await?;
+        let state = magma_backend::Backend::read_state(&backend)
+            .await
+            .map_err(|e| Error::MagmaExecution(format!("read state: {e}")))?;
+        let cfg = self.load_config_routed(work_dir).await?;
+        declared_sensitive_outputs(&cfg, &state, names).map_err(|unresolved| {
+            Error::MagmaExecution(format!(
+                "declared outputs do not resolve against state: {}",
+                unresolved.join(", ")
+            ))
+        })
     }
 
     async fn refresh(&self, _work_dir: &Path) -> Result<TofuResult> {
@@ -4145,6 +4185,45 @@ mod tests {
         assert!(!out.stdout.contains("mexec"), "{}", out.stdout);
         let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
         assert_eq!(v["role_name"]["sensitive"], json!(true));
+    }
+
+    #[tokio::test]
+    async fn a_sensitive_declared_output_is_read_by_name_alone() {
+        let names = |n: &[&str]| {
+            n.iter()
+                .map(|s| (*s).to_string())
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        render_workspace(
+            tmp.path(),
+            &outputs_workspace(json!({
+                "secret_name": { "value": "${aws_iam_role.node.name}", "sensitive": true },
+                "other_secret": { "value": "x-${aws_iam_role.node.name}", "sensitive": true },
+                "open_name": { "value": "${aws_iam_role.node.name}" },
+            })),
+        )
+        .await;
+        let exec = MagmaExecutor::new(MagmaExecutorConfig {
+            declared_outputs: true,
+            ..fixture_config()
+        });
+        applied_then_clean(&exec, tmp.path()).await;
+
+        let held = exec
+            .sensitive_outputs(tmp.path(), &names(&["secret_name", "open_name", "absent"]))
+            .await
+            .unwrap();
+        assert_eq!(held.get("secret_name"), Some(&json!("mexec")));
+        assert_eq!(held.get("other_secret"), None);
+        assert_eq!(held.get("open_name"), None);
+        assert_eq!(held.get("absent"), None);
+        assert!(!format!("{held:?}").contains("mexec"));
+        assert!(exec
+            .sensitive_outputs(tmp.path(), &names(&[]))
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]
