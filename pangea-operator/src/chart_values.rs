@@ -323,7 +323,7 @@ fn default_shared_buffers() -> String {
 }
 
 fn default_max_connections() -> u32 {
-    20
+    40
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1152,7 +1152,17 @@ mod tests {
         assert_eq!(d.storage.size, "1Gi");
         assert!(d.storage.storage_class.is_empty());
         assert_eq!(d.postgresql.shared_buffers, "32MB");
-        assert_eq!(d.postgresql.max_connections, 20);
+        assert_eq!(d.postgresql.max_connections, 40);
+        let c = <crate::config::OperatorConfig as shikumi::TieredConfig>::prescribed_default();
+        let reserved_for_superusers = 3;
+        let readiness = 1;
+        assert!(
+            d.postgresql.max_connections as usize
+                >= c.reconcile.workers
+                    + c.database.pool_max_connections as usize
+                    + readiness
+                    + reserved_for_superusers
+        );
         assert!(d.external.host.is_empty());
         assert_eq!(d.external.port, 5432);
         assert_eq!(d.external.secret_ref.user_key, "username");

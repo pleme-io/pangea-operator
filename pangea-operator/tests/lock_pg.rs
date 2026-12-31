@@ -113,3 +113,51 @@ async fn held_locks_take_no_connection_from_the_pool() {
         g.release().await.unwrap();
     }
 }
+
+const HOLDER: &str = "PANGEA_TEST_HOLD_A_LOCK";
+
+#[tokio::test]
+async fn holder_of_a_lock_until_it_is_killed() {
+    if std::env::var(HOLDER).is_err() {
+        return;
+    }
+    let (_pool, locks) = locks(2).await.unwrap();
+    let _held = locks
+        .try_acquire("pangea_lk", "killed", "holder")
+        .await
+        .unwrap();
+    println!("HELD");
+    tokio::time::sleep(Duration::from_secs(120)).await;
+}
+
+#[tokio::test]
+async fn a_killed_process_frees_its_lock() {
+    use std::io::BufRead;
+
+    let Some((_pool, locks)) = locks(2).await else {
+        return;
+    };
+    let mut holder = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "holder_of_a_lock_until_it_is_killed",
+            "--nocapture",
+        ])
+        .env(HOLDER, "1")
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = std::io::BufReader::new(holder.stdout.take().unwrap()).lines();
+    assert!(said.any(|l| l.unwrap().contains("HELD")));
+    assert!(is_contended(
+        locks.try_acquire("pangea_lk", "killed", "next").await
+    ));
+
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    let next = locks
+        .acquire_with_timeout("pangea_lk", "killed", "next", 10)
+        .await
+        .unwrap();
+    next.release().await.unwrap();
+}
