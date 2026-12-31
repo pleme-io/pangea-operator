@@ -483,6 +483,51 @@ fn refuse_incomplete_login(
     )))
 }
 
+/// A sign-in that holds no key: the file says how a projected token is exchanged. What the
+/// Secret holds is never part of the message.
+fn refuse_stored_google_key(
+    secret: &str,
+    data: Option<&BTreeMap<String, ByteString>>,
+) -> Result<()> {
+    let refused = |why: &str| {
+        Err(Error::Config(format!(
+            "providerCredentials.google is keyless, and secret {secret} {why}"
+        )))
+    };
+    let held = data.and_then(|d| first_present(d, &["credentials", "GOOGLE_CREDENTIALS"]));
+    let Some(Ok(held)) = held.map(|v| serde_json::from_str::<serde_json::Value>(&v)) else {
+        return refused("holds no credentials in JSON");
+    };
+    if held["type"] != "external_account" {
+        return refused("holds a stored key, not an external_account file");
+    }
+    let file = held["credential_source"]["file"].as_str().unwrap_or_default();
+    if !file.starts_with('/') {
+        return refused("takes its token from something else than a file");
+    }
+    Ok(())
+}
+
+/// The sign-in of `azurerm`: each run starts the provider anew, and it reads the token then.
+fn azure_config_object(azure: &crate::crd::AzureCredentials) -> Result<serde_json::Value> {
+    let there = std::fs::metadata(&azure.token_file).is_ok_and(|m| m.len() > 0);
+    if !there {
+        return Err(Error::Config(format!(
+            "providerCredentials.azurerm.tokenFile {} holds no token in the operator's pod",
+            azure.token_file
+        )));
+    }
+    Ok(serde_json::json!({
+        "use_oidc": true,
+        "use_cli": false,
+        "use_msi": false,
+        "client_id": azure.client_id,
+        "tenant_id": azure.tenant_id,
+        "subscription_id": azure.subscription_id,
+        "oidc_token_file_path": azure.token_file,
+    }))
+}
+
 fn provider_config_object(
     kind: ProviderKind,
     data: &BTreeMap<String, ByteString>,
@@ -703,7 +748,7 @@ fn provider_config_object(
             obj.insert("token".to_string(), serde_json::Value::String(token));
             Some(serde_json::Value::Object(obj))
         }
-        ProviderKind::OnePassword => None,
+        ProviderKind::OnePassword | ProviderKind::Azurerm => None,
         ProviderKind::Akeyless => {
             let access_id = first_present(data, &["access_id", "AKEYLESS_ACCESS_ID"])?;
             let access_key = first_present(data, &["access_key", "AKEYLESS_ACCESS_KEY"])?;
@@ -883,8 +928,11 @@ pub(crate) async fn source_google_credentials(
 }
 
 pub fn refuse_wrong_login(creds: &crate::crd::ProviderCredentials) -> Result<()> {
-    match creds.aws.as_ref().and_then(crate::crd::AwsCredentials::refusal) {
-        Some(why) => Err(Error::Config(why.to_string())),
+    if let Some(why) = creds.aws.as_ref().and_then(crate::crd::AwsCredentials::refusal) {
+        return Err(Error::Config(why.to_string()));
+    }
+    match creds.azurerm.as_ref().and_then(crate::crd::AzureCredentials::refusal) {
+        Some(why) => Err(Error::Config(format!("providerCredentials.{why}"))),
         None => Ok(()),
     }
 }
@@ -986,6 +1034,10 @@ pub async fn resolve_provider_configs(
             .map_err(|e| Error::secret_read(e, ns.to_string(), sref.name.clone()))?;
 
         refuse_incomplete_login(kind, &format!("{ns}/{}", sref.name), secret.data.as_ref())?;
+        if kind == ProviderKind::Google && provider_creds.google.as_ref().is_some_and(|g| g.keyless)
+        {
+            refuse_stored_google_key(&format!("{ns}/{}", sref.name), secret.data.as_ref())?;
+        }
         let Some(data) = secret.data.as_ref() else {
             // No data block — nothing to forward for this provider.
             // The provider's pod-env fallback still applies.
@@ -1026,6 +1078,13 @@ pub async fn resolve_provider_configs(
     {
         let obj = resolve_eks_kubernetes(eks, provider_creds, &default_ns, state).await?;
         out.insert(ProviderKind::Kubernetes.name().to_string(), obj);
+    }
+
+    if let Some(azure) = &provider_creds.azurerm {
+        out.insert(
+            ProviderKind::Azurerm.name().to_string(),
+            azure_config_object(azure)?,
+        );
     }
 
     if provider_creds.aws.is_some() {
@@ -1548,6 +1607,98 @@ mod tests {
     fn google_without_credentials_yields_none() {
         let d = data(&[("project", "p1"), ("region", "us-central1")]);
         assert!(provider_config_object(ProviderKind::Google, &d, None).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_keyless_google_login_takes_a_federated_file_and_no_stored_key() {
+        use super::super::test_rig;
+        let creds = serde_json::json!({"google": {"secretRef": {"name": "g"}, "keyless": true}});
+        let login: crate::crd::ProviderCredentials = serde_json::from_value(creds.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&login).unwrap(), creds);
+        let t = test_rig::by_reference();
+        let dir = tempfile::tempdir().unwrap();
+        let federated = r#"{"type":"external_account","credential_source":{"file":"/var/run/t"}}"#;
+        let stored = r#"{"type":"service_account","private_key":"pk-81-in-no-output"}"#;
+        let run = r#"{"type":"external_account","credential_source":{"executable":{"command":"x"}}}"#;
+
+        let server =
+            test_rig::whole_secret("g", serde_json::json!({"credentials": federated})).await;
+        let state = test_rig::state(&server, dir.path()).await;
+        let configs = resolve_provider_configs(&login, &t, &state).await.unwrap();
+        assert_eq!(configs["google"]["credentials"], federated);
+
+        for (held, why) in [
+            (serde_json::json!({"credentials": stored}), "stored key"),
+            (serde_json::json!({"credentials": run}), "something else than a file"),
+            (serde_json::json!({"credentials": "pk-81"}), "no credentials in JSON"),
+            (serde_json::json!({}), "no credentials in JSON"),
+        ] {
+            let server = test_rig::whole_secret("g", held).await;
+            let state = test_rig::state(&server, dir.path()).await;
+            let e = resolve_provider_configs(&login, &t, &state)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains(why) && e.contains("secret apps/g"), "{e}");
+            assert!(!e.contains("pk-81"), "{e}");
+        }
+
+        let kept: crate::crd::ProviderCredentials =
+            serde_json::from_value(serde_json::json!({"google": {"secretRef": {"name": "g"}}}))
+                .unwrap();
+        let server = test_rig::whole_secret("g", serde_json::json!({"credentials": stored})).await;
+        let state = test_rig::state(&server, dir.path()).await;
+        assert!(resolve_provider_configs(&kept, &t, &state).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn azure_signs_in_with_a_projected_token_and_has_no_place_for_a_key() {
+        use super::super::test_rig;
+        let id = "0a1b2c3d-0000-4000-8000-0123456789ab";
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("token");
+        let login = |file: &str, client: &str| {
+            serde_json::json!({"azurerm": {
+                "clientId": client, "tenantId": id, "subscriptionId": id, "tokenFile": file
+            }})
+        };
+        let of = |v: serde_json::Value| {
+            serde_json::from_value::<crate::crd::ProviderCredentials>(v).unwrap()
+        };
+        let path = file.to_str().unwrap();
+        let t = test_rig::by_reference();
+        let server = test_rig::whole_secret("unused", serde_json::json!({})).await;
+        let state = test_rig::state(&server, dir.path()).await;
+        let e = resolve_provider_configs(&of(login(path, id)), &t, &state)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("tokenFile") && e.contains("holds no token"), "{e}");
+
+        std::fs::write(&file, "tok-81-in-no-config").unwrap();
+        let creds = of(login(path, id));
+        let configs = resolve_provider_configs(&creds, &t, &state).await.unwrap();
+        let body = serde_json::json!({"features": [{}]});
+        let whole = merge_provider_config(&configs["azurerm"], Some(&body));
+        assert_eq!(whole["oidc_token_file_path"], path);
+        assert_eq!(
+            (&whole["use_oidc"], &whole["use_cli"], &whole["use_msi"]),
+            (&true.into(), &false.into(), &false.into())
+        );
+        assert_eq!(whole["features"], serde_json::json!([{}]));
+        assert!(!whole.to_string().contains("tok-81"));
+
+        for (bad, field) in [(login(path, "me"), "clientId"), (login("token", id), "tokenFile")] {
+            let e = resolve_provider_configs(&of(bad), &t, &state)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains(field), "{e}");
+        }
+        let mut with_key = login(path, id);
+        with_key["azurerm"]["clientSecret"] = "x".into();
+        let configs = resolve_provider_configs(&of(with_key), &t, &state).await.unwrap();
+        assert!(configs["azurerm"].get("client_secret").is_none());
     }
 
     #[tokio::test]

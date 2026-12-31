@@ -37,7 +37,7 @@ pub use architecture_gem::{
     FailureEscalation, PhaseTimeoutPolicy, ReactiveAction, ReactivePolicy, VerifiedBlockedPolicy,
 };
 pub use infrastructure_template::{
-    ActionDistribution, AlpacaCredentials, RabbitMQCredentials, AwsCredentialSource, AwsCredentials, AwsRolesAnywhere, AwsWebIdentity, BundleRef, DestroyLatch, DestroyPlan,
+    ActionDistribution, AlpacaCredentials, AzureCredentials, RabbitMQCredentials, AwsCredentialSource, AwsCredentials, AwsRolesAnywhere, AwsWebIdentity, BundleRef, DestroyLatch, DestroyPlan,
     CloudflareCredentials, ComplianceStatus, Condition, ConfigMapRef, ConflictKind,
     ConflictResolution, ConflictResolutionPolicy, ConflictRule, CycleSummary, Dialect, DriftAction,
     DriftDetail, GitHubCredentials, GitRepositoryRef, ImportPolicy, InfrastructureTemplate,

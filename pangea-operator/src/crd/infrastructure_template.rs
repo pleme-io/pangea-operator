@@ -1160,6 +1160,12 @@ pub struct ProviderCredentials {
         description = "RabbitMQ management login. Operator-side authority: the referenced Secret holds `username` and `password` (or `RABBITMQ_USERNAME` and `RABBITMQ_PASSWORD`), resolved into the `rabbitmq` provider's configure object; both are required, and a missing one refuses the template by name. The endpoint is declared in the rendered `provider.rabbitmq.endpoint`, never in the Secret."
     )]
     pub rabbitmq: Option<RabbitMQCredentials>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Azure sign-in for the `azurerm` provider (magma executor), by workload identity federation alone: the provider exchanges the projected token in `tokenFile` for a session of the application `clientId`. There is no field for a client secret or a certificate, so no stored key can be used."
+    )]
+    pub azurerm: Option<AzureCredentials>,
 }
 
 /// Typed identifier for each provider known to the operator.
@@ -1190,6 +1196,7 @@ pub enum ProviderKind {
     Kubernetes,
     Alpaca,
     RabbitMQ,
+    Azurerm,
 }
 
 impl ProviderKind {
@@ -1212,6 +1219,7 @@ impl ProviderKind {
             ProviderKind::Kubernetes => "kubernetes",
             ProviderKind::Alpaca => "alpaca",
             ProviderKind::RabbitMQ => "rabbitmq",
+            ProviderKind::Azurerm => "azurerm",
         }
     }
 
@@ -1293,6 +1301,7 @@ impl ProviderKind {
             ProviderKind::Kubernetes => true,
             ProviderKind::Alpaca => true,
             ProviderKind::RabbitMQ => true,
+            ProviderKind::Azurerm => true,
         }
     }
 }
@@ -1328,6 +1337,8 @@ impl ProviderCredentials {
             kubernetes,
             alpaca,
             rabbitmq,
+            // Holds no Secret at all: `resolve_provider_configs` reads it by itself.
+            azurerm: _,
         } = self;
 
         let mut out = Vec::new();
@@ -1951,8 +1962,48 @@ pub struct DiscordCredentials {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GoogleCredentials {
-    /// Secret containing the service-account key JSON and optional defaults.
+    /// Secret containing the credentials JSON (a service-account key, or an `external_account` file of workload identity federation) and optional defaults.
     pub secret_ref: SecretRef,
+
+    /// Refuse anything but workload identity federation: the JSON has to be of type `external_account` and take its token from a file. Off by default, so a stored key keeps working where one is used.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keyless: bool,
+}
+
+/// Azure sign-in without a stored key. Neither field is a secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AzureCredentials {
+    /// Id of the application or managed identity that trusts the token.
+    pub client_id: String,
+    /// Id of its directory.
+    pub tenant_id: String,
+    /// Id of the subscription the provider works in.
+    pub subscription_id: String,
+    /// Absolute path of the projected service-account token, whose audience is `api://AzureADTokenExchange`.
+    pub token_file: String,
+}
+
+impl AzureCredentials {
+    /// Why this sign-in cannot be used, by the name of the field.
+    pub fn refusal(&self) -> Option<String> {
+        let uuid = |v: &str| {
+            let parts: Vec<&str> = v.split('-').collect();
+            parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
+                && parts.concat().chars().all(|c| c.is_ascii_hexdigit())
+        };
+        for (name, v) in [
+            ("clientId", &self.client_id),
+            ("tenantId", &self.tenant_id),
+            ("subscriptionId", &self.subscription_id),
+        ] {
+            if !uuid(v) {
+                return Some(format!("azurerm.{name} is not an id of Azure (a UUID)"));
+            }
+        }
+        (!self.token_file.starts_with('/'))
+            .then(|| "azurerm.tokenFile is not an absolute path".to_string())
+    }
 }
 
 /// Purelymail credentials configuration.
@@ -3770,6 +3821,7 @@ mod tests {
             kubernetes: None,
             alpaca: None,
             rabbitmq: None,
+            azurerm: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -3795,6 +3847,7 @@ mod tests {
             kubernetes: None,
             alpaca: None,
             rabbitmq: None,
+            azurerm: None,
         };
         let refs = creds.iter_secret_refs();
         assert_eq!(refs.len(), 2);
@@ -4026,6 +4079,7 @@ rolesAnywhere:
             kubernetes: None,
             alpaca: None,
             rabbitmq: None,
+            azurerm: None,
         };
         assert!(creds.iter_secret_refs().is_empty());
     }
@@ -4222,6 +4276,7 @@ webIdentity:
             }),
             google: Some(GoogleCredentials {
                 secret_ref: empty_secret_ref("gcp"),
+                keyless: false,
             }),
             purelymail: Some(PurelymailCredentials {
                 secret_ref: empty_secret_ref("pm"),
@@ -4237,6 +4292,12 @@ webIdentity:
             }),
             rabbitmq: Some(RabbitMQCredentials {
                 secret_ref: empty_secret_ref("rabbitmq"),
+            }),
+            azurerm: Some(AzureCredentials {
+                client_id: String::new(),
+                tenant_id: String::new(),
+                subscription_id: String::new(),
+                token_file: String::new(),
             }),
         };
         let refs = creds.iter_secret_refs();

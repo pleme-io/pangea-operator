@@ -616,6 +616,28 @@ spec:
                       rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) + (has(self.podIdentity) ? 1 : 0) == 1'
                     - message: externalIdSecretRef needs roleArn and excludes externalId
                       rule: '!has(self.externalIdSecretRef) || (has(self.roleArn) && !has(self.externalId))'
+                  azurerm:
+                    description: 'Azure sign-in for the `azurerm` provider (magma executor), by workload identity federation alone: the provider exchanges the projected token in `tokenFile` for a session of the application `clientId`. There is no field for a client secret or a certificate, so no stored key can be used.'
+                    nullable: true
+                    properties:
+                      clientId:
+                        description: Id of the application or managed identity that trusts the token.
+                        type: string
+                      subscriptionId:
+                        description: Id of the subscription the provider works in.
+                        type: string
+                      tenantId:
+                        description: Id of its directory.
+                        type: string
+                      tokenFile:
+                        description: Absolute path of the projected service-account token, whose audience is `api://AzureADTokenExchange`.
+                        type: string
+                    required:
+                    - clientId
+                    - subscriptionId
+                    - tenantId
+                    - tokenFile
+                    type: object
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -700,8 +722,11 @@ spec:
                     description: 'Google Cloud credentials. Operator-side authority: the referenced Secret holds a service-account key JSON under `credentials` (or `GOOGLE_CREDENTIALS`) and optionally `project` / `region` / `zone`, resolved into the `google` provider''s configure object.'
                     nullable: true
                     properties:
+                      keyless:
+                        description: 'Refuse anything but workload identity federation: the JSON has to be of type `external_account` and take its token from a file. Off by default, so a stored key keeps working where one is used.'
+                        type: boolean
                       secretRef:
-                        description: Secret containing the service-account key JSON and optional defaults.
+                        description: Secret containing the credentials JSON (a service-account key, or an `external_account` file of workload identity federation) and optional defaults.
                         properties:
                           name:
                             description: Name of the Secret.
