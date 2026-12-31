@@ -1019,7 +1019,7 @@ impl ControllerState {
         self.artifact_store = Some(Arc::new(crate::backend::ArtifactStore::new(Arc::clone(
             &shared,
         ))));
-        // Advisory-lock manager on the SAME pool: `handle_applying` /
+        // Advisory-lock manager on the same database (a connection per lock): `handle_applying` /
         // `handle_destroying` acquire a per-template Postgres advisory
         // lock before dispatching a real create/update/destroy provider
         // RPC, so two pods (a Lease-election miss/split-brain, or an

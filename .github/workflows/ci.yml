@@ -204,12 +204,12 @@ jobs:
         uses: pleme-io/actions/git-credentials@main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: cargo test --test leaf_migration_pg --test forget_pg (against the service Postgres)
+      - name: cargo test --test leaf_migration_pg --test forget_pg --test lock_pg (against the service Postgres)
         env:
           CARGO_NET_GIT_FETCH_WITH_CLI: "true"
           PANGEA_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres
           PANGEA_REQUIRE_TEST_DATABASE: "1"
-        run: cargo test -p pangea-operator --no-default-features --test leaf_migration_pg --test forget_pg -- --test-threads=1
+        run: cargo test -p pangea-operator --no-default-features --test leaf_migration_pg --test forget_pg --test lock_pg -- --test-threads=1
 
   leaf-queue-jetstream:
     if: ${{ vars.PLEME_RUNNER_CARGO == 'on' }}

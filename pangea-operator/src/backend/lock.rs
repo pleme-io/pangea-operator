@@ -2,12 +2,22 @@
 //!
 //! Uses PostgreSQL's advisory lock mechanism to prevent concurrent
 //! modifications to the same template's state.
+//!
+//! A session advisory lock belongs to the connection that took it: only that
+//! connection can release it, and it is granted again to that connection
+//! however often it asks. So every lock has a connection of its own, outside
+//! the pool, which lives exactly as long as its [`LockGuard`]. A lock whose
+//! holder is gone is freed by Postgres when that connection ends, so there is
+//! nothing to unlock by hand.
 
 use crate::error::{Error, Result};
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
+use std::time::Duration;
 use tracing::{debug, info, warn};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Manages state locks using PostgreSQL advisory locks.
 #[derive(Clone)]
@@ -32,15 +42,22 @@ pub struct LockInfo {
 
 /// RAII guard for automatic lock release.
 pub struct LockGuard {
-    pool: Arc<PgPool>,
+    session: Option<PgConnection>,
     lock_id: i64,
-    released: bool,
 }
 
 impl StateLock {
     /// Create a new state lock manager.
     pub fn new(pool: Arc<PgPool>) -> Self {
         Self { pool }
+    }
+
+    async fn session(&self) -> Result<PgConnection> {
+        let options = self.pool.connect_options();
+        tokio::time::timeout(CONNECT_TIMEOUT, PgConnection::connect_with(&options))
+            .await
+            .map_err(|_| Error::Database(sqlx::Error::PoolTimedOut))?
+            .map_err(Error::Database)
     }
 
     /// Try to acquire a lock for a template.
@@ -59,14 +76,14 @@ impl StateLock {
             schema_name, template_name, holder, "Trying to acquire lock"
         );
 
-        // Try to acquire session-level advisory lock (non-blocking)
-        let row: (bool,) = sqlx::query_as("SELECT pg_try_advisory_lock($1)")
+        let mut session = self.session().await?;
+        let granted: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
             .bind(lock_id)
-            .fetch_one(self.pool.as_ref())
+            .fetch_one(&mut session)
             .await
-            .map_err(|e| Error::Database(e))?;
+            .map_err(Error::Database)?;
 
-        if row.0 {
+        if granted {
             info!(lock_id, schema_name, template_name, "Lock acquired");
 
             // Record lock in tracking table (best effort)
@@ -75,11 +92,11 @@ impl StateLock {
                 .await;
 
             Ok(LockGuard {
-                pool: self.pool.clone(),
+                session: Some(session),
                 lock_id,
-                released: false,
             })
         } else {
+            let _ = session.close().await;
             warn!(
                 lock_id,
                 schema_name, template_name, "Lock held by another process"
@@ -120,49 +137,18 @@ impl StateLock {
         Err(Error::Timeout(timeout_secs))
     }
 
-    /// Force release a lock (for cleanup/recovery).
-    pub async fn force_release(&self, schema_name: &str, template_name: &str) -> Result<bool> {
-        let lock_id = compute_lock_id(schema_name, template_name);
-
-        warn!(lock_id, schema_name, template_name, "Force releasing lock");
-
-        let row: (bool,) = sqlx::query_as("SELECT pg_advisory_unlock($1)")
-            .bind(lock_id)
-            .fetch_one(self.pool.as_ref())
-            .await
-            .map_err(|e| Error::Database(e))?;
-
-        if row.0 {
-            // Remove from tracking table
-            let _ = self.remove_lock_record(lock_id).await;
-            info!(lock_id, "Lock force released");
-        }
-
-        Ok(row.0)
-    }
-
     /// Check if a lock is held.
     pub async fn is_locked(&self, schema_name: &str, template_name: &str) -> Result<bool> {
         let lock_id = compute_lock_id(schema_name, template_name);
 
-        // Check if we can acquire and immediately release
-        let row: (bool,) = sqlx::query_as("SELECT pg_try_advisory_lock($1)")
+        let mut tx = self.pool.begin().await.map_err(Error::Database)?;
+        let free: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
             .bind(lock_id)
-            .fetch_one(self.pool.as_ref())
+            .fetch_one(&mut *tx)
             .await
-            .map_err(|e| Error::Database(e))?;
-
-        if row.0 {
-            // We got it, release immediately
-            let _: (bool,) = sqlx::query_as("SELECT pg_advisory_unlock($1)")
-                .bind(lock_id)
-                .fetch_one(self.pool.as_ref())
-                .await
-                .map_err(|e| Error::Database(e))?;
-            Ok(false) // Not locked
-        } else {
-            Ok(true) // Locked by someone else
-        }
+            .map_err(Error::Database)?;
+        tx.rollback().await.map_err(Error::Database)?;
+        Ok(!free)
     }
 
     /// Record lock acquisition in tracking table.
@@ -189,17 +175,6 @@ impl StateLock {
         .execute(self.pool.as_ref())
         .await
         .map_err(|e| Error::Database(e))?;
-
-        Ok(())
-    }
-
-    /// Remove lock from tracking table.
-    async fn remove_lock_record(&self, lock_id: i64) -> Result<()> {
-        sqlx::query("DELETE FROM pangea_meta.state_locks WHERE lock_id = $1")
-            .bind(lock_id)
-            .execute(self.pool.as_ref())
-            .await
-            .map_err(|e| Error::Database(e))?;
 
         Ok(())
     }
@@ -233,51 +208,39 @@ impl StateLock {
 }
 
 impl LockGuard {
-    /// Release the lock early.
+    /// Release the lock now, and wait until it is free.
     pub async fn release(mut self) -> Result<()> {
-        self.do_release().await
-    }
-
-    async fn do_release(&mut self) -> Result<()> {
-        if self.released {
-            return Ok(());
+        match self.session.take() {
+            Some(session) => end(session, self.lock_id).await,
+            None => Ok(()),
         }
-
-        let row: (bool,) = sqlx::query_as("SELECT pg_advisory_unlock($1)")
-            .bind(self.lock_id)
-            .fetch_one(self.pool.as_ref())
-            .await
-            .map_err(|e| Error::Database(e))?;
-
-        self.released = true;
-
-        if row.0 {
-            debug!(lock_id = self.lock_id, "Lock released");
-        } else {
-            warn!(
-                lock_id = self.lock_id,
-                "Lock was not held (already released?)"
-            );
-        }
-
-        Ok(())
     }
 }
 
 impl Drop for LockGuard {
     fn drop(&mut self) {
-        if !self.released {
-            // Best effort release - can't await in drop
-            let pool = self.pool.clone();
-            let lock_id = self.lock_id;
-            tokio::spawn(async move {
-                let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
-                    .bind(lock_id)
-                    .execute(pool.as_ref())
-                    .await;
+        let Some(session) = self.session.take() else {
+            return;
+        };
+        let lock_id = self.lock_id;
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                if let Err(e) = end(session, lock_id).await {
+                    warn!(lock_id, error = %e, "Lock ends with its connection");
+                }
             });
         }
     }
+}
+
+async fn end(mut session: PgConnection, lock_id: i64) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(lock_id)
+        .execute(&mut session)
+        .await
+        .map_err(Error::Database)?;
+    debug!(lock_id, "Lock released");
+    session.close().await.map_err(Error::Database)
 }
 
 /// Compute a stable lock ID from schema and template names.
@@ -352,7 +315,7 @@ mod tests {
 
         // Not `.expect_err(...)` / `.unwrap_err(...)`: both require the
         // `Ok` side (`LockGuard`) to be `Debug`, which it deliberately
-        // isn't (it wraps an `Arc<PgPool>`). Match explicitly instead.
+        // isn't (it wraps a live connection). Match explicitly instead.
         let err = match lock
             .try_acquire("pangea_test", "unreachable-template", "test-holder")
             .await

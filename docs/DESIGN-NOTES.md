@@ -349,3 +349,19 @@ that anybody who reached the port could read plans and pause a template.
 `suspend` pauses. `approve`, `unlock` and `destroy` wrote an annotation that no
 part of the operator reads and answered with success; they are refused now and say
 what to do instead.
+
+## The state lock
+
+An apply and a destroy hold a Postgres advisory lock on their template, so two of
+them never change the same resources at once. Such a lock belongs to the connection
+that took it: only that connection can release it, and it gets the same lock again
+whenever it asks. Each lock has a connection of its own that lives as long as the
+lock. When the holder ends, Postgres frees the lock, so there is no unlock.
+
+Before 0.8.34 the lock was taken and released on whatever connection the pool gave.
+A release on another connection left it held, and a second request on the same
+connection was granted.
+
+One running apply or destroy takes one connection beside the pool
+(`PANGEA_DB_POOL_MAX`); size the database for the pool plus
+`PANGEA_RECONCILE_WORKERS`.
