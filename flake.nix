@@ -313,126 +313,59 @@
           ];
         };
 
-      # Not in nixpkgs. The rev is pinned and its source was read before
-      # packaging: it talks only to its configured base URL, and its request
-      # bodies match Purelymail's OpenAPI spec. stargrid-systems' provider was
-      # rejected: its createUser omits the required domainName and password.
-      # Upstream's Update sends newPassword whenever one is configured, so requiring
-      # 2FA would reset what the person chose. The patch sends it only when it
-      # changed, and carries the test that fails without that.
-      terraformProviderPurelymailFor =
-        imageSystem:
-        (hardenedMirrorPkgsFor imageSystem).buildGoModule {
-          pname = "terraform-provider-purelymail";
+      # Providers nixpkgs does not have, or has with modules the scan refuses: rows of data,
+      # built and hardened by substrate's one provider builder.
+      sourceProvidersFor =
+        rows: imageSystem:
+        (import "${substrate}/lib/build/go/terraform-provider.nix" { inherit lib; }).mkTerraformProviders
+          (hardenedMirrorPkgsFor imageSystem)
+          rows;
+
+      ownProviders = {
+        # The rev is pinned and its source was read before packaging: it talks only to its
+        # configured base URL, and its request bodies match Purelymail's OpenAPI spec.
+        # stargrid-systems' provider was rejected: its createUser omits the required
+        # domainName and password. Upstream's Update sends newPassword whenever one is
+        # configured, so requiring 2FA would reset what the person chose; the first patch
+        # sends it only when it changed, and carries the test that fails without that. The
+        # second one raises the modules, so the floor has nothing to do here.
+        purelymail = {
+          owner = "continugit";
           version = "0.1.1";
-          src = (hardenedMirrorPkgsFor imageSystem).fetchFromGitHub {
-            owner = "continugit";
-            repo = "terraform-provider-purelymail";
-            rev = "db6d4b4b96018b3cc8ed289aa6221f1b27501e9c";
-            hash = "sha256-ugxxVATYBpqbwnrbWUCxxLBxrVZpjUj27FO/Ioxzpw8=";
-          };
+          rev = "db6d4b4b96018b3cc8ed289aa6221f1b27501e9c";
+          hash = "sha256-ugxxVATYBpqbwnrbWUCxxLBxrVZpjUj27FO/Ioxzpw8=";
+          vendorHash = "sha256-Ojbl7DH6Tm1iyh/WY8Xw6ikaVPXcfqPdJ0k+90+Bvus=";
           patches = [
             ./patches/terraform-provider-purelymail-keep-password.patch
-            # Upstream's pinned modules carry a CRITICAL grpc CVE; the image scan
-            # holds a release on any finding.
             ./patches/terraform-provider-purelymail-go-modules.patch
           ];
-          vendorHash = "sha256-Ojbl7DH6Tm1iyh/WY8Xw6ikaVPXcfqPdJ0k+90+Bvus=";
-          ldflags = [
-            "-s"
-            "-w"
-          ];
-          postInstall = ''
-            mv $out/bin/purelymail $out/bin/terraform-provider-purelymail
-          '';
-          meta.mainProgram = "terraform-provider-purelymail";
+          binary = "purelymail";
+          raiseModules = false;
         };
+        akeyless = {
+          owner = "akeyless-community";
+          version = "2.0.6";
+          rev = "20c6f82ff9b89056428b4aaa3be024b95555ddd4";
+          hash = "sha256-zDXJM7ckj6RvUic0LPdWjo6dOEZWlL5PMDf51/37Ihg=";
+          vendorHash = "sha256-F0lsUolGHX22NfxP85SfVOTxlJ05vVkFEcxiwDlcf8U=";
+        };
+      };
 
-      # Built here from the released source, since the released binaries carry an older
-      # Go and older golang.org/x modules than the scan lets through.
-      cloudProviderFor =
-        name: { version, hash, vendorHash }:
-        imageSystem:
-        let
-          pkgs = hardenedMirrorPkgsFor imageSystem;
-          floor = import "${substrate}/lib/security/go-module-floor.nix" { inherit lib; };
-        in
-        floor.withGoSymbolTable (
-          floor.withGoModuleFloor
-            {
-              requires =
-                (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
-                  inherit lib;
-                }).meta.requires;
-              inherit vendorHash;
-            }
-            (
-              pkgs.buildGoModule {
-                pname = "terraform-provider-${name}";
-                inherit version;
-                src = pkgs.fetchFromGitHub {
-                  owner = "hashicorp";
-                  repo = "terraform-provider-${name}";
-                  rev = "v${version}";
-                  inherit hash;
-                };
-                # A source with a vendor tree of its own would hide the raised modules.
-                postPatch = "rm -rf vendor";
-                vendorHash = lib.fakeHash;
-                subPackages = [ "." ];
-                doCheck = false;
-                ldflags = [ "-w" ];
-                meta.mainProgram = "terraform-provider-${name}";
-              }
-            )
-        );
-
+      # Larger than all the others together, so only the image operatorClouds has them.
       cloudProviders = {
-        google = cloudProviderFor "google" {
+        google = {
+          owner = "hashicorp";
           version = "8.12.0";
           hash = "sha256-moZJ4K6zqzgebOVBT5eKkDn4kS56AXzeUSVCo3SJ/+M=";
           vendorHash = "sha256-rrJ93wlmnPNGdwQ1qSt3rQFEfO+Qy518Wl7PyqTGHKw=";
         };
-        azurerm = cloudProviderFor "azurerm" {
+        azurerm = {
+          owner = "hashicorp";
           version = "5.16.0";
           hash = "sha256-fOfFh0OqmN/h9gZJL1kWRbmupIoPXlVslMPAvfsGU9E=";
           vendorHash = "sha256-A6tutNVYoDO+scLsAmDa8zhdY33iaP9+tFhSz1IRJ5c=";
         };
       };
-
-      terraformProviderAkeylessFor =
-        imageSystem:
-        let
-          pkgs = hardenedMirrorPkgsFor imageSystem;
-          floor = import "${substrate}/lib/security/go-module-floor.nix" { inherit lib; };
-        in
-        floor.withGoSymbolTable (
-          floor.withGoModuleFloor
-            {
-              requires =
-                (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
-                  inherit lib;
-                }).meta.requires;
-              vendorHash = "sha256-F0lsUolGHX22NfxP85SfVOTxlJ05vVkFEcxiwDlcf8U=";
-            }
-            (
-              pkgs.buildGoModule {
-                pname = "terraform-provider-akeyless";
-                version = "2.0.6";
-                src = pkgs.fetchFromGitHub {
-                  owner = "akeyless-community";
-                  repo = "terraform-provider-akeyless";
-                  rev = "20c6f82ff9b89056428b4aaa3be024b95555ddd4";
-                  hash = "sha256-zDXJM7ckj6RvUic0LPdWjo6dOEZWlL5PMDf51/37Ihg=";
-                };
-                vendorHash = lib.fakeHash;
-                subPackages = [ "." ];
-                doCheck = false;
-                ldflags = [ "-w" ];
-                meta.mainProgram = "terraform-provider-akeyless";
-              }
-            )
-        );
 
       magmaProviderMirrorFor = magmaProviderMirrorWith { };
 
@@ -469,10 +402,8 @@
                 ]
                 ++ [
                   openwrt-uci.packages.${imageSystem}.terraform-provider-openwrt
-                  (terraformProviderPurelymailFor imageSystem)
-                  (terraformProviderAkeylessFor imageSystem)
                 ]
-                ++ lib.mapAttrsToList (_: provider: provider imageSystem) more
+                ++ lib.attrValues (sourceProvidersFor (ownProviders // more) imageSystem)
               );
           };
         in
@@ -1455,7 +1386,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "terraform-provider-google" = cloudProviders.google sys; "terraform-provider-azurerm" = cloudProviders.azurerm sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = lib.mapAttrs' (name: drv: lib.nameValuePair "terraform-provider-${name}" drv) (sourceProvidersFor (ownProviders // cloudProviders) sys) // { "lava-ruby-gems" = lavaRubyGemsFor sys;  "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
 
       # ── The module trio ──────────────────────────────────────────────────
       #
