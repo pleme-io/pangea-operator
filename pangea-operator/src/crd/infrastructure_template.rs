@@ -194,7 +194,7 @@ pub struct InfrastructureTemplateSpec {
 
     #[serde(default, skip_serializing_if = "OutputPublication::is_state_row")]
     #[schemars(
-        description = "`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply. `declared` (magma only) evaluates every `output` the rendered config declares against the state of the leaf and publishes the result to `status.outputs`: after an apply, and on a plan with no changes when the state already holds every resource an output references. The publication is all or nothing: if one declared output does not resolve, nothing is published and `status.outputs` keeps its last value. A sensitive output is published with a null value. Downstream `variableRefs` read these outputs, so a leaf with `declared` lets its dependents plan without `mockOutput`."
+        description = "`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply. `declared` (magma only) evaluates every `output` the rendered config declares against the state of the leaf and publishes the result to `status.outputs`: after an apply, and on a plan with no changes when the state already holds every resource an output references. The publication is all or nothing: if one declared output does not resolve, nothing is published and `status.outputs` keeps its last value. A sensitive output is published with a null value; its value reaches only the Secret of an `outputBindings` entry marked `sensitive`. Downstream `variableRefs` read these outputs, so a leaf with `declared` lets its dependents plan without `mockOutput`."
     )]
     pub output_publication: OutputPublication,
 
@@ -595,12 +595,13 @@ pub struct OutputSecretRef {
     /// Key within the Secret's `.data` map.
     pub key: String,
 
-    /// When true, the operator stamps a
-    /// `pangea.pleme.io/sensitive=true` label on the Secret.
-    /// Doesn't change K8s storage behavior — etcd encryption is
-    /// orthogonal — but surfaces author intent for downstream
-    /// tooling (mounted-as-env policies, audit dashboards, ESO
-    /// hand-off).
+    /// When true, a sensitive output may reach this Secret. The
+    /// operator reads its value from the state of the leaf and
+    /// writes it here and nowhere else, and stamps a
+    /// `pangea.pleme.io/sensitive=true` label on the Secret. When
+    /// false, a sensitive output is not written and the binding
+    /// says so. Doesn't change K8s storage behavior — etcd
+    /// encryption is orthogonal.
     #[serde(default)]
     pub sensitive: bool,
 }
