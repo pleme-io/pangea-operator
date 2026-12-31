@@ -24,6 +24,7 @@
 use crate::error::Result;
 use crate::executor::cycle_artifact::CycleArtifact;
 use crate::executor::plan_change::PlannedChange;
+use crate::executor::sensitive_outputs::SensitiveOutputs;
 use crate::executor::tofu::TofuResult;
 
 use async_trait::async_trait;
@@ -128,6 +129,14 @@ pub trait IacExecutor: ExecutorInfo {
 
     /// `tofu output -json` — emit workspace outputs as JSON.
     async fn output(&self, work_dir: &Path) -> Result<TofuResult>;
+
+    async fn sensitive_outputs(
+        &self,
+        _work_dir: &Path,
+        _names: &std::collections::BTreeSet<String>,
+    ) -> Result<SensitiveOutputs> {
+        Ok(SensitiveOutputs::default())
+    }
 
     /// `tofu refresh` — read cloud state into local state without
     /// applying any changes.
