@@ -397,6 +397,7 @@ impl ArtifactStore {
         }
     }
 
+    #[cfg(feature = "executor_magma")]
     pub async fn put_open_creates(
         &self,
         schema: &str,
@@ -409,6 +410,7 @@ impl ArtifactStore {
             .map(|_| ())
     }
 
+    #[cfg(feature = "executor_magma")]
     pub async fn get_open_creates(
         &self,
         schema: &str,

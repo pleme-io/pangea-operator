@@ -11751,7 +11751,9 @@ mod import_failure_classification_tests {
     #[cfg(feature = "executor_magma")]
     use std::time::Instant;
 
-    use super::{classify_import_failure, import_failure_is_news, ImportFailure};
+    #[cfg(feature = "executor_magma")]
+    use super::import_failure_is_news;
+    use super::{classify_import_failure, ImportFailure};
     #[cfg(feature = "executor_magma")]
     use crate::executor::magma::provider_reported_absent;
     use crate::executor::{ImportEvidence, TofuResult};
