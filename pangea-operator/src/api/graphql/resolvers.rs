@@ -175,6 +175,13 @@ impl QueryRoot {
     }
 }
 
+fn not_connected(action: &str, input: &TemplateInput, instead: &str) -> async_graphql::Error {
+    async_graphql::Error::new(format!(
+        "{action} of {}/{} is not connected to anything and changed nothing; {instead}",
+        input.namespace, input.name
+    ))
+}
+
 /// GraphQL mutations.
 pub struct MutationRoot;
 
@@ -222,98 +229,36 @@ impl MutationRoot {
     /// Approve pending changes for a template.
     async fn approve(
         &self,
-        ctx: &Context<'_>,
+        _ctx: &Context<'_>,
         input: TemplateInput,
     ) -> Result<InfrastructureTemplate> {
-        let context = ctx.data::<GraphQLContext>()?;
-        let api: Api<CrdTemplate> = Api::namespaced(context.client.clone(), &input.namespace);
-
-        let patch = serde_json::json!({
-            "metadata": {
-                "annotations": {
-                    "pangea.pleme.io/approved": chrono::Utc::now().to_rfc3339()
-                }
-            }
-        });
-
-        let patched = api
-            .patch(
-                &input.name,
-                &kube::api::PatchParams::apply("pangea-graphql"),
-                &kube::api::Patch::Merge(&patch),
-            )
-            .await?;
-
-        info!(
-            namespace = %input.namespace,
-            name = %input.name,
-            "Approved changes via GraphQL"
-        );
-
-        Ok(InfrastructureTemplate::from(patched))
+        Err(not_connected(
+            "approve",
+            &input,
+            "set status.approvedPlanHash to the value of status.pendingPlanHash",
+        ))
     }
 
     /// Trigger destroy for a template.
     async fn destroy(
         &self,
-        ctx: &Context<'_>,
+        _ctx: &Context<'_>,
         input: TemplateInput,
     ) -> Result<InfrastructureTemplate> {
-        let context = ctx.data::<GraphQLContext>()?;
-        let api: Api<CrdTemplate> = Api::namespaced(context.client.clone(), &input.namespace);
-
-        let patch = serde_json::json!({
-            "metadata": {
-                "annotations": {
-                    "pangea.pleme.io/destroy-requested": chrono::Utc::now().to_rfc3339()
-                }
-            }
-        });
-
-        let patched = api
-            .patch(
-                &input.name,
-                &kube::api::PatchParams::apply("pangea-graphql"),
-                &kube::api::Patch::Merge(&patch),
-            )
-            .await?;
-
-        info!(
-            namespace = %input.namespace,
-            name = %input.name,
-            "Triggered destroy via GraphQL"
-        );
-
-        Ok(InfrastructureTemplate::from(patched))
+        Err(not_connected(
+            "destroy",
+            &input,
+            "give the template a spec.destroyAuthorization and delete it",
+        ))
     }
 
     /// Force unlock state for a template.
-    async fn unlock(&self, ctx: &Context<'_>, input: TemplateInput) -> Result<bool> {
-        let context = ctx.data::<GraphQLContext>()?;
-        let api: Api<CrdTemplate> = Api::namespaced(context.client.clone(), &input.namespace);
-
-        let patch = serde_json::json!({
-            "metadata": {
-                "annotations": {
-                    "pangea.pleme.io/force-unlock": chrono::Utc::now().to_rfc3339()
-                }
-            }
-        });
-
-        api.patch(
-            &input.name,
-            &kube::api::PatchParams::apply("pangea-graphql"),
-            &kube::api::Patch::Merge(&patch),
-        )
-        .await?;
-
-        info!(
-            namespace = %input.namespace,
-            name = %input.name,
-            "Force unlocked state via GraphQL"
-        );
-
-        Ok(true)
+    async fn unlock(&self, _ctx: &Context<'_>, input: TemplateInput) -> Result<bool> {
+        Err(not_connected(
+            "unlock",
+            &input,
+            "a state lock ends with the operator that holds it",
+        ))
     }
 
     /// Suspend reconciliation for a template.

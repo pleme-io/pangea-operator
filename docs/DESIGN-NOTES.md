@@ -333,3 +333,19 @@ record; a listener and an endpoint group match below their own parent.
 | `provider_guard.stop_reply_secs`: how long a provider has to answer a stop | `PANGEA_STOP_REPLY_SECS` | `5` |
 | `provider_guard.record_creates` | `PANGEA_RECORD_CREATES` | `true` |
 | `provider_guard.save_each_create_up_to`: above this many resources the state is saved at most every 5 seconds, and records stay open in between | `PANGEA_SAVE_EACH_CREATE_UP_TO` | `500` |
+
+## The GraphQL API
+
+It is served only to a caller who sends the token. Without a token set it is closed:
+every call is refused before anything is read. Before 0.8.33 an unset token meant
+that anybody who reached the port could read plans and pause a template.
+
+| Setting | Env | Default |
+|---|---|---|
+| the token a caller sends as `Authorization: Bearer` | `PANGEA_API_TOKEN` | unset: closed |
+| serve it without a login | `PANGEA_GRAPHQL_OPEN` | `false` |
+
+`apply` asks for a pass (`reactive.honor_reconcile_requests` must be on) and
+`suspend` pauses. `approve`, `unlock` and `destroy` wrote an annotation that no
+part of the operator reads and answered with success; they are refused now and say
+what to do instead.
