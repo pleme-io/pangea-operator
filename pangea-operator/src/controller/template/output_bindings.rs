@@ -448,7 +448,9 @@ mod tests {
     #[test]
     fn a_sensitive_output_reaches_only_a_binding_that_says_it_is_sensitive() {
         let redacted = outputs_with(&[("key", json!({"value": null, "sensitive": true}))]);
-        let held: SensitiveOutputs = [("key".to_string(), json!("hunter2"))].into_iter().collect();
+        let held: SensitiveOutputs = [("key".to_string(), json!("hunter2"))]
+            .into_iter()
+            .collect();
         let none = SensitiveOutputs::default();
         let marked = binding("key", "ns", "s", "k", true);
         let plain = binding("key", "ns", "s", "k", false);

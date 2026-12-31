@@ -38,7 +38,9 @@ mod tests {
 
     #[test]
     fn its_debug_form_names_the_outputs_and_never_their_values() {
-        let held: SensitiveOutputs = [("key".to_string(), json!("hunter2"))].into_iter().collect();
+        let held: SensitiveOutputs = [("key".to_string(), json!("hunter2"))]
+            .into_iter()
+            .collect();
         assert_eq!(format!("{held:?}"), "SensitiveOutputs([\"key\"])");
     }
 }
