@@ -1295,12 +1295,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded [
-        "x86_64-linux"
-        "aarch64-linux"
-        "x86_64-darwin"
-        "aarch64-darwin"
-      ];
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
 
       # ── The module trio ──────────────────────────────────────────────────
       #

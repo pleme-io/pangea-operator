@@ -86,6 +86,10 @@ on:
       version:
         description: 'Version to publish (e.g. 0.1.0); informational — Chart.yaml is source of truth'
         required: false
+      intel-mac:
+        description: "Also build and release the Intel Mac (x86_64-apple-darwin) binary. Off since 2026-12-31."
+        type: boolean
+        default: false
       runner:
         description: 'Override the image-build runner label (e.g. rio-build-01 to pick up its Attic cache, or ubuntu-latest to rule out camelot-builder-pleme-eks).'
         required: false
@@ -488,26 +492,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # embedded_ruby dropped -- no system Ruby on the stock ARC runner image, see header above
-          - { os: "${{ needs.resolve-runner.outputs.runner }}", target: x86_64-unknown-linux-gnu, suffix: linux-x86_64, no-default-features: "true", features: "graphql grpc executor_magma" }
-          # native arm64 leg -- no cross-compiler needed; embedded_ruby still dropped, see header above
-          # ── arm64 leg: VISIBILITY-CONDITIONAL, not a fixed label ────────────
-          # Neither label is correct unconditionally, which is why this is an
-          # expression rather than a pin:
-          #   private -> camelot-builder-pleme-eks-arm64. A GitHub-hosted arm
-          #              runner is METERED on private repos, and this org's
-          #              billing gate has already rejected hosted jobs
-          #              outright ("recent account payments have failed").
-          #   public  -> ubuntu-24.04-arm. GitHub never assigns a public repo's
-          #              jobs to a self-hosted runner, so the camelot label
-          #              would QUEUE FOREVER — never failing, never alerting.
-          # The repo is public, so this resolves to ubuntu-24.04-arm.
-          # Quoted: a bare ${{ }} at the head of a YAML flow mapping does not parse.
-          - { os: "${{ github.event.repository.private && 'camelot-builder-pleme-eks-arm64' || 'ubuntu-24.04-arm' }}", target: aarch64-unknown-linux-gnu, suffix: linux-aarch64, no-default-features: "true", features: "graphql grpc executor_magma" }
-          # cross leg -- macos-latest is arm64 native, no x86_64 libruby available; drop embedded_ruby
-          - { os: macos-latest, target: x86_64-apple-darwin, suffix: macos-x86_64, no-default-features: "true", features: "graphql grpc executor_magma" }
-          - { os: macos-latest, target: aarch64-apple-darwin, suffix: macos-aarch64, no-default-features: "false", features: "" }
+        # embedded_ruby is dropped on every leg but the native macOS one: no
+        # matching system Ruby on the runner, see the header above. The arm64
+        # Linux label follows repo visibility: private -> PRIVATE_ARM_BUILDER_RUNNER,
+        # public -> ubuntu-24.04-arm (a public repo never reaches that pool).
+        include: ${{ fromJSON(format('[{0},{1},{2}{3}]',
+          format('{{"os":"{0}","target":"x86_64-unknown-linux-gnu","suffix":"linux-x86_64","no-default-features":"true","features":"graphql grpc executor_magma"}}', needs.resolve-runner.outputs.runner),
+          format('{{"os":"{0}","target":"aarch64-unknown-linux-gnu","suffix":"linux-aarch64","no-default-features":"true","features":"graphql grpc executor_magma"}}', github.event.repository.private && vars.PRIVATE_ARM_BUILDER_RUNNER || 'ubuntu-24.04-arm'),
+          inputs.intel-mac && '{"os":"macos-latest","target":"x86_64-apple-darwin","suffix":"macos-x86_64","no-default-features":"true","features":"graphql grpc executor_magma"},' || '',
+          '{"os":"macos-latest","target":"aarch64-apple-darwin","suffix":"macos-aarch64","no-default-features":"false","features":""}')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
