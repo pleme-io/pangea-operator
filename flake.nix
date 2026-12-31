@@ -41,7 +41,10 @@
     bidama-shoukai.url = "github:pleme-io/bidama-shoukai";
 
     # hanabi stands in front of the operator's API, in the same pod.
-    hanabi.url = "github:pleme-io/hanabi";
+    hanabi = {
+      url = "github:pleme-io/hanabi";
+      inputs.substrate.follows = "substrate";
+    };
 
     # The lava dashboard catalogue — the `.tlisp` architectures the Ruby-free
     # image resolves `spec.source.architecture.name` against.
@@ -744,7 +747,6 @@
             trivyAnalysableTargets = [ "rustbinary" ];
             entrypoint = [ "${operatorApiFor imageSystem}/bin/pangea-operator-api" ];
             env = [ "PANGEA_OPERATOR_API_CONTRACT=${operatorApiContract}" ];
-            extraContents = [ operatorApiContract ];
             exposedPorts = {
               "8480/tcp" = { };
             };
@@ -1209,11 +1211,26 @@
           touch $out
         '';
 
-      operatorApiFor = system: inputs.bidama-shoukai.packages.${system}.appliance-pangea-operator-api;
+      scannable = system: (import "${substrate}/lib/build/rust/cargo-audit-data.nix" { }).mkScannable nixpkgs.legacyPackages.${system};
+
+      operatorApiFor =
+        system:
+        scannable system {
+          package = inputs.bidama-shoukai.packages.${system}.appliance-pangea-operator-api;
+          program = "pangea-operator-api";
+          lockFile = "${inputs.bidama-shoukai.inputs.blue}/Cargo.lock";
+          rootCrate = "blue-lang-appliance";
+          sealed = true;
+        };
 
       operatorEdgeFor =
         system:
-        inputs.hanabi.packages.${system}."hanabi-${if system == "aarch64-linux" then "aarch64" else "x86_64"}-unknown-linux-musl";
+        scannable system {
+          package = inputs.hanabi.packages.${system}."hanabi-${if system == "aarch64-linux" then "aarch64" else "x86_64"}-unknown-linux-musl";
+          program = "hanabi";
+          lockFile = "${inputs.hanabi}/Cargo.lock";
+          rootCrate = "hanabi-bff";
+        };
 
       operatorApiExtension =
         system:

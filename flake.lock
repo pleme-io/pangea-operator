@@ -21,11 +21,11 @@
         "blue": "blue"
       },
       "locked": {
-        "lastModified": 1798714254,
-        "narHash": "sha256-FHuOMWLCfqDIlfMN5cFrwu+9bdOGCIlBMOVHMHiVvtY=",
+        "lastModified": 1798787496,
+        "narHash": "sha256-02+QNpWAUZt1hj9l+XCMo2gYNAv27r8inAPPl7la3iQ=",
         "owner": "pleme-io",
         "repo": "bidama-shoukai",
-        "rev": "a17b372adcedaa5f35be34d8a030297710692965",
+        "rev": "e46edf7d3d786d73c02a2b8995919d4c3196879a",
         "type": "github"
       },
       "original": {
@@ -52,11 +52,11 @@
         "tatara-rust-ast": "tatara-rust-ast_2"
       },
       "locked": {
-        "lastModified": 1798713810,
-        "narHash": "sha256-YGqPdEtrUMlmpephl2ydf6csZeNhE5rKuKIBtsZzeEY=",
+        "lastModified": 1798747723,
+        "narHash": "sha256-/9aFSUGa9XyNGXfUaau24CPOosxOb5CLU0a9K0LMZgA=",
         "owner": "pleme-io",
         "repo": "blue",
-        "rev": "62d29ec2775a0dcd8733e8e497d26621ad774fd8",
+        "rev": "bbf73a2e4c5f71cf09b05788ecd8f21964177ea8",
         "type": "github"
       },
       "original": {
@@ -5999,6 +5999,26 @@
         "type": "github"
       }
     },
+    "hanabi": {
+      "inputs": {
+        "substrate": [
+          "substrate"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798759710,
+        "narHash": "sha256-IOVJxpmjUPBj1cawpKywNLzpakumJ0CF7rng1zdAXY8=",
+        "owner": "pleme-io",
+        "repo": "hanabi",
+        "rev": "716fbdf5f2b9368fa0d3d6b6e927b842eddaea0a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pleme-io",
+        "repo": "hanabi",
+        "type": "github"
+      }
+    },
     "helmworks": {
       "flake": false,
       "locked": {
@@ -8807,6 +8827,7 @@
         "bidama-shiryou": "bidama-shiryou",
         "bidama-shoukai": "bidama-shoukai",
         "forge-gen": "forge-gen",
+        "hanabi": "hanabi",
         "lava-architectures": "lava-architectures",
         "nixpkgs": [
           "substrate",
@@ -9299,11 +9320,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798507093,
-        "narHash": "sha256-6L7/NJYdlf8ANsAQInvD9wYiT5sNXEeFPeGOCh3btsk=",
+        "lastModified": 1798758838,
+        "narHash": "sha256-C8+bRW+xRLrMRAveOzLr/WSaEs8ZA0MqKOkDco0IAws=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "05a7d335f5ffe460ae1053b405fc956d609a24de",
+        "rev": "63b4105bb3c467cf5eb8f7c37fcf6488bf22eb0b",
         "type": "github"
       },
       "original": {
