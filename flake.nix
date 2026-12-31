@@ -40,6 +40,9 @@
     # its image, its version and its release.
     bidama-shoukai.url = "github:pleme-io/bidama-shoukai";
 
+    # hanabi stands in front of the operator's API, in the same pod.
+    hanabi.url = "github:pleme-io/hanabi";
+
     # The lava dashboard catalogue — the `.tlisp` architectures the Ruby-free
     # image resolves `spec.source.architecture.name` against.
     #
@@ -729,6 +732,7 @@
           ociOverrides.operator = hardened;
           ociOverrides.goCompiler = hardened;
           ociOverrides.operatorApi = hardened;
+          ociOverrides.operatorEdge = hardened;
           images.operatorApi = {
             service = "pangea-operator-api";
             base = "distroless-static";
@@ -743,6 +747,21 @@
             extraContents = [ operatorApiContract ];
             exposedPorts = {
               "8480/tcp" = { };
+            };
+          };
+          images.operatorEdge = {
+            service = "pangea-operator-edge";
+            base = "distroless-static";
+            package = operatorEdgeFor imageSystem;
+            upstreamImage = "none: first-party Rust source (hanabi)";
+            hardeningRationale = "one static Rust server that takes the callers of the operator's API: no shell, no libc, no package manager";
+            publishName = "ghcr.io/pleme-io/pangea-operator-edge";
+            publishTag = workspaceVersion;
+            trivyAnalysableTargets = [ "rustbinary" ];
+            entrypoint = [ "${operatorEdgeFor imageSystem}/bin/hanabi" ];
+            exposedPorts = {
+              "8480/tcp" = { };
+              "8481/tcp" = { };
             };
           };
           images.goCompiler = {
@@ -1192,10 +1211,22 @@
 
       operatorApiFor = system: inputs.bidama-shoukai.packages.${system}.appliance-pangea-operator-api;
 
-      operatorApiExtension = system: {
-        packages.${system}."dockerImage-operator-api-${if system == "aarch64-linux" then "arm64" else "amd64"}" =
-          (mkNoRubyOperatorImageSet system).packages.operatorApiImage;
-      };
+      operatorEdgeFor =
+        system:
+        inputs.hanabi.packages.${system}."hanabi-${if system == "aarch64-linux" then "aarch64" else "x86_64"}-unknown-linux-musl";
+
+      operatorApiExtension =
+        system:
+        let
+          arch = if system == "aarch64-linux" then "arm64" else "amd64";
+          images = (mkNoRubyOperatorImageSet system).packages;
+        in
+        {
+          packages.${system} = {
+            "dockerImage-operator-api-${arch}" = images.operatorApiImage;
+            "dockerImage-operator-edge-${arch}" = images.operatorEdgeImage;
+          };
+        };
 
       goCompilerExtension =
         system:
