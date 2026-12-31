@@ -108,6 +108,12 @@ pub struct ChartValues {
 
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(
+        description = "ServiceAccount tokens for sign-ins without a stored key, such as providerCredentials.azurerm.tokenFile or the credential_source.file of a Google external_account file. Each is at /var/run/secrets/identity/<name>/token of the operator pod."
+    )]
+    pub identity_tokens: Vec<IdentityTokenValues>,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(
         description = "Namespaces whose InfrastructureTemplates the operator lists and watches, rendered as PANGEA_WATCH_NAMESPACES. Empty watches every namespace."
     )]
     pub watch_namespaces: Vec<String>,
@@ -392,6 +398,25 @@ fn default_password_key() -> String {
 pub struct AwsValues {
     #[serde(default)]
     pub web_identity: AwsWebIdentityValues,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IdentityTokenValues {
+    #[schemars(regex(pattern = r"^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$"))]
+    pub name: String,
+    #[schemars(
+        length(min = 1),
+        description = "Whom the token is for: api://AzureADTokenExchange for Azure, the workload identity provider for Google."
+    )]
+    pub audience: String,
+    #[serde(default = "default_identity_token_expiration")]
+    #[schemars(range(min = 600))]
+    pub expiration_seconds: u32,
+}
+
+fn default_identity_token_expiration() -> u32 {
+    3600
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

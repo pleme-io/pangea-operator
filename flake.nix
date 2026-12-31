@@ -348,6 +348,56 @@
           meta.mainProgram = "terraform-provider-purelymail";
         };
 
+      # Built here from the released source, since the released binaries carry an older
+      # Go and older golang.org/x modules than the scan lets through.
+      cloudProviderFor =
+        name: { version, hash, vendorHash }:
+        imageSystem:
+        let
+          pkgs = hardenedMirrorPkgsFor imageSystem;
+          floor = import "${substrate}/lib/security/go-module-floor.nix" { inherit lib; };
+        in
+        floor.withGoSymbolTable (
+          floor.withGoModuleFloor
+            {
+              requires =
+                (import "${substrate}/lib/security/cve-mitigations/terraform-providers-go-module-floor.nix" {
+                  inherit lib;
+                }).meta.requires;
+              inherit vendorHash;
+            }
+            (
+              pkgs.buildGoModule {
+                pname = "terraform-provider-${name}";
+                inherit version;
+                src = pkgs.fetchFromGitHub {
+                  owner = "hashicorp";
+                  repo = "terraform-provider-${name}";
+                  rev = "v${version}";
+                  inherit hash;
+                };
+                vendorHash = lib.fakeHash;
+                subPackages = [ "." ];
+                doCheck = false;
+                ldflags = [ "-w" ];
+                meta.mainProgram = "terraform-provider-${name}";
+              }
+            )
+        );
+
+      cloudProviders = {
+        google = cloudProviderFor "google" {
+          version = "8.12.0";
+          hash = "sha256-moZJ4K6zqzgebOVBT5eKkDn4kS56AXzeUSVCo3SJ/+M=";
+          vendorHash = lib.fakeHash;
+        };
+        azurerm = cloudProviderFor "azurerm" {
+          version = "5.16.0";
+          hash = "sha256-fOfFh0OqmN/h9gZJL1kWRbmupIoPXlVslMPAvfsGU9E=";
+          vendorHash = lib.fakeHash;
+        };
+      };
+
       terraformProviderAkeylessFor =
         imageSystem:
         let
@@ -382,8 +432,12 @@
             )
         );
 
-      magmaProviderMirrorFor =
-        imageSystem:
+      magmaProviderMirrorFor = magmaProviderMirrorWith { };
+
+      # `more` adds providers by name. The image `operatorClouds` takes google and
+      # azurerm, which weigh more than all the others, and `operator` stays as it is.
+      magmaProviderMirrorWith =
+        more: imageSystem:
         let
           imagePkgs = import nixpkgs {
             system = imageSystem;
@@ -416,6 +470,7 @@
                   (terraformProviderPurelymailFor imageSystem)
                   (terraformProviderAkeylessFor imageSystem)
                 ]
+                ++ lib.mapAttrsToList (_: provider: provider imageSystem) more
               );
           };
         in
@@ -726,6 +781,131 @@
           };
 
           hardened = import "${substrate}/lib/build/oci/hardened-base.nix" { pkgs = imagePkgs; };
+
+          operatorImageWith = name: more: {
+            service = name;
+            base = "distroless-static";
+            package = bin;
+            upstreamImage = "none: first-party Rust source";
+            hardeningRationale = "musl-static operator binary on distroless-static: no shell, no libc, no package manager";
+            publishName = "ghcr.io/pleme-io/${name}";
+            publishTag = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+            trivyAnalysableTargets = [
+              "gobinary"
+              "rustbinary"
+            ];
+            entrypoint = [ "${bin}/bin/pangea-operator" ];
+            # The Ruby-free build cannot serve the embedded backend — main.rs
+            # panics loudly on PANGEA_COMPILER_BACKEND=embedded rather than
+            # silently falling back — so the image selects the lava backend
+            # explicitly. Without this the default config (compiler.backend
+            # = "embedded") would crash it on startup.
+            env = [
+              "PANGEA_COMPILER_BACKEND=lava"
+              "LAVA_DASHBOARD_CATALOG=/usr/share/lava/dashboards"
+              "LAVA_ARCHITECTURE_CATALOG=/usr/share/lava/architectures"
+              # ── ★ THE PROVIDERS THIS IMAGE SHIPPED WITHOUT ────────────────
+              # Added 2026-08-27. This env var and the mirror in extraContents
+              # below were present ONLY in mkEmbeddedOperatorImage, so the
+              # Ruby-free image carried no terraform provider binaries at all.
+              # It went live the moment the `embedded-amd64` TAG was repointed
+              # at this variant (2837c43): magma's locate_provider found
+              # neither MAGMA_PROVIDER_DIR nor the workspace's
+              # `.terraform/providers` (an emptyDir, wiped by the very pod roll
+              # that deploys a new image), and every apply AND every import
+              # prepass failed with
+              #   locate provider "aws": no .terraform/providers dir … run `init` first
+              # 6 of 21 camelot templates were Failed on this, in two shapes
+              # that read as unrelated: three "Magma execution failed" and
+              # three "Applying refused: import failed … still wants to CREATE
+              # it". The second shape is the never-destroy guard working
+              # correctly ON TOP of this bug — the import could not run, so the
+              # plan fell back to create, so the guard refused to duplicate a
+              # live resource.
+              #
+              # There is deliberately NO `tofu init` fallback here
+              # (PANGEA_FORBID_TOFU + magma reads MAGMA_PROVIDER_DIR), so an
+              # absent mirror is a hard failure rather than a slow path.
+              "MAGMA_PROVIDER_DIR=${magmaProviderMirrorWith more imageSystem}"
+            ];
+            # The catalogue those two env vars are useless without. Copied from
+            # the lava-architectures input rather than vendored, so adding a
+            # dashboard is a lock bump and not an edit here.
+            #
+            # The `find … -exec install` shape (rather than `cp -r`) is
+            # deliberate: it fails loudly if `dashboards/` is missing or empty
+            # upstream, where a `cp -r` of an absent directory would produce an
+            # empty target and reproduce exactly the bug this closes — an env
+            # var pointing at nothing, discovered only when a CR is applied
+            # months later.
+            # ── ★ A LIST, NOT A FUNCTION ────────────────────────────────
+            # hardened.mkPackageImage declares `extraContents ? []` and uses it
+            # as `[ package ] ++ extraContents` (substrate
+            # lib/build/oci/hardened-base.nix:545,625). Passing a lambda made
+            # the whole image fail at EVAL with "expected a list but found a
+            # function", four seconds into a step named "Build image with Nix"
+            # — which reads like a build failure and is not one.
+            #
+            # The lambda bought nothing: `imagePkgs` is already in scope here,
+            # so the argument was discarded (`_:`) anyway. Substrate has a
+            # SECOND builder whose extraContents genuinely is a function
+            # (lib/build/go/tool-image-flake.nix), which is where the shape
+            # came from — same option name, two contracts, and no error until
+            # eval.
+            extraContents = [
+              # The provider closure MAGMA_PROVIDER_DIR above points at. Listed
+              # here so nix actually copies it into the image — an env var
+              # naming a store path that the image does not contain is the same
+              # "points at nothing" failure the lava-catalogue comment below
+              # guards against, and it fails identically at reconcile-time.
+              (magmaProviderMirrorWith more imageSystem)
+              (lavaRubyGemsFor imageSystem)
+              (imagePkgs.runCommand "lava-dashboard-catalog" { } ''
+                mkdir -p $out/usr/share/lava/dashboards
+                n=$(find ${inputs.lava-architectures}/dashboards -name '*.tlisp' | wc -l)
+                if [ "$n" -eq 0 ]; then
+                  echo "lava-architectures ships no dashboards/*.tlisp — the" \
+                       "catalogue would be empty and every architecture CR" \
+                       "would fail at reconcile" >&2
+                  exit 1
+                fi
+                find ${inputs.lava-architectures}/dashboards -name '*.tlisp' \
+                  -exec install -Dm444 {} $out/usr/share/lava/dashboards/ \;
+                echo "lava catalogue: $n dashboards"
+              '')
+              # ── ★ THE ARCHITECTURE CATALOGUE ────────────────────────────
+              # LavaCompilerBackend::compile resolves a named architecture from
+              # /usr/share/lava/architectures. Nothing put files there, so a
+              # compile by template_name would have failed at RECONCILE with
+              # "architecture not found in the image catalogue" — after the
+              # image shipped, on a cluster, for a template that looked
+              # correctly configured.
+              #
+              # The same `find … -exec install` shape as the dashboards above,
+              # and for the same reason: it fails loudly when the upstream
+              # directory is missing or empty, where `cp -r` of an absent
+              # directory produces an empty target and reproduces exactly the
+              # bug this closes.
+              (imagePkgs.runCommand "lava-architecture-catalog" { } ''
+                mkdir -p $out/usr/share/lava/architectures
+                n=$(find ${inputs.lava-architectures}/architectures -name '*.tlisp' | wc -l)
+                if [ "$n" -eq 0 ]; then
+                  echo "lava-architectures ships no architectures/*.tlisp — the" \
+                       "catalogue would be empty and every compile by name would" \
+                       "fail at reconcile" >&2
+                  exit 1
+                fi
+                find ${inputs.lava-architectures}/architectures -name '*.tlisp' \
+                  -exec install -Dm444 {} $out/usr/share/lava/architectures/ \;
+                echo "lava catalogue: $n architectures"
+              '')
+            ];
+            exposedPorts = {
+              "8080/tcp" = { };
+              "8081/tcp" = { };
+              "9090/tcp" = { };
+            };
+          };
         in
         substrate.lib.${imageSystem}.mkHardenedImageSet {
           pkgs = imagePkgs;
@@ -733,6 +913,7 @@
           sourceUrl = "https://github.com/pleme-io/pangea-operator";
           sourceRevision = self.rev or self.dirtyRev or "unknown";
           ociOverrides.operator = hardened;
+          ociOverrides.operatorClouds = hardened;
           ociOverrides.goCompiler = hardened;
           ociOverrides.operatorApi = hardened;
           ociOverrides.operatorEdge = hardened;
@@ -786,130 +967,8 @@
               "3000/tcp" = { };
             };
           };
-          images.operator = {
-            service = "pangea-operator";
-            base = "distroless-static";
-            package = bin;
-            upstreamImage = "none: first-party Rust source";
-            hardeningRationale = "musl-static operator binary on distroless-static: no shell, no libc, no package manager";
-            publishName = "ghcr.io/pleme-io/pangea-operator";
-            publishTag = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
-            trivyAnalysableTargets = [
-              "gobinary"
-              "rustbinary"
-            ];
-            entrypoint = [ "${bin}/bin/pangea-operator" ];
-            # The Ruby-free build cannot serve the embedded backend — main.rs
-            # panics loudly on PANGEA_COMPILER_BACKEND=embedded rather than
-            # silently falling back — so the image selects the lava backend
-            # explicitly. Without this the default config (compiler.backend
-            # = "embedded") would crash it on startup.
-            env = [
-              "PANGEA_COMPILER_BACKEND=lava"
-              "LAVA_DASHBOARD_CATALOG=/usr/share/lava/dashboards"
-              "LAVA_ARCHITECTURE_CATALOG=/usr/share/lava/architectures"
-              # ── ★ THE PROVIDERS THIS IMAGE SHIPPED WITHOUT ────────────────
-              # Added 2026-08-27. This env var and the mirror in extraContents
-              # below were present ONLY in mkEmbeddedOperatorImage, so the
-              # Ruby-free image carried no terraform provider binaries at all.
-              # It went live the moment the `embedded-amd64` TAG was repointed
-              # at this variant (2837c43): magma's locate_provider found
-              # neither MAGMA_PROVIDER_DIR nor the workspace's
-              # `.terraform/providers` (an emptyDir, wiped by the very pod roll
-              # that deploys a new image), and every apply AND every import
-              # prepass failed with
-              #   locate provider "aws": no .terraform/providers dir … run `init` first
-              # 6 of 21 camelot templates were Failed on this, in two shapes
-              # that read as unrelated: three "Magma execution failed" and
-              # three "Applying refused: import failed … still wants to CREATE
-              # it". The second shape is the never-destroy guard working
-              # correctly ON TOP of this bug — the import could not run, so the
-              # plan fell back to create, so the guard refused to duplicate a
-              # live resource.
-              #
-              # There is deliberately NO `tofu init` fallback here
-              # (PANGEA_FORBID_TOFU + magma reads MAGMA_PROVIDER_DIR), so an
-              # absent mirror is a hard failure rather than a slow path.
-              "MAGMA_PROVIDER_DIR=${magmaProviderMirrorFor imageSystem}"
-            ];
-            # The catalogue those two env vars are useless without. Copied from
-            # the lava-architectures input rather than vendored, so adding a
-            # dashboard is a lock bump and not an edit here.
-            #
-            # The `find … -exec install` shape (rather than `cp -r`) is
-            # deliberate: it fails loudly if `dashboards/` is missing or empty
-            # upstream, where a `cp -r` of an absent directory would produce an
-            # empty target and reproduce exactly the bug this closes — an env
-            # var pointing at nothing, discovered only when a CR is applied
-            # months later.
-            # ── ★ A LIST, NOT A FUNCTION ────────────────────────────────
-            # hardened.mkPackageImage declares `extraContents ? []` and uses it
-            # as `[ package ] ++ extraContents` (substrate
-            # lib/build/oci/hardened-base.nix:545,625). Passing a lambda made
-            # the whole image fail at EVAL with "expected a list but found a
-            # function", four seconds into a step named "Build image with Nix"
-            # — which reads like a build failure and is not one.
-            #
-            # The lambda bought nothing: `imagePkgs` is already in scope here,
-            # so the argument was discarded (`_:`) anyway. Substrate has a
-            # SECOND builder whose extraContents genuinely is a function
-            # (lib/build/go/tool-image-flake.nix), which is where the shape
-            # came from — same option name, two contracts, and no error until
-            # eval.
-            extraContents = [
-              # The provider closure MAGMA_PROVIDER_DIR above points at. Listed
-              # here so nix actually copies it into the image — an env var
-              # naming a store path that the image does not contain is the same
-              # "points at nothing" failure the lava-catalogue comment below
-              # guards against, and it fails identically at reconcile-time.
-              (magmaProviderMirrorFor imageSystem)
-              (lavaRubyGemsFor imageSystem)
-              (imagePkgs.runCommand "lava-dashboard-catalog" { } ''
-                mkdir -p $out/usr/share/lava/dashboards
-                n=$(find ${inputs.lava-architectures}/dashboards -name '*.tlisp' | wc -l)
-                if [ "$n" -eq 0 ]; then
-                  echo "lava-architectures ships no dashboards/*.tlisp — the" \
-                       "catalogue would be empty and every architecture CR" \
-                       "would fail at reconcile" >&2
-                  exit 1
-                fi
-                find ${inputs.lava-architectures}/dashboards -name '*.tlisp' \
-                  -exec install -Dm444 {} $out/usr/share/lava/dashboards/ \;
-                echo "lava catalogue: $n dashboards"
-              '')
-              # ── ★ THE ARCHITECTURE CATALOGUE ────────────────────────────
-              # LavaCompilerBackend::compile resolves a named architecture from
-              # /usr/share/lava/architectures. Nothing put files there, so a
-              # compile by template_name would have failed at RECONCILE with
-              # "architecture not found in the image catalogue" — after the
-              # image shipped, on a cluster, for a template that looked
-              # correctly configured.
-              #
-              # The same `find … -exec install` shape as the dashboards above,
-              # and for the same reason: it fails loudly when the upstream
-              # directory is missing or empty, where `cp -r` of an absent
-              # directory produces an empty target and reproduces exactly the
-              # bug this closes.
-              (imagePkgs.runCommand "lava-architecture-catalog" { } ''
-                mkdir -p $out/usr/share/lava/architectures
-                n=$(find ${inputs.lava-architectures}/architectures -name '*.tlisp' | wc -l)
-                if [ "$n" -eq 0 ]; then
-                  echo "lava-architectures ships no architectures/*.tlisp — the" \
-                       "catalogue would be empty and every compile by name would" \
-                       "fail at reconcile" >&2
-                  exit 1
-                fi
-                find ${inputs.lava-architectures}/architectures -name '*.tlisp' \
-                  -exec install -Dm444 {} $out/usr/share/lava/architectures/ \;
-                echo "lava catalogue: $n architectures"
-              '')
-            ];
-            exposedPorts = {
-              "8080/tcp" = { };
-              "8081/tcp" = { };
-              "9090/tcp" = { };
-            };
-          };
+          images.operator = operatorImageWith "pangea-operator" { };
+          images.operatorClouds = operatorImageWith "pangea-operator-clouds" cloudProviders;
         };
 
       embeddedOperatorExtension =
@@ -943,6 +1002,7 @@
           hardenedImageCatalog.${system} = imageSet.catalog;
           packages.${system} = {
             "dockerImage-operator-noruby-${arch}" = imageSet.packages.operatorImage;
+            "dockerImage-operator-clouds-${arch}" = imageSet.packages.operatorCloudsImage;
           }
           // lib.optionalAttrs (system == "x86_64-linux") {
             # Both variants' binaries, derived from the catalog. x86_64-linux
@@ -1393,7 +1453,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = { "lava-ruby-gems" = lavaRubyGemsFor sys; "terraform-provider-purelymail" = terraformProviderPurelymailFor sys; "terraform-provider-akeyless" = terraformProviderAkeylessFor sys; "terraform-provider-google" = cloudProviders.google sys; "terraform-provider-azurerm" = cloudProviders.azurerm sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
 
       # ── The module trio ──────────────────────────────────────────────────
       #
