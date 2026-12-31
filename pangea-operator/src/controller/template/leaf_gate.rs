@@ -205,7 +205,18 @@ pub fn work_class(template: &InfrastructureTemplate, phase: Phase, was_blocked: 
     if status.is_some_and(|s| s.failure_count > 0 || has_open_change(s)) {
         return WorkClass::Retry;
     }
+    if status.is_some_and(has_unplanned_render) {
+        return WorkClass::Change;
+    }
     WorkClass::Drift
+}
+
+fn has_unplanned_render(status: &InfrastructureTemplateStatus) -> bool {
+    status.compiled_at.is_some_and(|compiled| {
+        status
+            .last_planned_at
+            .is_none_or(|planned| planned < compiled)
+    })
 }
 
 fn has_open_change(status: &InfrastructureTemplateStatus) -> bool {
@@ -764,6 +775,24 @@ mod tests {
         assert_eq!(class("No changes", at(13), at(12)), WorkClass::Drift);
         assert_eq!(class("No changes", at(13), None), WorkClass::Drift);
         assert_eq!(class("+5 ~0 -0", None, None), WorkClass::Drift);
+    }
+
+    #[test]
+    fn new_content_no_plan_has_read_is_a_change_and_not_a_routine_check() {
+        let at = |h: u32| Some(format!("2026-12-31T{h:02}:00:00Z").parse().unwrap());
+        let class = |failures, compiled, planned| {
+            let mut t = template(1, 1, failures);
+            let status = t.status.as_mut().unwrap();
+            status.plan_summary = Some("No changes".into());
+            status.compiled_at = compiled;
+            status.last_planned_at = planned;
+            work_class(&t, Phase::Planning, false)
+        };
+        assert_eq!(class(0, at(19), at(9)), WorkClass::Change);
+        assert_eq!(class(0, at(19), None), WorkClass::Change);
+        assert_eq!(class(0, at(9), at(19)), WorkClass::Drift);
+        assert_eq!(class(0, None, at(19)), WorkClass::Drift);
+        assert_eq!(class(2, at(19), at(9)), WorkClass::Retry);
     }
 
     #[test]
