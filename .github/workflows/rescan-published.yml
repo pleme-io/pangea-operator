@@ -23,6 +23,7 @@ jobs:
         image:
           - ghcr.io/pleme-io/pangea-go-compiler
           - ghcr.io/pleme-io/pangea-operator
+          - ghcr.io/pleme-io/pangea-operator-api
     steps:
       - uses: actions/checkout@v4
       - name: Registry login

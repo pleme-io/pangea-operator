@@ -41008,9 +41008,9 @@
         "preBuild": "export CARGO_CRATE_NAME=ouroboros_macro;"
       }
     },
-    "pangea-cli-0.8.35": {
+    "pangea-cli-0.8.36": {
       "name": "pangea-cli",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41118,7 +41118,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.35",
+          "package_key": "pangea-leaf-0.8.36",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -41257,7 +41257,7 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.35",
+            "version": "0.8.36",
             "rename": "pangea_leaf"
           }
         ],
@@ -41270,7 +41270,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-cli",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "crateRenames": {
           "cynic-codegen": [
@@ -41281,7 +41281,7 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.35",
+              "version": "0.8.36",
               "rename": "pangea_leaf"
             }
           ],
@@ -41297,9 +41297,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_cli;"
       }
     },
-    "pangea-leaf-0.8.35": {
+    "pangea-leaf-0.8.36": {
       "name": "pangea-leaf",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -41407,7 +41407,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-leaf",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "crateRenames": {
           "shigoto-dag": [
@@ -41429,9 +41429,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_leaf;"
       }
     },
-    "pangea-operator-0.8.35": {
+    "pangea-operator-0.8.36": {
       "name": "pangea-operator",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -42013,7 +42013,7 @@
         },
         {
           "name": "pangea_leaf",
-          "package_key": "pangea-leaf-0.8.35",
+          "package_key": "pangea-leaf-0.8.36",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42023,7 +42023,7 @@
         },
         {
           "name": "pangea_ruby_eval",
-          "package_key": "pangea-ruby-eval-0.8.35",
+          "package_key": "pangea-ruby-eval-0.8.36",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42120,7 +42120,7 @@
         },
         {
           "name": "roles_anywhere",
-          "package_key": "roles-anywhere-0.8.35",
+          "package_key": "roles-anywhere-0.8.36",
           "kind": "normal",
           "features": [],
           "uses_default_features": true,
@@ -42639,13 +42639,13 @@
         ],
         "pangea-leaf": [
           {
-            "version": "0.8.35",
+            "version": "0.8.36",
             "rename": "pangea_leaf"
           }
         ],
         "pangea-ruby-eval": [
           {
-            "version": "0.8.35",
+            "version": "0.8.36",
             "rename": "pangea_ruby_eval"
           }
         ],
@@ -42663,7 +42663,7 @@
         ],
         "roles-anywhere": [
           {
-            "version": "0.8.35",
+            "version": "0.8.36",
             "rename": "roles_anywhere"
           }
         ],
@@ -42718,7 +42718,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "features": [
           "async-graphql",
@@ -42932,13 +42932,13 @@
           ],
           "pangea-leaf": [
             {
-              "version": "0.8.35",
+              "version": "0.8.36",
               "rename": "pangea_leaf"
             }
           ],
           "pangea-ruby-eval": [
             {
-              "version": "0.8.35",
+              "version": "0.8.36",
               "rename": "pangea_ruby_eval"
             }
           ],
@@ -42956,7 +42956,7 @@
           ],
           "roles-anywhere": [
             {
-              "version": "0.8.35",
+              "version": "0.8.36",
               "rename": "roles_anywhere"
             }
           ],
@@ -43015,9 +43015,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator;"
       }
     },
-    "pangea-operator-mcp-0.8.35": {
+    "pangea-operator-mcp-0.8.36": {
       "name": "pangea-operator-mcp",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43210,7 +43210,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-operator-mcp",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "crateRenames": {
           "async-trait": [
@@ -43238,9 +43238,9 @@
         "preBuild": "export CARGO_CRATE_NAME=pangea_operator_mcp;"
       }
     },
-    "pangea-ruby-eval-0.8.35": {
+    "pangea-ruby-eval-0.8.36": {
       "name": "pangea-ruby-eval",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -43356,7 +43356,7 @@
       },
       "build_rust_crate_args": {
         "crateName": "pangea-ruby-eval",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "crateRenames": {
           "rb-sys": [
@@ -50287,9 +50287,9 @@
         "preBuild": "export CARGO_CRATE_NAME=rnix;"
       }
     },
-    "roles-anywhere-0.8.35": {
+    "roles-anywhere-0.8.36": {
       "name": "roles-anywhere",
-      "version": "0.8.35",
+      "version": "0.8.36",
       "edition": "2021",
       "source": {
         "kind": "path",
@@ -50376,7 +50376,7 @@
       "crate_renames": {},
       "build_rust_crate_args": {
         "crateName": "roles-anywhere",
-        "version": "0.8.35",
+        "version": "0.8.36",
         "edition": "2021",
         "release": true,
         "libName": "roles_anywhere",
@@ -65953,13 +65953,13 @@
   "root_crate": "pangea-types-0.1.0",
   "workspace_members": [
     "pangea-types-0.1.0",
-    "pangea-leaf-0.8.35",
-    "pangea-operator-0.8.35",
+    "pangea-leaf-0.8.36",
+    "pangea-operator-0.8.36",
     "lava-ruby-0.1.0",
-    "pangea-ruby-eval-0.8.35",
-    "roles-anywhere-0.8.35",
-    "pangea-cli-0.8.35",
-    "pangea-operator-mcp-0.8.35"
+    "pangea-ruby-eval-0.8.36",
+    "roles-anywhere-0.8.36",
+    "pangea-cli-0.8.36",
+    "pangea-operator-mcp-0.8.36"
   ],
   "flake_metadata": {
     "lava-ruby": {
@@ -85516,7 +85516,7 @@
           "std"
         ]
       },
-      "pangea-cli-0.8.35": {
+      "pangea-cli-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -85608,7 +85608,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.35",
+            "package_key": "pangea-leaf-0.8.36",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -85740,7 +85740,7 @@
         ],
         "features": []
       },
-      "pangea-leaf-0.8.35": {
+      "pangea-leaf-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "blake3",
@@ -85820,7 +85820,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-operator-0.8.35": {
+      "pangea-operator-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86373,7 +86373,7 @@
           },
           {
             "name": "pangea_leaf",
-            "package_key": "pangea-leaf-0.8.35",
+            "package_key": "pangea-leaf-0.8.36",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86383,7 +86383,7 @@
           },
           {
             "name": "pangea_ruby_eval",
-            "package_key": "pangea-ruby-eval-0.8.35",
+            "package_key": "pangea-ruby-eval-0.8.36",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86480,7 +86480,7 @@
           },
           {
             "name": "roles_anywhere",
-            "package_key": "roles-anywhere-0.8.35",
+            "package_key": "roles-anywhere-0.8.36",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -86810,7 +86810,7 @@
           "tonic"
         ]
       },
-      "pangea-operator-mcp-0.8.35": {
+      "pangea-operator-mcp-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "anyhow",
@@ -86964,7 +86964,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "pangea-ruby-eval-0.8.35": {
+      "pangea-ruby-eval-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "magnus",
@@ -90345,7 +90345,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "roles-anywhere-0.8.35": {
+      "roles-anywhere-0.8.36": {
         "runtime_dependencies": [
           {
             "name": "base64",
@@ -106522,9 +106522,9 @@
       }
     }
   },
-  "cargo_lock_sha256": "0b9a83ef6bf55b0facac3da9c06c625678b710c417d3af6cb1723223750c134e",
+  "cargo_lock_sha256": "1bd5b79661de9be858161ec994457964423a0daecf9f1ebc8e1a2dff8053ddf9",
   "manifest_sha256": {
-    "Cargo.toml": "b1bae9f533cc4a7d6c97c261e6aa004fd1cf9194dc792e15a89a01a71cf5f85c",
+    "Cargo.toml": "d6510e2ff493bef270f81f5ff32e19e6fb8321030f6bbe724be40a5007dfaff5",
     "lava-ruby/Cargo.toml": "a2d172e3cffd2088bd2c849c579de254aec964cbe53b992a5b381a42c1f80933",
     "pangea-cli/Cargo.toml": "82ee3bf1a3b72b2565436baca25dad35bef1cd508ff0d4df757e826480610be4",
     "pangea-leaf/Cargo.toml": "ea757a48b988c931487eb827da36ff07099274916aa4f81341dcd3420de76019",
