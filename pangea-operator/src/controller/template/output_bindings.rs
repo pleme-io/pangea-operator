@@ -26,6 +26,7 @@ use serde_json::Value as JsonValue;
 use tracing::{info, warn};
 
 use crate::crd::{InfrastructureTemplate, OutputBinding};
+use crate::executor::sensitive_outputs::SensitiveOutputs;
 
 /// Per-binding result, intended for the cycle receipt and metrics.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +38,7 @@ pub enum PublishStatus {
     /// Typically means the user added a binding before the next apply
     /// produced the output, or the address has a typo.
     OutputMissing,
+    Withheld,
     /// API error writing the Secret. Logged with the error string.
     /// Skipping leaves the previous Secret value intact.
     Errored(String),
@@ -71,11 +73,12 @@ pub struct PublishResult {
 pub async fn apply_output_bindings(
     template: &InfrastructureTemplate,
     outputs: &BTreeMap<String, JsonValue>,
+    sensitive: &SensitiveOutputs,
     client: &Client,
 ) -> Vec<PublishResult> {
     let mut results = Vec::with_capacity(template.spec.output_bindings.len());
     for binding in &template.spec.output_bindings {
-        results.push(apply_single_binding(template, binding, outputs, client).await);
+        results.push(apply_single_binding(template, binding, outputs, sensitive, client).await);
     }
     results
 }
@@ -101,6 +104,10 @@ pub fn extract_output_value(outputs: &BTreeMap<String, JsonValue>, output: &str)
         JsonValue::Object(map) if map.contains_key("value") => map.get("value")?,
         other => other,
     };
+    secret_text(v)
+}
+
+fn secret_text(v: &JsonValue) -> Option<String> {
     Some(match v {
         JsonValue::String(s) => s.clone(),
         JsonValue::Null => return None,
@@ -110,10 +117,53 @@ pub fn extract_output_value(outputs: &BTreeMap<String, JsonValue>, output: &str)
     })
 }
 
+#[must_use]
+pub fn sensitive_names(template: &InfrastructureTemplate) -> std::collections::BTreeSet<String> {
+    template
+        .spec
+        .output_bindings
+        .iter()
+        .filter(|b| b.secret_ref.sensitive)
+        .map(|b| b.output.clone())
+        .collect()
+}
+
+#[derive(Clone, PartialEq)]
+pub enum BoundValue {
+    Write(String),
+    Missing,
+    Withheld,
+}
+
+#[must_use]
+pub fn bound_value(
+    binding: &OutputBinding,
+    outputs: &BTreeMap<String, JsonValue>,
+    sensitive: &SensitiveOutputs,
+) -> BoundValue {
+    let held = if binding.secret_ref.sensitive {
+        sensitive.get(&binding.output).and_then(secret_text)
+    } else {
+        None
+    };
+    if let Some(v) = held.or_else(|| extract_output_value(outputs, &binding.output)) {
+        return BoundValue::Write(v);
+    }
+    let redacted = outputs
+        .get(&binding.output)
+        .is_some_and(|o| o["sensitive"] == JsonValue::Bool(true));
+    if redacted && !binding.secret_ref.sensitive {
+        BoundValue::Withheld
+    } else {
+        BoundValue::Missing
+    }
+}
+
 async fn apply_single_binding(
     template: &InfrastructureTemplate,
     binding: &OutputBinding,
     outputs: &BTreeMap<String, JsonValue>,
+    sensitive: &SensitiveOutputs,
     client: &Client,
 ) -> PublishResult {
     let result_skel = |status: PublishStatus| PublishResult {
@@ -124,9 +174,17 @@ async fn apply_single_binding(
         status,
     };
 
-    let value = match extract_output_value(outputs, &binding.output) {
-        Some(v) => v,
-        None => {
+    let value = match bound_value(binding, outputs, sensitive) {
+        BoundValue::Write(v) => v,
+        BoundValue::Withheld => {
+            warn!(
+                output = %binding.output,
+                target = %format!("{}/{}#{}", binding.secret_ref.namespace, binding.secret_ref.name, binding.secret_ref.key),
+                "output_bindings: the output is sensitive and the binding does not say secretRef.sensitive: true; nothing is written"
+            );
+            return result_skel(PublishStatus::Withheld);
+        }
+        BoundValue::Missing => {
             warn!(
                 output = %binding.output,
                 target = %format!("{}/{}#{}", binding.secret_ref.namespace, binding.secret_ref.name, binding.secret_ref.key),
@@ -275,7 +333,7 @@ pub fn summarize(results: &[PublishResult]) -> (u32, u32, u32) {
     for r in results {
         match &r.status {
             PublishStatus::Published { .. } => p += 1,
-            PublishStatus::OutputMissing => m += 1,
+            PublishStatus::OutputMissing | PublishStatus::Withheld => m += 1,
             PublishStatus::Errored(_) => e += 1,
         }
     }
@@ -385,6 +443,35 @@ mod tests {
                 sensitive,
             },
         }
+    }
+
+    #[test]
+    fn a_sensitive_output_reaches_only_a_binding_that_says_it_is_sensitive() {
+        let redacted = outputs_with(&[("key", json!({"value": null, "sensitive": true}))]);
+        let held: SensitiveOutputs = [("key".to_string(), json!("hunter2"))].into_iter().collect();
+        let none = SensitiveOutputs::default();
+        let marked = binding("key", "ns", "s", "k", true);
+        let plain = binding("key", "ns", "s", "k", false);
+        assert!(bound_value(&marked, &redacted, &held) == BoundValue::Write("hunter2".into()));
+        assert!(bound_value(&plain, &redacted, &held) == BoundValue::Withheld);
+        assert!(bound_value(&marked, &redacted, &none) == BoundValue::Missing);
+        assert!(bound_value(&plain, &outputs_with(&[]), &held) == BoundValue::Missing);
+        let open = outputs_with(&[("key", tofu(json!("shown")))]);
+        assert!(bound_value(&plain, &open, &none) == BoundValue::Write("shown".into()));
+        assert!(bound_value(&marked, &open, &none) == BoundValue::Write("shown".into()));
+    }
+
+    #[test]
+    fn only_marked_bindings_ask_for_a_sensitive_value() {
+        let mut t = fake_template("t", "default", "u");
+        t.spec.output_bindings = vec![
+            binding("key_id", "ns", "s", "id", false),
+            binding("key", "ns", "s", "key", true),
+        ];
+        assert_eq!(
+            sensitive_names(&t).into_iter().collect::<Vec<_>>(),
+            ["key"]
+        );
     }
 
     #[test]

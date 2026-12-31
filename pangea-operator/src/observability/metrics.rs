@@ -254,7 +254,7 @@ pub struct Metrics {
     // is bounded (3 values), so growth is linear in templates only.
     // -----------------------------------------------------------------
     /// Counter incremented once per output-binding per apply cycle.
-    /// Labels: template, namespace, result (published|output_missing|errored).
+    /// Labels: template, namespace, result (published|output_missing|withheld|errored).
     /// Use to alert on `errored` rates (RBAC misconfig in target ns) or
     /// `output_missing` rates (binding declares an output the template
     /// no longer produces — author drift).

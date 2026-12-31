@@ -7,6 +7,7 @@ use tracing::{debug, warn};
 
 use crate::controller::ControllerState;
 use crate::crd::InfrastructureTemplate;
+use crate::executor::sensitive_outputs::SensitiveOutputs;
 use crate::executor::IacExecutor;
 
 pub type Outputs = BTreeMap<String, Value>;
@@ -46,6 +47,24 @@ pub async fn read_declared_outputs(
     }
 }
 
+pub async fn read_bound_sensitive(
+    template: &InfrastructureTemplate,
+    executor: &Arc<dyn IacExecutor>,
+    work_dir: &Path,
+) -> SensitiveOutputs {
+    let names = crate::controller::template::output_bindings::sensitive_names(template);
+    if names.is_empty() {
+        return SensitiveOutputs::default();
+    }
+    executor
+        .sensitive_outputs(work_dir, &names)
+        .await
+        .unwrap_or_else(|e| {
+            warn!(error = %e, "sensitive outputs not readable");
+            SensitiveOutputs::default()
+        })
+}
+
 pub async fn publish_on_clean_plan(
     template: &InfrastructureTemplate,
     executor: &Arc<dyn IacExecutor>,
@@ -59,9 +78,11 @@ pub async fn publish_on_clean_plan(
         return;
     };
     if binds_on_clean_plan(template) {
+        let sensitive = read_bound_sensitive(template, executor, work_dir).await;
         let results = crate::controller::template::output_bindings::apply_output_bindings(
             template,
             &next,
+            &sensitive,
             &state.client,
         )
         .await;
