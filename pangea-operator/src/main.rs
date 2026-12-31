@@ -117,6 +117,13 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
+    // The API's contract, from the same structs. The committed copy is
+    // contracts/operator-api.json, and a test holds the two together.
+    if env::args().any(|arg| arg == "--generate-api-contract") {
+        print!("{}", pangea_operator::api::contract::generate_api_contract());
+        return Ok(());
+    }
+
     // Handle values.schema.json generation. Use:
     //
     //   cargo run --bin pangea-operator -- --generate-values-schema \

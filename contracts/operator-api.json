@@ -1,0 +1,1637 @@
+{
+  "name": "pangea-operator",
+  "version": 1,
+  "entities": {
+    "ami_test": {
+      "says": "Auto-generated derived type for AmiTestSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "amitests",
+      "many": "ami_tests",
+      "namespaced": true,
+      "fields": {
+        "ami_region": {
+          "type": "text",
+          "path": [
+            "status",
+            "amiRegion"
+          ],
+          "says": "AWS region of the AMI.",
+          "filter": false
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "completedAt"
+          ],
+          "says": "Timestamp when testing completed.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation of the spec.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase of the test lifecycle.",
+          "one_of": [
+            "Pending",
+            "Resolving",
+            "Running",
+            "Passed",
+            "Failed",
+            "Cleaning"
+          ],
+          "filter": true
+        },
+        "started_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "startedAt"
+          ],
+          "says": "Timestamp when testing started.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation.",
+          "filter": true
+        }
+      }
+    },
+    "architecture_gem": {
+      "says": "Auto-generated derived type for ArchitectureGemSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "architecturegems",
+      "many": "architecture_gems",
+      "namespaced": false,
+      "fields": {
+        "gem_name": {
+          "type": "text",
+          "path": [
+            "spec",
+            "gemName"
+          ],
+          "says": "Ruby gem name as it appears in Bundler / require statements.",
+          "filter": false
+        },
+        "last_reconcile_time": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastReconcileTime"
+          ],
+          "says": "Last reconcile timestamp.",
+          "filter": false
+        },
+        "loaded_class_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "loadedClassCount"
+          ],
+          "says": "`loadedClasses.len()` — exposed as a printer column for `kubectl get archgem` ergonomics.",
+          "filter": false
+        },
+        "observed_version": {
+          "type": "text",
+          "path": [
+            "status",
+            "observedVersion"
+          ],
+          "says": "Compiler-reported gem version (compared against `spec.version`).",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Lifecycle phase.",
+          "one_of": [
+            "Pending",
+            "Loading",
+            "SmokeTesting",
+            "Loaded",
+            "Failed",
+            "Suspended"
+          ],
+          "filter": true
+        },
+        "refresh_interval": {
+          "type": "text",
+          "path": [
+            "spec",
+            "refreshInterval"
+          ],
+          "says": "How often to re-verify the gem (e.g.",
+          "filter": false
+        },
+        "smoke_status": {
+          "type": "text",
+          "path": [
+            "status",
+            "smokeStatus"
+          ],
+          "says": "Smoke test outcome.",
+          "one_of": [
+            "NotRun",
+            "Passed",
+            "Failed"
+          ],
+          "filter": true
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation.",
+          "filter": true
+        },
+        "version": {
+          "type": "text",
+          "path": [
+            "spec",
+            "version"
+          ],
+          "says": "Required gem version (semver constraint or exact).",
+          "filter": false
+        }
+      }
+    },
+    "compliance_binding": {
+      "says": "Auto-generated derived type for ComplianceBindingSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "compliancebindings",
+      "many": "compliance_bindings",
+      "namespaced": true,
+      "fields": {
+        "compliance_hash": {
+          "type": "text",
+          "path": [
+            "status",
+            "complianceHash"
+          ],
+          "says": "Compliance hash from the referenced ComplianceSchedule.",
+          "filter": false
+        },
+        "compliance_state": {
+          "type": "text",
+          "path": [
+            "status",
+            "complianceState"
+          ],
+          "says": "Current compliance state as observed by this binding.",
+          "one_of": [
+            "compliant",
+            "nonCompliant",
+            "unknown",
+            "suspended"
+          ],
+          "filter": true
+        },
+        "enforcement": {
+          "type": "text",
+          "path": [
+            "spec",
+            "enforcement"
+          ],
+          "says": "Enforcement level when compliance fails.",
+          "one_of": [
+            "audit",
+            "gate",
+            "rollback",
+            "admissionOnly"
+          ],
+          "filter": true
+        },
+        "min_consecutive_compliant": {
+          "type": "int",
+          "path": [
+            "spec",
+            "minConsecutiveCompliant"
+          ],
+          "says": "Minimum consecutive compliant runs before allowing gated operations.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend this binding (targets are ungated).",
+          "filter": true
+        },
+        "target_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "targetCount"
+          ],
+          "says": "Number of bound targets.",
+          "filter": false
+        }
+      }
+    },
+    "compliance_schedule": {
+      "says": "Auto-generated derived type for ComplianceScheduleSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "complianceschedules",
+      "many": "compliance_schedules",
+      "namespaced": true,
+      "fields": {
+        "compliance_hash": {
+          "type": "text",
+          "path": [
+            "status",
+            "complianceHash"
+          ],
+          "says": "Aggregate compliance hash (BLAKE3 of all suite results).",
+          "filter": false
+        },
+        "consecutive_compliant": {
+          "type": "int",
+          "path": [
+            "status",
+            "consecutiveCompliant"
+          ],
+          "says": "Number of consecutive compliant runs.",
+          "filter": false
+        },
+        "consecutive_non_compliant": {
+          "type": "int",
+          "path": [
+            "status",
+            "consecutiveNonCompliant"
+          ],
+          "says": "Number of consecutive non-compliant runs.",
+          "filter": false
+        },
+        "last_run_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastRunAt"
+          ],
+          "says": "Timestamp of last completed run.",
+          "filter": false
+        },
+        "next_run_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "nextRunAt"
+          ],
+          "says": "Timestamp of next scheduled run.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation.",
+          "filter": false
+        },
+        "parallelism": {
+          "type": "int",
+          "path": [
+            "spec",
+            "parallelism"
+          ],
+          "says": "Maximum concurrent suite executions.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase.",
+          "one_of": [
+            "Idle",
+            "Running",
+            "Compliant",
+            "NonCompliant",
+            "Error"
+          ],
+          "filter": true
+        },
+        "schedule": {
+          "type": "text",
+          "path": [
+            "spec",
+            "schedule"
+          ],
+          "says": "Cron schedule for compliance runs (e.g., \"0 */6 * * *\").",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend scheduling (manual runs still allowed).",
+          "filter": true
+        },
+        "total_runs": {
+          "type": "int",
+          "path": [
+            "status",
+            "totalRuns"
+          ],
+          "says": "Total runs completed.",
+          "filter": false
+        }
+      }
+    },
+    "image_pipeline": {
+      "says": "Auto-generated derived type for ImagePipelineSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "imagepipelines",
+      "many": "image_pipelines",
+      "namespaced": true,
+      "fields": {
+        "completed_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "completedAt"
+          ],
+          "says": "Timestamp when pipeline completed.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation of the spec.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase of the pipeline.",
+          "one_of": [
+            "Pending",
+            "Building",
+            "Testing",
+            "Planning",
+            "AwaitingApproval",
+            "Applying",
+            "Verifying",
+            "Completed",
+            "Failed",
+            "RollingBack"
+          ],
+          "filter": true
+        },
+        "started_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "startedAt"
+          ],
+          "says": "Timestamp when pipeline started.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation.",
+          "filter": true
+        }
+      }
+    },
+    "infrastructure_flow": {
+      "says": "Auto-generated derived type for InfrastructureFlowSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "infrastructureflows",
+      "many": "infrastructure_flows",
+      "namespaced": true,
+      "fields": {
+        "destroy_order": {
+          "type": "text",
+          "path": [
+            "spec",
+            "destroyOrder"
+          ],
+          "says": "How to order destruction.",
+          "one_of": [
+            "reverse",
+            "parallel",
+            "none"
+          ],
+          "filter": true
+        },
+        "destroy_protection": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "destroyProtection"
+          ],
+          "says": "Prevent destruction of all templates in this flow.",
+          "filter": true
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation.",
+          "filter": false
+        },
+        "pangea_namespace": {
+          "type": "text",
+          "path": [
+            "spec",
+            "pangeaNamespace"
+          ],
+          "says": "PangeaNamespace for all templates in this flow.",
+          "filter": true
+        },
+        "parallelism": {
+          "type": "int",
+          "path": [
+            "spec",
+            "parallelism"
+          ],
+          "says": "Maximum number of templates to reconcile in parallel.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase of the flow.",
+          "one_of": [
+            "Pending",
+            "Progressing",
+            "Ready",
+            "Failed",
+            "Destroying"
+          ],
+          "filter": true
+        },
+        "ready_steps": {
+          "type": "int",
+          "path": [
+            "status",
+            "readySteps"
+          ],
+          "says": "Number of steps in Ready phase.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend the entire flow.",
+          "filter": true
+        },
+        "total_steps": {
+          "type": "int",
+          "path": [
+            "status",
+            "totalSteps"
+          ],
+          "says": "Total number of steps.",
+          "filter": false
+        }
+      }
+    },
+    "infrastructure_template": {
+      "says": "Auto-generated derived type for InfrastructureTemplateSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "infrastructuretemplates",
+      "many": "infrastructure_templates",
+      "namespaced": true,
+      "fields": {
+        "acknowledged_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "acknowledgedGeneration"
+          ],
+          "filter": false
+        },
+        "apply_cursor_advanced_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "applyCursorAdvancedAt"
+          ],
+          "says": "When `applyCursorCount` was last observed to CHANGE — the liveness witness for the Applying phase.",
+          "filter": false
+        },
+        "apply_cursor_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "applyCursorCount"
+          ],
+          "says": "Size of the durable apply frontier the operator last observed — `magma_apply::cursor::ApplyCursor::len()`, i.e.",
+          "filter": false
+        },
+        "auto_approve": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "autoApprove"
+          ],
+          "says": "Whether to automatically apply changes without manual approval.",
+          "filter": true
+        },
+        "auto_suspended": {
+          "type": "bool",
+          "path": [
+            "status",
+            "autoSuspended"
+          ],
+          "says": "Set to true by a ReactivePolicy `Suspend` action.",
+          "filter": true
+        },
+        "backend": {
+          "type": "text",
+          "path": [
+            "status",
+            "backend"
+          ],
+          "says": "Echo of the state backend the operator wired for this cycle.",
+          "filter": false
+        },
+        "clean_proof_applies": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "cleanProofApplies"
+          ],
+          "says": "Under `planPosture: proof`, whether a proof that only imports (add, change and destroy all 0, notImported 0) applies without approval.",
+          "filter": true
+        },
+        "compiled_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "compiledAt"
+          ],
+          "says": "When `compiledRevision` was produced.",
+          "filter": false
+        },
+        "compiled_revision": {
+          "type": "text",
+          "path": [
+            "status",
+            "compiledRevision"
+          ],
+          "says": "Git commit SHA the most recent successful compile consumed (gitRepository sources only).",
+          "filter": false
+        },
+        "consecutive_compile_failures": {
+          "type": "int",
+          "path": [
+            "status",
+            "consecutiveCompileFailures"
+          ],
+          "says": "Number of consecutive Compiling-phase failures observed before any successful compile.",
+          "filter": false
+        },
+        "consecutive_drift_cycles": {
+          "type": "int",
+          "path": [
+            "status",
+            "consecutiveDriftCycles"
+          ],
+          "says": "State-settling counter.",
+          "filter": false
+        },
+        "cycle_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "cycleCount"
+          ],
+          "says": "Monotonic cycle counter — bumped once per completed reconcile (every plan→apply pair, or every plan-only when no changes).",
+          "filter": false
+        },
+        "default_decision": {
+          "type": "text",
+          "path": [
+            "spec",
+            "defaultDecision"
+          ],
+          "says": "Decision applied to changes that match no rule in `policies`.",
+          "one_of": [
+            "autoApply",
+            "requireApproval",
+            "refuse"
+          ],
+          "filter": true
+        },
+        "destroy_protection": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "destroyProtection"
+          ],
+          "says": "Prevent destruction of the managed infrastructure.",
+          "filter": true
+        },
+        "destroy_protection_policy_consent": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "destroyProtectionPolicyConsent"
+          ],
+          "says": "Whether a `policies` rule can consent to a delete or replace under `destroyProtection`.",
+          "filter": true
+        },
+        "dialect": {
+          "type": "text",
+          "path": [
+            "spec",
+            "dialect"
+          ],
+          "says": "The language the template body is authored in.",
+          "one_of": [
+            "auto",
+            "ruby",
+            "lava",
+            "json",
+            "hcl",
+            "go"
+          ],
+          "filter": true
+        },
+        "drift_fingerprint": {
+          "type": "text",
+          "path": [
+            "status",
+            "driftFingerprint"
+          ],
+          "says": "Fingerprint of the FULL drift set from the last cycle.",
+          "filter": false
+        },
+        "drift_total": {
+          "type": "int",
+          "path": [
+            "status",
+            "driftTotal"
+          ],
+          "says": "How many changes the plan actually held, before `drift_details` was capped for display.",
+          "filter": false
+        },
+        "failure_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "failureCount"
+          ],
+          "says": "Number of consecutive failures.",
+          "filter": false
+        },
+        "generation_lag_since": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "generationLagSince"
+          ],
+          "filter": false
+        },
+        "last_applied_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastAppliedAt"
+          ],
+          "says": "Timestamp of the last successful apply.",
+          "filter": false
+        },
+        "last_applied_revision": {
+          "type": "text",
+          "path": [
+            "status",
+            "lastAppliedRevision"
+          ],
+          "says": "Last successfully applied revision (content hash or git commit).",
+          "filter": false
+        },
+        "last_drift_check_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastDriftCheckAt"
+          ],
+          "says": "Timestamp of the last drift check.",
+          "filter": false
+        },
+        "last_escalated_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastEscalatedAt"
+          ],
+          "says": "When the operator last emitted an escalation event for this template.",
+          "filter": false
+        },
+        "last_freshness_check_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastFreshnessCheckAt"
+          ],
+          "says": "When the freshness gate last successfully observed the remote HEAD.",
+          "filter": false
+        },
+        "last_planned_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastPlannedAt"
+          ],
+          "says": "Timestamp of the last successful plan.",
+          "filter": false
+        },
+        "lifecycle": {
+          "type": "text",
+          "path": [
+            "spec",
+            "lifecycle"
+          ],
+          "says": "`ephemeral` (default) is the behaviour before this field existed: the WorkspaceCatalog of the leaf owns it, so deleting the catalog deletes the leaf, and a deletion of the leaf follows destroyProtection and destroyAuthorization.",
+          "one_of": [
+            "ephemeral",
+            "persistent"
+          ],
+          "filter": true
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last generation for which a pass completed or failed with a recorded reason.",
+          "filter": false
+        },
+        "observed_head_revision": {
+          "type": "text",
+          "path": [
+            "status",
+            "observedHeadRevision"
+          ],
+          "says": "The remote HEAD the freshness gate last observed via `git ls-remote` (1 RTT, no clone).",
+          "filter": false
+        },
+        "observed_spec_digest": {
+          "type": "text",
+          "path": [
+            "status",
+            "observedSpecDigest"
+          ],
+          "says": "Digest of the spec with `approvedPlanHash` normalized out — the part of the spec a plan is actually derived FROM.",
+          "filter": false
+        },
+        "output_publication": {
+          "type": "text",
+          "path": [
+            "spec",
+            "outputPublication"
+          ],
+          "says": "`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply.",
+          "one_of": [
+            "stateRow",
+            "declared"
+          ],
+          "filter": true
+        },
+        "pangea_namespace": {
+          "type": "text",
+          "path": [
+            "spec",
+            "pangeaNamespace"
+          ],
+          "says": "Pangea namespace for state isolation.",
+          "filter": true
+        },
+        "pending_plan_hash": {
+          "type": "text",
+          "path": [
+            "status",
+            "pendingPlanHash"
+          ],
+          "says": "Hash of the pending plan awaiting approval.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase of the template lifecycle.",
+          "one_of": [
+            "Refused",
+            "Pending",
+            "Verifying",
+            "Verified",
+            "Compiling",
+            "Initializing",
+            "Planning",
+            "Applying",
+            "Ready",
+            "Drifted",
+            "Failed",
+            "CompileBlocked",
+            "Destroying"
+          ],
+          "filter": true
+        },
+        "phase_entered_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "phaseEnteredAt"
+          ],
+          "says": "When the current `phase` was entered.",
+          "filter": false
+        },
+        "plan_posture": {
+          "type": "text",
+          "path": [
+            "spec",
+            "planPosture"
+          ],
+          "says": "`apply` (default) plans and applies as the policy decides.",
+          "one_of": [
+            "apply",
+            "proof"
+          ],
+          "filter": true
+        },
+        "rate_limited_until": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "rateLimitedUntil"
+          ],
+          "filter": false
+        },
+        "refresh_interval": {
+          "type": "text",
+          "path": [
+            "spec",
+            "refreshInterval"
+          ],
+          "says": "Interval for drift detection checks.",
+          "filter": false
+        },
+        "spec_approved_plan_hash": {
+          "type": "text",
+          "path": [
+            "spec",
+            "approvedPlanHash"
+          ],
+          "says": "GitOps-native approval: commit the plan hash the operator reported in `status.pendingPlanHash`/its `PlanPending` event here (a declare-and-observe spec edit, per ★★ PLATFORM-MEDIATED INFRASTRUCTURE) instead of a direct `kubectl patch ...",
+          "filter": false
+        },
+        "spec_executor": {
+          "type": "text",
+          "path": [
+            "spec",
+            "executor"
+          ],
+          "says": "IaC backend for plan/apply on this CR.",
+          "filter": false
+        },
+        "status_approved_plan_hash": {
+          "type": "text",
+          "path": [
+            "status",
+            "approvedPlanHash"
+          ],
+          "says": "Hash of the approved plan.",
+          "filter": false
+        },
+        "status_executor": {
+          "type": "text",
+          "path": [
+            "status",
+            "executor"
+          ],
+          "says": "Echo of the IaC executor the operator selected at runtime for this template's reconcile path.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation for this template.",
+          "filter": true
+        },
+        "template_name": {
+          "type": "text",
+          "path": [
+            "spec",
+            "templateName"
+          ],
+          "says": "Optional specific template name to deploy if the source file contains multiple templates.",
+          "filter": false
+        },
+        "verified_blocked_since": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "verifiedBlockedSince"
+          ],
+          "says": "First time the `Verified` condition flipped to False.",
+          "filter": false
+        }
+      }
+    },
+    "operator_policy": {
+      "says": "Auto-generated derived type for OperatorPolicySpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "operatorpolicies",
+      "many": "operator_policies",
+      "namespaced": false,
+      "fields": {
+        "global_suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "globalSuspend"
+          ],
+          "says": "Master kill-switch.",
+          "filter": true
+        },
+        "last_changed_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastChangedAt"
+          ],
+          "says": "Wall-clock timestamp of the last spec change observed by the controller.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last `metadata.generation` the controller has reconciled.",
+          "filter": false
+        },
+        "reconciles_skipped": {
+          "type": "int",
+          "path": [
+            "status",
+            "reconcilesSkipped"
+          ],
+          "says": "Rolling counter — read this as the **last-snapshot** value, not the live count.",
+          "filter": false
+        },
+        "workspace_overrides": {
+          "type": "int",
+          "path": [
+            "status",
+            "workspaceOverrides"
+          ],
+          "says": "Number of `Active` workspace carve-outs currently in effect (templates + catalogs combined).",
+          "filter": false
+        }
+      }
+    },
+    "packer_build": {
+      "says": "Auto-generated derived type for PackerBuildSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "packerbuilds",
+      "many": "packer_builds",
+      "namespaced": true,
+      "fields": {
+        "ami_region": {
+          "type": "text",
+          "path": [
+            "status",
+            "amiRegion"
+          ],
+          "says": "AWS region of the built AMI.",
+          "filter": false
+        },
+        "build_duration": {
+          "type": "text",
+          "path": [
+            "status",
+            "buildDuration"
+          ],
+          "says": "Duration of the packer build phase.",
+          "filter": false
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "completedAt"
+          ],
+          "says": "Timestamp of build completion.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation of the spec.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase of the build lifecycle.",
+          "one_of": [
+            "Pending",
+            "Compiling",
+            "Validating",
+            "Building",
+            "Extracting",
+            "Ready",
+            "Failed"
+          ],
+          "filter": true
+        },
+        "retain_ami": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "retainAmi"
+          ],
+          "says": "If true, the AMI will not be deregistered when the CR is deleted.",
+          "filter": true
+        },
+        "retry_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "retryCount"
+          ],
+          "says": "Number of consecutive retries.",
+          "filter": false
+        },
+        "started_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "startedAt"
+          ],
+          "says": "Timestamp of build start.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation.",
+          "filter": true
+        },
+        "timeout": {
+          "type": "text",
+          "path": [
+            "spec",
+            "timeout"
+          ],
+          "says": "Build timeout.",
+          "filter": false
+        }
+      }
+    },
+    "pangea_dashboard": {
+      "says": "Auto-generated derived type for PangeaDashboardSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "pangeadashboards",
+      "many": "pangea_dashboards",
+      "namespaced": true,
+      "fields": {
+        "dashboard_uid": {
+          "type": "text",
+          "path": [
+            "status",
+            "dashboardUid"
+          ],
+          "says": "UID of the dashboard in Grafana (extracted from synthesized JSON).",
+          "filter": false
+        },
+        "folder": {
+          "type": "text",
+          "path": [
+            "spec",
+            "folder"
+          ],
+          "says": "Grafana folder to place the dashboard in.",
+          "filter": false
+        },
+        "grafana_dashboard_name": {
+          "type": "text",
+          "path": [
+            "status",
+            "grafanaDashboardName"
+          ],
+          "says": "Name of the generated GrafanaDashboard CRD.",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation.",
+          "filter": false
+        },
+        "overwrite": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "overwrite"
+          ],
+          "says": "Whether to overwrite an existing dashboard with the same UID.",
+          "filter": true
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current lifecycle phase.",
+          "one_of": [
+            "Pending",
+            "Synthesizing",
+            "Ready",
+            "Failed"
+          ],
+          "filter": true
+        },
+        "source_hash": {
+          "type": "text",
+          "path": [
+            "status",
+            "sourceHash"
+          ],
+          "says": "SHA-256 hash of the last successfully compiled Ruby source.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "When true, the dashboard controller skips synthesis + Grafana publish entirely.",
+          "filter": true
+        }
+      }
+    },
+    "pangea_fleet_status": {
+      "says": "Auto-generated derived type for PangeaFleetStatusSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "pangeafleetstatuses",
+      "many": "pangea_fleet_statuses",
+      "namespaced": false,
+      "fields": {
+        "last_updated_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastUpdatedAt"
+          ],
+          "says": "When the controller last refreshed this status.",
+          "filter": false
+        }
+      }
+    },
+    "pangea_namespace": {
+      "says": "Auto-generated derived type for PangeaNamespaceSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "pangeanamespaces",
+      "many": "pangea_namespaces",
+      "namespaced": false,
+      "fields": {
+        "backend_ready": {
+          "type": "bool",
+          "path": [
+            "status",
+            "backendReady"
+          ],
+          "says": "Whether the backend is ready.",
+          "filter": true
+        },
+        "last_verified_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastVerifiedAt"
+          ],
+          "says": "Last time the backend was verified.",
+          "filter": false
+        },
+        "schema_name": {
+          "type": "text",
+          "path": [
+            "status",
+            "schemaName"
+          ],
+          "says": "PostgreSQL schema name for this namespace.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "When true, the namespace controller skips reconciliation entirely — no schema provisioning, no backend health verification, no status updates.",
+          "filter": true
+        },
+        "template_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "templateCount"
+          ],
+          "says": "Number of templates using this namespace.",
+          "filter": false
+        }
+      }
+    },
+    "reconciliation_loop": {
+      "says": "Auto-generated derived type for ReconciliationLoopSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "reconciliationloops",
+      "many": "reconciliation_loops",
+      "namespaced": false,
+      "fields": {
+        "cadence": {
+          "type": "text",
+          "path": [
+            "spec",
+            "cadence"
+          ],
+          "says": "Base requeue interval for this loop's tick (e.g.",
+          "filter": false
+        },
+        "concurrency": {
+          "type": "int",
+          "path": [
+            "spec",
+            "concurrency"
+          ],
+          "says": "Parallel reconciles within this one loop (the shigoto wave width).",
+          "filter": false
+        },
+        "last_tick_at": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastTickAt"
+          ],
+          "says": "When this loop last completed a cadence tick.",
+          "filter": false
+        },
+        "matched_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "matchedCount"
+          ],
+          "says": "Count of `matched_workspaces` (printer column).",
+          "filter": false
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Generation this status reflects (diff-gate against spec mutations).",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Lifecycle phase of the loop itself.",
+          "one_of": [
+            "Active",
+            "Suspended",
+            "Empty"
+          ],
+          "filter": true
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Halt this loop's ticking until cleared.",
+          "filter": true
+        },
+        "worker_budget": {
+          "type": "int",
+          "path": [
+            "spec",
+            "workerBudget"
+          ],
+          "says": "shigoto scheduler budget bound for this loop's Dag.",
+          "filter": false
+        }
+      }
+    },
+    "synthesizer_format": {
+      "says": "Auto-generated derived type for SynthesizerFormatSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "synthesizerformats",
+      "many": "synthesizer_formats",
+      "namespaced": false,
+      "fields": {
+        "key_transform": {
+          "type": "text",
+          "path": [
+            "spec",
+            "keyTransform"
+          ],
+          "says": "Default key transform applied to all hash keys in the output.",
+          "one_of": [
+            "none",
+            "snake-to-kebab",
+            "snake-to-camel",
+            "snake-to-screaming"
+          ],
+          "filter": true
+        },
+        "observed_generation": {
+          "type": "int",
+          "path": [
+            "status",
+            "observedGeneration"
+          ],
+          "says": "Last observed generation.",
+          "filter": false
+        },
+        "phase": {
+          "type": "text",
+          "path": [
+            "status",
+            "phase"
+          ],
+          "says": "Current phase.",
+          "one_of": [
+            "Ready",
+            "Invalid"
+          ],
+          "filter": true
+        }
+      }
+    },
+    "workspace_catalog": {
+      "says": "Auto-generated derived type for WorkspaceCatalogSpec via `CustomResource`",
+      "api": "/apis/pangea.pleme.io/v1alpha1",
+      "plural": "workspacecatalogs",
+      "many": "workspace_catalogs",
+      "namespaced": false,
+      "fields": {
+        "last_reconcile_time": {
+          "type": "timestamp",
+          "path": [
+            "status",
+            "lastReconcileTime"
+          ],
+          "says": "Last reconcile timestamp.",
+          "filter": false
+        },
+        "max_concurrent_leaves": {
+          "type": "int",
+          "path": [
+            "spec",
+            "maxConcurrentLeaves"
+          ],
+          "says": "How many of this workspace's templates (its leaves) may compile, plan or apply at once.",
+          "filter": false
+        },
+        "suspend": {
+          "type": "bool",
+          "path": [
+            "spec",
+            "suspend"
+          ],
+          "says": "Suspend reconciliation of every template under this catalog.",
+          "filter": true
+        },
+        "template_count": {
+          "type": "int",
+          "path": [
+            "status",
+            "templateCount"
+          ],
+          "says": "Number of templates the operator has reconciled under this catalog.",
+          "filter": false
+        },
+        "verified": {
+          "type": "bool",
+          "path": [
+            "status",
+            "verified"
+          ],
+          "says": "Whether every required gem is `Loaded` AND the workspace itself is reachable.",
+          "filter": true
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "name": "approve",
+      "entity": "infrastructure_template",
+      "says": "Approve the one plan that waits and has this hash.",
+      "args": {
+        "plan_hash": "The hash of the plan that waits, as pending_plan_hash shows it."
+      },
+      "refuses": [
+        {
+          "when": {
+            "absent": [
+              "status",
+              "pendingPlanHash"
+            ]
+          },
+          "says": "no plan waits for approval"
+        },
+        {
+          "when": {
+            "differs_from_arg": [
+              [
+                "status",
+                "pendingPlanHash"
+              ],
+              "plan_hash"
+            ]
+          },
+          "says": "another plan waits now; read it before you approve"
+        }
+      ],
+      "part": "status",
+      "writes": {
+        "arg": [
+          [
+            "status",
+            "approvedPlanHash"
+          ],
+          "plan_hash"
+        ]
+      }
+    },
+    {
+      "name": "retry",
+      "entity": "infrastructure_template",
+      "says": "Ask the operator to look at a template again now.",
+      "args": {},
+      "refuses": [
+        {
+          "when": {
+            "is": [
+              [
+                "spec",
+                "suspend"
+              ],
+              true
+            ]
+          },
+          "says": "the template is paused; resume it first"
+        }
+      ],
+      "writes": {
+        "mark": "pangea.pleme.io/reconcile-requested"
+      }
+    },
+    {
+      "name": "pause",
+      "entity": "infrastructure_template",
+      "says": "Stop the operator from working on a template.",
+      "args": {},
+      "refuses": [
+        {
+          "when": "declared_elsewhere",
+          "says": "this template is declared elsewhere, which would put it back; change the declaration"
+        },
+        {
+          "when": {
+            "is": [
+              [
+                "spec",
+                "suspend"
+              ],
+              true
+            ]
+          },
+          "says": "it already is so"
+        }
+      ],
+      "writes": {
+        "value": [
+          [
+            "spec",
+            "suspend"
+          ],
+          true
+        ]
+      }
+    },
+    {
+      "name": "resume",
+      "entity": "infrastructure_template",
+      "says": "Let the operator work on a paused template again.",
+      "args": {},
+      "refuses": [
+        {
+          "when": "declared_elsewhere",
+          "says": "this template is declared elsewhere, which would put it back; change the declaration"
+        },
+        {
+          "when": {
+            "is_not": [
+              [
+                "spec",
+                "suspend"
+              ],
+              true
+            ]
+          },
+          "says": "it already is so"
+        }
+      ],
+      "writes": {
+        "value": [
+          [
+            "spec",
+            "suspend"
+          ],
+          false
+        ]
+      }
+    }
+  ]
+}

@@ -36,6 +36,10 @@
     forge-gen.url = "github:pleme-io/forge-gen";
     forge-gen.inputs.substrate.follows = "substrate";
 
+    # The operator's own API, a sealed blue program: this repository gives it
+    # its image, its version and its release.
+    bidama-shoukai.url = "github:pleme-io/bidama-shoukai";
+
     # The lava dashboard catalogue — the `.tlisp` architectures the Ruby-free
     # image resolves `spec.source.architecture.name` against.
     #
@@ -723,6 +727,23 @@
           sourceRevision = self.rev or self.dirtyRev or "unknown";
           ociOverrides.operator = hardened;
           ociOverrides.goCompiler = hardened;
+          ociOverrides.operatorApi = hardened;
+          images.operatorApi = {
+            service = "pangea-operator-api";
+            base = "distroless-static";
+            package = operatorApiFor imageSystem;
+            upstreamImage = "none: first-party blue program";
+            hardeningRationale = "one sealed blue program, static, held to the capabilities its lock names: no shell, no libc, no kubectl, no package manager";
+            publishName = "ghcr.io/pleme-io/pangea-operator-api";
+            publishTag = workspaceVersion;
+            trivyAnalysableTargets = [ "rustbinary" ];
+            entrypoint = [ "${operatorApiFor imageSystem}/bin/pangea-operator-api" ];
+            env = [ "PANGEA_OPERATOR_API_CONTRACT=${operatorApiContract}" ];
+            extraContents = [ operatorApiContract ];
+            exposedPorts = {
+              "8480/tcp" = { };
+            };
+          };
           images.goCompiler = {
             service = "pangea-go-compiler";
             base = "distroless-static";
@@ -1148,6 +1169,33 @@
           );
         };
 
+      # The API's contract, printed by the operator from its CRD structs. A test of
+      # the crate holds the committed copy to them, and the image serves that copy.
+      operatorApiContract = builtins.path {
+        path = ./contracts/operator-api.json;
+        name = "operator-api.json";
+      };
+
+      # What clients are generated from is written by the program that serves it.
+      operatorApiDocumentCheckFor =
+        system:
+        nixpkgs.legacyPackages.${system}.runCommand "operator-api-document" { } ''
+          PANGEA_OPERATOR_API_CONTRACT=${operatorApiContract} \
+            ${operatorApiFor system}/bin/pangea-operator-api openapi > document.json
+          if ! cmp document.json ${./contracts/operator-api.openapi.json}; then
+            echo "contracts/operator-api.openapi.json is not what the API serves; write it again with: pangea-operator-api openapi" >&2
+            exit 1
+          fi
+          touch $out
+        '';
+
+      operatorApiFor = system: inputs.bidama-shoukai.packages.${system}.appliance-pangea-operator-api;
+
+      operatorApiExtension = system: {
+        packages.${system}."dockerImage-operator-api-${if system == "aarch64-linux" then "arm64" else "amd64"}" =
+          (mkNoRubyOperatorImageSet system).packages.operatorApiImage;
+      };
+
       goCompilerExtension =
         system:
         let
@@ -1174,7 +1222,7 @@
         ) base.packages;
       };
 
-      withImages = lib.foldl' (acc: sys: lib.recursiveUpdate (lib.recursiveUpdate acc (embeddedOperatorExtension sys)) (goCompilerExtension sys)) buildableBase [
+      withImages = lib.foldl' (acc: sys: lib.recursiveUpdate (lib.recursiveUpdate acc (embeddedOperatorExtension sys)) (lib.recursiveUpdate (goCompilerExtension sys) (operatorApiExtension sys))) buildableBase [
         "x86_64-linux"
         "aarch64-linux"
       ];
@@ -1219,7 +1267,7 @@
             ++ map (row: "${row.publishName} publishes ${row.publishTag}, the release version is ${releaseVersion}") offRelease;
         in
         {
-          checks.${sys} = {
+          checks.${sys} = lib.optionalAttrs (sys == "x86_64-linux") { operator-api-document = operatorApiDocumentCheckFor sys; } // {
             image-catalog-coverage = nixpkgs.legacyPackages.${sys}.runCommand "image-catalog-coverage" { } (
               if missing == [ ] then
                 "touch $out"

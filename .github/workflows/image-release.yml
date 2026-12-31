@@ -19,6 +19,8 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-operator
       scan-before-push: true
       scan-go-reachability: true
+      sbom-attest: true
+      sbom-attest-app: "sbom-attest:pangea-operator"
     secrets: inherit
 
   go-compiler:
@@ -29,4 +31,18 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-go-compiler
       scan-before-push: true
       scan-go-reachability: true
+      sbom-attest: true
+      sbom-attest-app: "sbom-attest:pangea-go-compiler"
+    secrets: inherit
+
+  operator-api:
+    uses: pleme-io/substrate/.github/workflows/nix-image-auto-release.yml@main
+    with:
+      release-app: "release:pangea-operator-api"
+      image-attr: dockerImage-operator-api-amd64
+      scan-image-ref: ghcr.io/pleme-io/pangea-operator-api
+      scan-before-push: true
+      scan-go-reachability: true
+      sbom-attest: true
+      sbom-attest-app: "sbom-attest:pangea-operator-api"
     secrets: inherit
