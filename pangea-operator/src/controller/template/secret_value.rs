@@ -29,10 +29,7 @@ pub async fn read_secret_key(
     context: &str,
 ) -> Result<String> {
     let api: Api<Secret> = Api::namespaced(client.clone(), namespace);
-    let found = api.get(name).await.map_err(|_| Error::SecretNotFound {
-        namespace: namespace.to_string(),
-        name: name.to_string(),
-    })?;
+    let found = api.get(name).await.map_err(|e| Error::secret_read(e, namespace.to_string(), name.to_string()))?;
     key_from_secret(&found, namespace, name, key, context)
 }
 

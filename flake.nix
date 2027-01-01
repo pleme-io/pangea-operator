@@ -200,6 +200,7 @@
               harnessArgs = [
                 "controller::template::pass_driver::"
                 "controller::template::leaf_gate::"
+                "error::tests::"
                 "observability::live_metrics::"
                 "chart_artifacts::"
               ];

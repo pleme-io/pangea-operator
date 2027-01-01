@@ -1645,10 +1645,7 @@ async fn handle_compiling(
                         secret_api
                             .get(&sref.name)
                             .await
-                            .map_err(|_| Error::SecretNotFound {
-                                namespace: ns.clone(),
-                                name: sref.name.clone(),
-                            })?;
+                            .map_err(|e| Error::secret_read(e, ns.clone(), sref.name.clone()))?;
                     debug!(
                         provider = provider_kind.name(),
                         secret_namespace = %ns,
@@ -2002,10 +1999,7 @@ async fn git_credential(
     let secret = secret_api
         .get(&secret_ref.name)
         .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.clone(),
-            name: secret_ref.name.clone(),
-        })?;
+        .map_err(|e| Error::secret_read(e, ns.clone(), secret_ref.name.clone()))?;
     let Some(data) = &secret.data else {
         return Ok(GitCredential::Anonymous);
     };
@@ -2521,10 +2515,7 @@ async fn handle_initializing(
                     secret_api
                         .get(&secret_ref.name)
                         .await
-                        .map_err(|_| Error::SecretNotFound {
-                            namespace: secret_ns.clone(),
-                            name: secret_ref.name.clone(),
-                        })?;
+                        .map_err(|e| Error::secret_read(e, secret_ns.clone(), secret_ref.name.clone()))?;
 
                 let data = secret.data.as_ref().ok_or_else(|| {
                     Error::Config(format!(

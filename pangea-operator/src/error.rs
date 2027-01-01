@@ -213,6 +213,22 @@ impl Error {
 }
 
 impl Error {
+    /// A Secret that could not be read. Only the API server's own 404 says
+    /// that it is missing; a timeout says nothing about it and is retried.
+    pub fn secret_read(
+        error: kube::Error,
+        namespace: impl Into<String>,
+        name: impl Into<String>,
+    ) -> Self {
+        match error {
+            kube::Error::Api(answer) if answer.code == 404 => Error::SecretNotFound {
+                namespace: namespace.into(),
+                name: name.into(),
+            },
+            other => Error::Kube(other),
+        }
+    }
+
     pub fn reason(&self) -> &'static str {
         match self {
             Error::Kube(kube::Error::Api(ae)) => match ae.code {
@@ -420,6 +436,27 @@ mod tests {
         // Compilation errors are retryable to absorb the compiler-sidecar
         // startup race; persistent source errors get caught via failure_count.
         assert!(Error::Compilation("compiler unreachable".into()).is_retryable());
+    }
+
+    #[test]
+    fn a_secret_is_missing_only_when_the_api_server_says_so() {
+        let answer = |code| {
+            kube::Error::Api(kube::core::ErrorResponse {
+                status: "Failure".into(),
+                message: String::new(),
+                reason: String::new(),
+                code,
+            })
+        };
+        let read = |error| Error::secret_read(error, "ns", "s");
+        assert!(matches!(read(answer(404)), Error::SecretNotFound { .. }));
+        for code in [429, 500, 503] {
+            assert!(read(answer(code)).is_retryable(), "{code}");
+        }
+        let timed_out = std::io::Error::from(std::io::ErrorKind::TimedOut);
+        let timed_out = read(kube::Error::Service(Box::new(timed_out)));
+        assert!(timed_out.is_retryable(), "{timed_out}");
+        assert!(!matches!(timed_out, Error::SecretNotFound { .. }));
     }
 
     #[test]

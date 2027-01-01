@@ -71,10 +71,7 @@ pub async fn resolve_provider_config(
         let secret = secret_api
             .get(&aws_ref.name)
             .await
-            .map_err(|_| Error::SecretNotFound {
-                namespace: ns.to_string(),
-                name: aws_ref.name.clone(),
-            })?;
+            .map_err(|e| Error::secret_read(e, ns.to_string(), aws_ref.name.clone()))?;
 
         let data = secret
             .data
@@ -114,10 +111,7 @@ pub async fn resolve_provider_config(
             secret_api
                 .get(&cf.secret_ref.name)
                 .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: cf.secret_ref.name.clone(),
-                })?;
+                .map_err(|e| Error::secret_read(e, ns.to_string(), cf.secret_ref.name.clone()))?;
 
         let data = secret
             .data
@@ -150,10 +144,7 @@ pub async fn resolve_provider_config(
             secret_api
                 .get(&pb.secret_ref.name)
                 .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: pb.secret_ref.name.clone(),
-                })?;
+                .map_err(|e| Error::secret_read(e, ns.to_string(), pb.secret_ref.name.clone()))?;
 
         let data = secret
             .data
@@ -204,10 +195,7 @@ pub async fn resolve_provider_config(
             secret_api
                 .get(&gh.secret_ref.name)
                 .await
-                .map_err(|_| Error::SecretNotFound {
-                    namespace: ns.to_string(),
-                    name: gh.secret_ref.name.clone(),
-                })?;
+                .map_err(|e| Error::secret_read(e, ns.to_string(), gh.secret_ref.name.clone()))?;
         let data = secret.data.unwrap_or_default();
         let pick = |keys: &[&str]| -> Option<String> {
             keys.iter().find_map(|k| {
@@ -798,10 +786,7 @@ async fn read_static_aws(
     let secret = secret_api
         .get(&sref.name)
         .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.to_string(),
-            name: sref.name.clone(),
-        })?;
+        .map_err(|e| Error::secret_read(e, ns.to_string(), sref.name.clone()))?;
     let data = secret.data.unwrap_or_default();
     static_aws_from_data(&data).ok_or_else(|| {
         Error::Config(format!(
@@ -998,10 +983,7 @@ pub async fn resolve_provider_configs(
         let secret = secret_api
             .get(&sref.name)
             .await
-            .map_err(|_| Error::SecretNotFound {
-                namespace: ns.to_string(),
-                name: sref.name.clone(),
-            })?;
+            .map_err(|e| Error::secret_read(e, ns.to_string(), sref.name.clone()))?;
 
         refuse_incomplete_login(kind, &format!("{ns}/{}", sref.name), secret.data.as_ref())?;
         let Some(data) = secret.data.as_ref() else {
@@ -1173,10 +1155,7 @@ async fn issue_roles_anywhere_session(
     let secret = secret_api
         .get(&sref.name)
         .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.to_string(),
-            name: sref.name.clone(),
-        })?;
+        .map_err(|e| Error::secret_read(e, ns.to_string(), sref.name.clone()))?;
     let data = secret.data.unwrap_or_default();
     let (crt, key) = roles_anywhere_material(&data)?;
     match roles_anywhere::CertificateChain::from_pem(crt).and_then(|c| c.not_after_unix()) {

@@ -583,10 +583,7 @@ async fn resolve_pg_credentials(
     let secret = secret_api
         .get(&secret_ref.name)
         .await
-        .map_err(|_| Error::SecretNotFound {
-            namespace: ns.clone(),
-            name: secret_ref.name.clone(),
-        })?;
+        .map_err(|e| Error::secret_read(e, ns.clone(), secret_ref.name.clone()))?;
 
     let data = secret.data.as_ref().ok_or_else(|| {
         Error::Config(format!(
