@@ -25,6 +25,7 @@ jobs:
           - ghcr.io/pleme-io/pangea-operator
           - ghcr.io/pleme-io/pangea-operator-api
           - ghcr.io/pleme-io/pangea-operator-edge
+          - ghcr.io/pleme-io/pangea-operator-clouds
     steps:
       - uses: actions/checkout@v4
       - name: Registry login

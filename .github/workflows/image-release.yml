@@ -58,3 +58,15 @@ jobs:
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-operator-edge"
     secrets: inherit
+
+  operator-clouds:
+    uses: pleme-io/substrate/.github/workflows/nix-image-auto-release.yml@main
+    with:
+      release-app: "release:pangea-operator-clouds"
+      image-attr: dockerImage-operator-clouds-amd64
+      scan-image-ref: ghcr.io/pleme-io/pangea-operator-clouds
+      scan-before-push: true
+      scan-go-reachability: true
+      sbom-attest: true
+      sbom-attest-app: "sbom-attest:pangea-operator-clouds"
+    secrets: inherit
