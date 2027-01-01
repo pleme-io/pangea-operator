@@ -120,8 +120,16 @@ async fn main() -> Result<()> {
     // The API's contract, from the same structs. The committed copy is
     // contracts/operator-api.json, and a test holds the two together.
     if env::args().any(|arg| arg == "--generate-api-contract") {
-        print!("{}", pangea_operator::api::contract::generate_api_contract());
-        return Ok(());
+        #[cfg(feature = "graphql")]
+        {
+            print!("{}", pangea_operator::api::contract::generate_api_contract());
+            return Ok(());
+        }
+        #[cfg(not(feature = "graphql"))]
+        {
+            eprintln!("--generate-api-contract: this build has no API (feature graphql is off)");
+            std::process::exit(2);
+        }
     }
 
     // Handle values.schema.json generation. Use:
