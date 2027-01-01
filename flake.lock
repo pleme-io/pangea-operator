@@ -21,11 +21,11 @@
         "blue": "blue"
       },
       "locked": {
-        "lastModified": 1798787496,
-        "narHash": "sha256-02+QNpWAUZt1hj9l+XCMo2gYNAv27r8inAPPl7la3iQ=",
+        "lastModified": 1798819626,
+        "narHash": "sha256-hemEkgtB7nMwMdUjxhkd8/oHfGtpgQOrk3cEMgi1VMs=",
         "owner": "pleme-io",
         "repo": "bidama-shoukai",
-        "rev": "e46edf7d3d786d73c02a2b8995919d4c3196879a",
+        "rev": "890bac2e7ed1404de18a8ee353cf50c3e7d8f8c8",
         "type": "github"
       },
       "original": {

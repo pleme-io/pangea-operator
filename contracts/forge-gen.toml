@@ -7,3 +7,8 @@ package = "main"
 input = "go-compiler.schema.yaml"
 out = "../pangea-operator/src/ruby/compile_contract.rs"
 package = "compile_contract"
+
+[render.python-client]
+input = "operator-api.openapi.json"
+out = "../clients/python/src/pangea_operator_api/api.py"
+package = "pangea_operator_api"

@@ -1,0 +1,14 @@
+[project]
+name = "pangea-operator-api"
+version = "1.0.0"
+description = "Typed client of the pangea-operator API, generated from its contract"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = ["httpx>=0.28.1", "pydantic>=2.12"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pangea_operator_api"]
