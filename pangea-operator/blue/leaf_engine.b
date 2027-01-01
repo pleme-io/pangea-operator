@@ -3,10 +3,16 @@ use(
   %i[admit classes drift_due judge last_slot offsets without_nil]
 )
 
+@doc """
+class_of: The engine's class for a candidate's kind.
+"""
 def class_of(raw)
   classes[position(raw, %w[apply change unblocked retry drift])]
 end
 
+@doc """
+limits_of: The limits of admission, each with what it is when the caller does not say.
+"""
 def limits_of(k)
   {
     global: k["global"],
@@ -22,6 +28,9 @@ def limits_of(k)
   }
 end
 
+@doc """
+candidate_of: One candidate from the caller's row.
+"""
 def candidate_of(x)
   {
     name: x["name"],
@@ -33,6 +42,11 @@ def candidate_of(x)
   }
 end
 
+@doc """
+in_flight_of: What runs now, counted by scope, by drift and by credential.
+
+    in_flight_of({})[:total] #=> 0
+"""
 def in_flight_of(f)
   {
     total: f["total"] or 0,
@@ -42,10 +56,18 @@ def in_flight_of(f)
   }
 end
 
+@doc """
+drift_leaf_of: A leaf and when its drift was last checked.
+
+    drift_leaf_of({"name" => "a", "last_check" => 1}) #=> {name: "a", last_check: 1}
+"""
 def drift_leaf_of(l)
   {name: l["name"], last_check: l["last_check"]}
 end
 
+@doc """
+view_of: A leaf with its upstreams and its state, without the fields the state lacks.
+"""
 def view_of(l)
   s = l["state"]
   {
@@ -63,6 +85,9 @@ def view_of(l)
   }
 end
 
+@doc """
+admit_row: Which candidates may start, from a JSON row to a JSON answer.
+"""
 def admit_row(text)
   c = json_read(text)
   json_write(
@@ -74,6 +99,9 @@ def admit_row(text)
   )
 end
 
+@doc """
+drift_due_row: Which leaves are due a drift check, from a JSON row to a JSON answer.
+"""
 def drift_due_row(text)
   c = json_read(text)
   json_write(
@@ -81,6 +109,9 @@ def drift_due_row(text)
   )
 end
 
+@doc """
+drift_wait_row: How long until a leaf's next drift check, 0 when it is due. Its place among its siblings spreads the checks over the interval.
+"""
 def drift_wait_row(text)
   c = json_read(text)
   leaf = drift_leaf_of(c["leaf"])
@@ -105,6 +136,9 @@ def drift_wait_row(text)
   end
 end
 
+@doc """
+judge_row: What the engine makes of every leaf's state, from a JSON row to a JSON answer.
+"""
 def judge_row(text)
   c = json_read(text)
   json_write(judge(map(view_of, c["leaves"]), c["cap"]))
