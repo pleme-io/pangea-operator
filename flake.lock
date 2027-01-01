@@ -3911,11 +3911,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798483626,
-        "narHash": "sha256-w+wFrZQxsRrwaLCNgAHCNIPxJM/bnmK8IZMXn3KARxY=",
+        "lastModified": 1798733142,
+        "narHash": "sha256-5kw2wFj3pFf9C9o2u76pn38JYksKbfgUF6pFO2GYh4M=",
         "owner": "pleme-io",
         "repo": "forge-gen",
-        "rev": "a0c4f4e0555dd58e985d25bf2961bd60fe743aba",
+        "rev": "d2b5abb638bbe5ccfb10ec198f16cdeab0bc6e56",
         "type": "github"
       },
       "original": {
