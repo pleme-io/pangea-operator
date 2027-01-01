@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use kube::runtime::events::EventType;
 use kube::ResourceExt;
@@ -16,6 +16,7 @@ use tracing::warn;
 
 use crate::config::LeafConfig;
 use crate::controller::template::events::record_event;
+use crate::controller::template::shared_lookup::{Looked, SharedLookup};
 use crate::controller::ControllerState;
 
 use crate::crd::{InfrastructureTemplate, InfrastructureTemplateStatus, WorkspaceCatalog};
@@ -271,13 +272,15 @@ pub fn draft_entry(template: &InfrastructureTemplate) -> String {
 
 const CATALOG_TTL: Duration = Duration::from_secs(30);
 
+const LOOKUP_FAILED_TTL: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Clone, Default)]
 pub struct CatalogView {
     pub max_concurrent_leaves: Option<u32>,
     pub variables: Option<serde_json::Value>,
 }
 
-static CATALOGS: Mutex<BTreeMap<String, (Instant, CatalogView)>> = Mutex::new(BTreeMap::new());
+static CATALOGS: SharedLookup<CatalogView> = SharedLookup::new(CATALOG_TTL, LOOKUP_FAILED_TTL);
 
 pub async fn catalog_view(
     state: &ControllerState,
@@ -291,41 +294,31 @@ pub async fn catalog_view(
     else {
         return CatalogView::default();
     };
-    if let Some((at, v)) = CATALOGS
-        .lock()
-        .expect("leaf catalog mutex poisoned")
-        .get(name)
-    {
-        if at.elapsed() < CATALOG_TTL {
-            return v.clone();
-        }
-    }
-    let api: kube::Api<WorkspaceCatalog> = kube::Api::all(state.client.clone());
-    let view = match api.get_opt(name).await {
-        Ok(Some(wsc)) => CatalogView {
-            max_concurrent_leaves: wsc.spec.max_concurrent_leaves,
-            variables: wsc
-                .spec
-                .variables
-                .as_ref()
-                .and_then(|v| serde_json::to_value(v).ok()),
-        },
-        Ok(None) => CatalogView::default(),
-        Err(e) => {
-            warn!(error = %e, catalog = %name, "WorkspaceCatalog lookup failed; leaf cap unset");
-            return CatalogView::default();
-        }
-    };
     CATALOGS
-        .lock()
-        .expect("leaf catalog mutex poisoned")
-        .insert(name.clone(), (Instant::now(), view.clone()));
-    view
+        .get(name, || async {
+            let api: kube::Api<WorkspaceCatalog> = kube::Api::all(state.client.clone());
+            match api.get_opt(name).await {
+                Ok(Some(wsc)) => Looked::Found(CatalogView {
+                    max_concurrent_leaves: wsc.spec.max_concurrent_leaves,
+                    variables: wsc
+                        .spec
+                        .variables
+                        .as_ref()
+                        .and_then(|v| serde_json::to_value(v).ok()),
+                }),
+                Ok(None) => Looked::Found(CatalogView::default()),
+                Err(e) => {
+                    warn!(error = %e, catalog = %name, "WorkspaceCatalog lookup failed; leaf cap unset");
+                    Looked::Fallback(CatalogView::default())
+                }
+            }
+        })
+        .await
 }
 
 const SIBLINGS_TTL: Duration = Duration::from_secs(60);
 
-static SIBLINGS: Mutex<BTreeMap<String, (Instant, Vec<String>)>> = Mutex::new(BTreeMap::new());
+static SIBLINGS: SharedLookup<Vec<String>> = SharedLookup::new(SIBLINGS_TTL, LOOKUP_FAILED_TTL);
 
 #[must_use]
 pub fn drift_lane(template: &InfrastructureTemplate) -> Option<pangea_leaf::admit::Share> {
@@ -336,37 +329,23 @@ pub fn drift_lane(template: &InfrastructureTemplate) -> Option<pangea_leaf::admi
 }
 
 async fn sibling_names(state: &ControllerState, catalog: &str) -> Vec<String> {
-    if let Some((at, names)) = SIBLINGS
-        .lock()
-        .expect("leaf siblings mutex poisoned")
-        .get(catalog)
-    {
-        if at.elapsed() < SIBLINGS_TTL {
-            return names.clone();
-        }
-    }
     let selector = [
         crate::controller::workspace_catalog_controller::WORKSPACE_LABEL,
         catalog,
     ]
     .join("=");
-    let names: Vec<String> = match crate::scope::list_template_names(
-        &state.client,
-        &kube::api::ListParams::default().labels(&selector),
-    )
-    .await
-    {
-        Ok(names) => names,
-        Err(e) => {
-            warn!(error = %e, %catalog, "leaf siblings could not be listed; drift placed alone");
-            return Vec::new();
-        }
-    };
     SIBLINGS
-        .lock()
-        .expect("leaf siblings mutex poisoned")
-        .insert(catalog.to_string(), (Instant::now(), names.clone()));
-    names
+        .get(catalog, || async {
+            let params = kube::api::ListParams::default().labels(&selector);
+            match crate::scope::list_template_names(&state.client, &params).await {
+                Ok(names) => Looked::Found(names),
+                Err(e) => {
+                    warn!(error = %e, %catalog, "leaf siblings could not be listed; drift placed alone");
+                    Looked::Fallback(Vec::new())
+                }
+            }
+        })
+        .await
 }
 
 pub async fn drift_wait(

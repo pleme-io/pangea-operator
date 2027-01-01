@@ -31,6 +31,7 @@ pub mod reactive_policy;
 pub mod secret_files;
 pub mod secret_value;
 pub mod secret_variables;
+pub mod shared_lookup;
 pub mod status;
 pub mod teardown;
 
