@@ -1304,8 +1304,12 @@
               imageRefs != [ "image-ref: \${{ matrix.image }}:\${{ steps.release.outputs.version }}" ]
             ) "rescan-published image-ref is [${lib.concatStringsSep "; " imageRefs}], not the matrix image at the release version"
             ++ lib.optional (
-              !lib.any (l: lib.hasPrefix "run: echo \"version=" l && lib.hasInfix "[\"workspace\"][\"package\"][\"version\"]" l) rescanLines
-            ) "rescan-published does not read the release version from Cargo.toml workspace.package.version"
+              !lib.all (w: lib.any (lib.hasInfix w) rescanLines) [
+                "skopeo list-tags \"docker://$IMAGE\""
+                "| max |"
+                "echo \"version=$version\" >> \"$GITHUB_OUTPUT\""
+              ]
+            ) "rescan-published does not take the newest version that the registry holds"
             ++ map (row: "${row.publishName} publishes ${row.publishTag}, the release version is ${releaseVersion}") offRelease;
         in
         {

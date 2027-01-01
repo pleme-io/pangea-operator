@@ -87,6 +87,37 @@ jobs:
           script-file: tools/verify-noruby-closure.tlisp
           stdlib: "true"
 
+  checks-list:
+    needs: resolve-runner
+    runs-on: ${{ needs.resolve-runner.outputs.runner }}
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+        if: runner.environment == 'github-hosted'
+      - id: list
+        run: |
+          names=$(nix eval --json .#checks.x86_64-linux --apply builtins.attrNames)
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: check ${{ matrix.check }}
+    needs: [resolve-runner, checks-list]
+    runs-on: ${{ needs.resolve-runner.outputs.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        check: ${{ fromJSON(needs.checks-list.outputs.names) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+        if: runner.environment == 'github-hosted'
+      - uses: pleme-io/actions/nix-build@main
+        with:
+          flake-ref: .#checks.x86_64-linux.${{ matrix.check }}
+
   cargo-test:
     # Runs inside `.#ruby-eval` via the shared substrate reusable workflow
     # (pleme-io/substrate/.github/workflows/nix-devshell-cargo-test.yml)
