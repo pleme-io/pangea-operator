@@ -39,9 +39,12 @@ jobs:
         id: release
         env:
           IMAGE: ${{ matrix.image }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          skopeo list-tags "docker://$IMAGE" > "$RUNNER_TEMP/tags.json"
-          version=$(jq -er '[.Tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$")) | split(".") | map(tonumber)] | max | map(tostring) | join(".")' "$RUNNER_TEMP/tags.json")
+          name=${IMAGE#ghcr.io/}
+          curl -fsS --retry 4 --retry-all-errors -u "$GITHUB_ACTOR:$TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$name:pull" > "$RUNNER_TEMP/pull.json"
+          curl -fsS --retry 4 --retry-all-errors -H "Authorization: Bearer $(jq -er .token "$RUNNER_TEMP/pull.json")" "https://ghcr.io/v2/$name/tags/list?n=1000" > "$RUNNER_TEMP/tags.json"
+          version=$(jq -er '[.tags[] | select(test("^[0-9]+[.][0-9]+[.][0-9]+$")) | split(".") | map(tonumber)] | max | map(tostring) | join(".")' "$RUNNER_TEMP/tags.json")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Zero-tolerance re-scan of the published release tag
         uses: pleme-io/actions/image-scan@main

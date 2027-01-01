@@ -1346,7 +1346,7 @@
             ) "rescan-published image-ref is [${lib.concatStringsSep "; " imageRefs}], not the matrix image at the release version"
             ++ lib.optional (
               !lib.all (w: lib.any (lib.hasInfix w) rescanLines) [
-                "skopeo list-tags \"docker://$IMAGE\""
+                "/v2/$name/tags/list?n=1000"
                 "| max |"
                 "echo \"version=$version\" >> \"$GITHUB_OUTPUT\""
               ]
