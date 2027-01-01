@@ -1035,6 +1035,47 @@
           };
         };
 
+      serviceTestsFor =
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          builder = import "${substrate}/lib/build/rust/lockfile-builder.nix" { inherit pkgs; };
+        in
+        builder.mkWorkspaceTests {
+          src = self;
+          name = "pangea-operator-services";
+          config = {
+            runs = [
+              {
+                args = lib.concatMap (t: [ "--test" t ]) [
+                  "leaf_migration_pg"
+                  "forget_pg"
+                  "lock_pg"
+                  "leaf_queue_jetstream"
+                  "dispatcher_registration"
+                  "instrument_never_dumps_a_cr"
+                  "staleness_honesty"
+                  "three_axis_composition"
+                  "variant_spec_freshness"
+                ] ++ [ "-p" "pangea-operator" "--no-default-features" "--no-fail-fast" ];
+                harnessArgs = [ "--test-threads=1" ];
+              }
+              { args = [ "-p" "pangea-operator" "--no-default-features" "--lib" "--no-fail-fast" ]; }
+            ];
+            services = {
+              postgres = [ "PANGEA_TEST_DATABASE_URL" ];
+              nats = [ "PANGEA_TEST_NATS_URL" ];
+            };
+            nativeBuildInputs = [ "protobuf" ];
+            env = {
+              PROTOC = "${pkgs.protobuf}/bin/protoc";
+              SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+              PANGEA_REQUIRE_TEST_DATABASE = "1";
+              PANGEA_REQUIRE_TEST_NATS = "1";
+            };
+          };
+        };
+
       lavaRubyGemsFor =
         system:
         let
@@ -1390,7 +1431,7 @@
           };
         };
 
-      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = lib.mapAttrs' (name: drv: lib.nameValuePair "terraform-provider-${name}" drv) (sourceProvidersFor (ownProviders // cloudProviders) sys) // { "lava-ruby-gems" = lavaRubyGemsFor sys;  "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
+      extended = lib.foldl' (acc: sys: lib.recursiveUpdate acc (rubyEvalShell sys // { packages.${sys} = lib.mapAttrs' (name: drv: lib.nameValuePair "terraform-provider-${name}" drv) (sourceProvidersFor (ownProviders // cloudProviders) sys) // { "lava-ruby-gems" = lavaRubyGemsFor sys;  "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; }; apps.${sys}."pangea-go-generate" = goGenerateAppFor sys; checks.${sys} = { "go-compiler-contract" = goCompilerContractFor sys; "provider-credential-tests" = providerCredentialTestsFor sys; "service-tests" = serviceTestsFor sys; "pangea-go-compiler" = goCompilerFor sys; "pangea-go-library" = goLibraryFor sys; "pangea-gen" = goGeneratorFor sys; "pangea-go-generated" = goGeneratedCheckFor sys; }; })) withEmbedded ([ "x86_64-linux" "aarch64-linux" ] ++ substrate.lib.systems.darwin);
 
       # ── The module trio ──────────────────────────────────────────────────
       #
