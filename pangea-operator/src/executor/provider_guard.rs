@@ -30,6 +30,10 @@ fn default_record_creates() -> bool {
     true
 }
 
+fn default_finish_half_made() -> bool {
+    true
+}
+
 fn default_save_each_create_up_to() -> usize {
     500
 }
@@ -57,6 +61,8 @@ pub struct ProviderGuardConfig {
     pub record_creates: bool,
     #[serde(default = "default_save_each_create_up_to")]
     pub save_each_create_up_to: usize,
+    #[serde(default = "default_finish_half_made")]
+    pub finish_half_made: bool,
 }
 
 impl Default for ProviderGuardConfig {
@@ -72,6 +78,7 @@ impl Default for ProviderGuardConfig {
             stop_reply_secs: default_stop_reply_secs(),
             record_creates: default_record_creates(),
             save_each_create_up_to: default_save_each_create_up_to(),
+            finish_half_made: default_finish_half_made(),
         }
     }
 }
@@ -139,6 +146,7 @@ mod tests {
             stop_reply_secs: default_stop_reply_secs(),
             record_creates: default_record_creates(),
             save_each_create_up_to: default_save_each_create_up_to(),
+            finish_half_made: default_finish_half_made(),
         };
         assert_eq!(on(120, 120, 300).refusal(), None);
         assert!(on(0, 120, 300).refusal().is_some());

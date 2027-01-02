@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use magma_apply::checkpoint::{CheckpointError, CheckpointSink};
 use magma_apply::cursor::ApplyCursor;
 use magma_apply::intent::{Answer, Intent};
-use magma_types::{Action, Plan, State};
+use magma_types::{Action, InstanceStatus, Plan, State, StateInstance};
 use tokio::sync::Mutex;
 
 use crate::error::Result;
@@ -120,6 +120,10 @@ impl<S: Saver> CheckpointSink for RecordingSink<'_, S> {
     }
 }
 
+fn is_finished(row: &StateInstance) -> bool {
+    row.status == InstanceStatus::Ready
+}
+
 pub fn drop_creates_already_made(plan: &mut Plan, state: &State) -> Vec<String> {
     let mut made = Vec::new();
     plan.resource_changes.retain(|c| {
@@ -127,7 +131,7 @@ pub fn drop_creates_already_made(plan: &mut Plan, state: &State) -> Vec<String> 
             && state
                 .resources
                 .iter()
-                .any(|r| r.address == c.address && !r.instances.is_empty());
+                .any(|r| r.address == c.address && r.instances.first().is_some_and(is_finished));
         if there {
             made.push(c.address.to_string());
         }

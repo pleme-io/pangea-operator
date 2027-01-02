@@ -145,6 +145,16 @@ fn unplanned_replace_from(
     }
 }
 
+fn half_made_from(
+    cfg: &crate::executor::provider_guard::ProviderGuardConfig,
+) -> magma_apply::engine::HalfMade {
+    if cfg.finish_half_made {
+        magma_apply::engine::HalfMade::Finish
+    } else {
+        magma_apply::engine::HalfMade::AsMade
+    }
+}
+
 fn data_at_plan_from(
     cfg: &crate::executor::provider_guard::ProviderGuardConfig,
 ) -> magma_apply::engine::DataAtPlan {
@@ -1498,6 +1508,7 @@ impl<S: StateBackend + ?Sized> MagmaExecutor<S> {
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
             .with_provider_factory(self.provider_factory_for(guard.as_deref()))
             .with_data_at_plan(data_at_plan_from(&self.cfg.provider_guard))
+            .with_half_made(half_made_from(&self.cfg.provider_guard))
             .with_variables(cfg.variable_values().unwrap_or_default());
         for (name, value) in self.build_provider_configs(cfg) {
             ctx = ctx.with_provider_config(name, value);
@@ -2689,6 +2700,7 @@ where
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
             .with_provider_factory(self.provider_factory_for(None))
             .with_unplanned_replace(unplanned_replace_from(&self.cfg.provider_guard))
+            .with_half_made(half_made_from(&self.cfg.provider_guard))
             .with_variables(variables);
         ctx = stoppable(ctx, self.cfg.stop.as_ref(), &self.cfg.provider_guard);
         let _sending = crate::executor::stopping::Sending::begin();
@@ -6429,7 +6441,7 @@ mod provider_guard_tests {
         assert!(matches!(applied, Err(Error::Stopped)), "{applied:?}");
         assert_eq!(names_in_state(&exec).await.len(), 1);
         let again = exec.plan(dir.path(), None, &[]).await.unwrap();
-        assert_eq!(again.exit_code, 0, "{}", again.stdout);
+        assert_eq!(again.exit_code, 2, "{}", again.stdout);
     }
 
     #[tokio::test]
@@ -6641,6 +6653,42 @@ mod provider_guard_tests {
         let r = exec.apply(dir.path(), None, true).await.unwrap();
         assert!(r.success, "{}", r.stdout);
         assert_eq!(store.names(), ["free"]);
+    }
+
+    async fn stopped_while_making(finish: bool) -> (MagmaExecutor<InMemoryStateBackend>, tempfile::TempDir) {
+        let (mut exec, dir, stopper) = halting(&["slow"], true).await;
+        exec.cfg.provider_guard.finish_half_made = finish;
+        seed_state(&exec, &[]).await;
+        exec.plan(dir.path(), None, &[]).await.unwrap();
+        let (applied, ()) = tokio::time::timeout(Duration::from_secs(30), async {
+            tokio::join!(exec.apply(dir.path(), None, true), stopped_soon(&stopper))
+        })
+        .await
+        .expect("a stop ends the apply");
+        assert!(matches!(applied, Err(Error::Stopped)), "{applied:?}");
+        exec.cfg.stop = None;
+        (exec, dir)
+    }
+
+    #[tokio::test]
+    async fn a_part_made_with_an_error_is_no_finished_part_to_the_next_plan() {
+        for (finish, code) in [(true, 2), (false, 0)] {
+            let (exec, dir) = stopped_while_making(finish).await;
+            assert_eq!(names_in_state(&exec).await.len(), 1);
+            let again = exec.plan(dir.path(), None, &[]).await.unwrap();
+            assert_eq!(again.exit_code, code, "{finish}: {}", again.stdout);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_old_plan_neither_makes_a_half_made_part_again_nor_calls_it_done() {
+        let (exec, dir) = stopped_while_making(true).await;
+        let store = Arc::new(Creates::default());
+        let mut exec = exec;
+        exec.cfg.creates = Some(store as Arc<dyn CreateStore>);
+        let r = exec.apply(dir.path(), None, true).await.unwrap();
+        assert!(!r.success);
+        assert!(r.failed_changes[0].reason.contains("not made again"), "{:?}", r.failed_changes);
     }
 
     struct Slow(std::sync::atomic::AtomicUsize);

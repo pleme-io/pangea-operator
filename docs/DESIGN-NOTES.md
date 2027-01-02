@@ -338,6 +338,7 @@ record; a listener and an endpoint group match below their own parent.
 | `provider_guard.stop_reply_secs`: how long a provider has to answer a stop | `PANGEA_STOP_REPLY_SECS` | `5` |
 | `provider_guard.record_creates` | `PANGEA_RECORD_CREATES` | `true` |
 | `provider_guard.save_each_create_up_to`: above this many resources the state is saved at most every 5 seconds, and records stay open in between | `PANGEA_SAVE_EACH_CREATE_UP_TO` | `500` |
+| `provider_guard.finish_half_made`: a part whose create ended in an error after it was made is `tainted` in the state; the next plan goes on with it as an update that sends what the provider does not show, it is never made twice, and never replaced for it | `PANGEA_FINISH_HALF_MADE` | `true` |
 
 ## The GraphQL API
 
