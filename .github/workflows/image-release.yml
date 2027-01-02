@@ -64,6 +64,7 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-operator
       scan-before-push: true
       scan-go-reachability: true
+      scan-fail-on-secrets: true
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-operator"
     secrets: inherit
@@ -77,6 +78,8 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-go-compiler
       scan-before-push: true
       scan-go-reachability: true
+      scan-fail-on-secrets: true
+      scan-accepted-secrets: "/src/crypto/x509/platform_root_key.pem|private-key"
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-go-compiler"
     secrets: inherit
@@ -90,6 +93,7 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-operator-api
       scan-before-push: true
       scan-go-reachability: true
+      scan-fail-on-secrets: true
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-operator-api"
     secrets: inherit
@@ -103,6 +107,7 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-operator-edge
       scan-before-push: true
       scan-go-reachability: true
+      scan-fail-on-secrets: true
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-operator-edge"
     secrets: inherit
@@ -116,6 +121,7 @@ jobs:
       scan-image-ref: ghcr.io/pleme-io/pangea-operator-clouds
       scan-before-push: true
       scan-go-reachability: true
+      scan-fail-on-secrets: true
       sbom-attest: true
       sbom-attest-app: "sbom-attest:pangea-operator-clouds"
     secrets: inherit

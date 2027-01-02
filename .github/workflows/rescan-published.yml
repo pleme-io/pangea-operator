@@ -52,3 +52,5 @@ jobs:
           image-ref: ${{ matrix.image }}:${{ steps.release.outputs.version }}
           fail-on-severity: UNKNOWN
           go-reachability: "true"
+          fail-on-secrets: "true"
+          accepted-secrets: ${{ matrix.image == 'ghcr.io/pleme-io/pangea-go-compiler' && '/src/crypto/x509/platform_root_key.pem|private-key' || '' }}

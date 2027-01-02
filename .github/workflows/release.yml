@@ -248,7 +248,7 @@ jobs:
         # rename follows once a tag under the new prefix exists.
         variant:
           - { attr: dockerImage-operator-noruby-amd64, image: pleme-io/pangea-operator, tag: embedded-amd64 }
-          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64 }
+          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64, accepted-secrets: "/src/crypto/x509/platform_root_key.pem|private-key" }
     uses: pleme-io/substrate/.github/workflows/image-push.yml@main
     with:
       imageAttr: ${{ matrix.variant.attr }}
@@ -279,6 +279,8 @@ jobs:
       scanBeforePush: true
       scanFailOnSeverity: "UNKNOWN"
       scanGoReachability: true
+      scanFailOnSecrets: true
+      scanAcceptedSecrets: ${{ matrix.variant.accepted-secrets }}
     secrets:
       # ── ★ THE JOB'S OWN GITHUB_TOKEN, NOT A PAT ────────────────────────
       # This used to map BOT_PAT, because GITHUB_TOKEN "lacks package-write on
@@ -321,7 +323,7 @@ jobs:
         # why, and why the tag prefix does not move in the same commit.
         variant:
           - { attr: dockerImage-operator-noruby-amd64, image: pleme-io/pangea-operator, tag: embedded-amd64 }
-          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64 }
+          - { attr: dockerImage-go-compiler-amd64, image: pleme-io/pangea-go-compiler, tag: amd64, accepted-secrets: "/src/crypto/x509/platform_root_key.pem|private-key" }
     uses: pleme-io/substrate/.github/workflows/image-push.yml@main
     with:
       imageAttr: ${{ matrix.variant.attr }}
@@ -359,6 +361,8 @@ jobs:
       scanBeforePush: true
       scanFailOnSeverity: "UNKNOWN"
       scanGoReachability: true
+      scanFailOnSecrets: true
+      scanAcceptedSecrets: ${{ matrix.variant.accepted-secrets }}
     secrets:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # image-push reads BOT_PAT separately, for the Nix git-fetch netrc, and
