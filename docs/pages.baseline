@@ -1,0 +1,7 @@
+# pays: 1 a week, from 1 on 2027-01-02
+# receipt: first-measure: the pages of pangea-operator, 2027-01-02
+# except: docs/LEAVES.md `examples/pangea-leaf-nats.yaml` because it is a file of helmworks
+# except: docs/GO-DIALECT.md `go/pangea/v0.1.0` because it is the name of a git tag
+# except: docs/PERFORMANCE-AND-RESILIENCE.md `tools/record/event.go` because it is a file of client-go
+# receipt: first-measure: ZERO-LAG-RECONCILIATION is open in another change, its header follows that
+header: docs/ZERO-LAG-RECONCILIATION.md 1

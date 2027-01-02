@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-11-11
+---
+
 # Performance and resilience — where a pass spends its time, and what fails
 
 This doc measures how the operator spends time and where it fails while it

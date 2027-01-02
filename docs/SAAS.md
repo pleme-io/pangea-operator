@@ -1,3 +1,8 @@
+---
+kind: explanation
+standing: historical
+---
+
 # pangea-operator as a SaaS — `pangea.quero.cloud` on rio
 
 > **Destination-first** (Operating Principle #0). This doc names the absolute-best

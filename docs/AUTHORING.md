@@ -1,7 +1,19 @@
+---
+kind: howto
+watches: pangea-operator/src/crd/infrastructure_template.rs, pangea-operator/src/crd/workspace_catalog.rs, pangea-operator/src/crd/architecture_gem.rs
+checked: 2027-01-02
+seal: 69e204360cfc
+---
+
 # Authoring infrastructure with pangea-operator
 
 Practical recipes for using the operator. For the full operator
 reference, read [`../CLAUDE.md`](../CLAUDE.md).
+
+> **New work is authored in blue** and reaches the operator as `dialect: json` leaves
+> ([LEAVES](LEAVES.md), and the top of [`../CLAUDE.md`](../CLAUDE.md)). The recipes below use the
+> Ruby form, which stays supported. What they say about cycles, policies, routing and adoption
+> holds for both.
 
 ## Mental model
 
@@ -20,7 +32,7 @@ You declare three things in YAML:
    `pangea.pleme.io/workspace=<catalog-name>` to opt into a workspace.
 
 The operator handles everything else: gem loading + smoke testing,
-template compilation via embedded magnus, `tofu plan` / `tofu apply`,
+template compilation, plan and apply by magma in memory,
 drift detection, settling, reactive escalation, cycle receipts.
 
 ## The minimal recipe — provision a Cloudflare Worker
@@ -185,7 +197,7 @@ spec:
     foo_record_id:  "4567beef"
 ```
 
-Before each `tofu apply`, the operator runs `tofu import` for every
+Before each apply, the operator imports the live resource for every
 `create` action whose address has a hint. Successful imports surface
 as `Outcome::Imported` in the next cycle receipt.
 
@@ -511,7 +523,7 @@ template = one labeled `InfrastructureTemplate` CR.
 ### Bootstrap-tier templates
 Use `destroyProtection: true` for anything the cluster needs in order
 to function (the cluster's own DNS, the cluster's own ingress tunnel,
-the cluster's own state backend). The operator refuses `tofu destroy`
+the cluster's own state backend). The operator refuses to destroy it
 even when the CR is deleted.
 
 ### Out-of-band-resource adoption

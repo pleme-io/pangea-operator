@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # 2026-07-12 — `workspace.clean()` state wipe + stale plan-hash approval created a duplicate VPC on `camelot-eks`
 
 - **Alert:** none — caught live by direct `k8s-pod-exec` inspection of

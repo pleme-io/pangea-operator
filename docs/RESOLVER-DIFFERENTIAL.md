@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-09-06
+---
+
 # Two resolvers, one policy — Ruby is the authority, Rust is the default
 
 `github-org-repos.tlisp` renders a GitHub org's repository posture, and its

@@ -1,4 +1,12 @@
+---
+kind: decision
+standing: historical
+---
+
 # 0002 — `PangeaArchitecture` × FluxCD × Kenshi: gating, testing, attestation
+
+**Never built.** No code names a `PangeaArchitecture`. Workspaces came as `WorkspaceCatalog`
+and gems as `ArchitectureGem`; new infrastructure is leaves ([LEAVES](../LEAVES.md)).
 
 **Status:** Proposed (companion to 0001)
 **Date:** 2026-04-25

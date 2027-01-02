@@ -10,7 +10,7 @@ pending-happa-words: `leaf.engine: blue` runs `admit`, `drift_due`, `drift_wait`
 > is in the org-level pleme-io/CLAUDE.md ★★★ section. Read it before
 > non-trivial changes.
 
-**Authoring for the operator: one path, blue bidamas → magma in memory.** Reusable capabilities are blue bidamas of `kousei` entries (decisions and resources), a workspace declaration composes them, `happa` renders `dialect: json` leaves, and this process plans and applies them with zero disk. Destination: `dialect: blue`. The embedded Ruby and lava paths serve templates that already use them. An account's access root is a leaf too, first applied with a short-lived session Secret. Rule: pleme-io `docs/platform-mediated.md` (default path).
+**Authoring for the operator: one path, blue bidamas → magma in memory.** Reusable capabilities are blue bidamas of `kousei` entries (decisions and resources), a workspace declaration composes them, `happa` renders `dialect: json` leaves, and this process plans and applies them with zero disk. Destination: `dialect: blue`. The embedded Ruby and lava paths serve templates that already use them. An account's access root is a leaf too, first applied with a short-lived session Secret. Rule: the org doctrine PLATFORM-MEDIATED (default path).
 
 **Configuring the operator: one way.** The non-secret surface is the shikumi
 `OperatorConfig` (`pangea-operator/src/config.rs`), folded bare → discovered →

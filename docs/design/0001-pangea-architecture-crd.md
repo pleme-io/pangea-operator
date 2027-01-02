@@ -1,7 +1,15 @@
+---
+kind: decision
+standing: historical
+---
+
 # 0001 — `PangeaArchitecture` CRD
 
+**Never built.** No code names a `PangeaArchitecture`. Workspaces came as `WorkspaceCatalog`
+and gems as `ArchitectureGem`; new infrastructure is leaves ([LEAVES](../LEAVES.md)).
+
 **Status:** Proposed (target: pangea-operator v0.3.0)
-**Author:** drzzln (with Claude Opus 4.7)
+**Author:** drzzln
 **Date:** 2026-04-25
 
 ## Why

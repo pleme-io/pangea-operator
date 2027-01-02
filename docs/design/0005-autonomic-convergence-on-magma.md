@@ -1,3 +1,7 @@
+---
+kind: decision
+---
+
 # 0005 — Autonomic Convergence on Magma (the in-memory executive core)
 
 > **★★★ CSE / Knowable Construction.** Operates under Constructive Substrate

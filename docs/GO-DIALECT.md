@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: pangea-operator/src/source/go.rs
+checked: 2026-12-21
+seal: 343ea0d3cf63
+---
+
 # The go dialect
 
 Up: [SOURCES.md](SOURCES.md) · Across: [AUTHORING.md](AUTHORING.md) · Code: `pangea-go-compiler/`, `go/pangea/`, `pangea-operator/src/source/go.rs` · Example: [`examples/go-dialect/`](../examples/go-dialect/)
@@ -76,7 +83,7 @@ The untyped builders stay for anything the constructors do not cover:
 
 ### Depend on a version
 
-`go/pangea` is tagged as its own module: `go/pangea/v0.1.0`.
+`go/pangea` is tagged as its own module: the tag `go/pangea/v0.1.0`.
 
 ```
 require github.com/pleme-io/pangea-operator/go/pangea v0.1.0

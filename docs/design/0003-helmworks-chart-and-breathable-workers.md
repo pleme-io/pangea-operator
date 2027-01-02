@@ -1,7 +1,11 @@
+---
+kind: decision
+---
+
 # 0003 — helmworks-style chart + breathable worker pool
 
 **Status:** Proposed (target: pangea-operator v0.4.0)
-**Author:** drzzln (with Claude Opus 4.7)
+**Author:** drzzln
 **Date:** 2026-04-26
 **Supersedes parts of:** raw `deploy/` kustomize tree (still valid as fallback)
 
@@ -349,4 +353,4 @@ the kustomize tree.
 - [pleme-worker chart](https://github.com/pleme-io/helmworks/tree/main/charts/pleme-worker)
 - [pleme-operator chart](https://github.com/pleme-io/helmworks/tree/main/charts/pleme-operator)
 - [KEDA scalers — kubernetes-workload + prometheus](https://keda.sh/docs/scalers/)
-- [pangea-architectures Pillar 11 — mandatory alert layer](../../../pangea-architectures/CLAUDE.md)
+- Pillar 11, the mandatory alert layer

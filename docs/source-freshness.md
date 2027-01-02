@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-16
+---
+
 # Source freshness — the operator tracks its git edge as a first-class FSM behavior
 
 > Ends the failure category where the operator reported `phase=Ready` while its

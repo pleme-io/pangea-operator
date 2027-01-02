@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-12-29
+---
+
 # Operator design notes
 
 Detail moved out of CLAUDE.md. The rules stay in CLAUDE.md.

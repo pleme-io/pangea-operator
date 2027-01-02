@@ -1,7 +1,11 @@
+---
+kind: decision
+---
+
 # 0004 — workspace-aware breathability
 
 **Status:** Proposed (target: pangea-operator v0.5.0)
-**Author:** drzzln (with Claude Opus 4.7)
+**Author:** drzzln
 **Date:** 2026-04-26
 **Refines:** [0003 — helmworks chart + breathable workers](0003-helmworks-chart-and-breathable-workers.md)
 

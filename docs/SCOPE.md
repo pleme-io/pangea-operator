@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: pangea-operator/src/scope.rs, pangea-operator/src/crd/resource_policy.rs
+checked: 2027-01-02
+seal: f44f684df0eb
+---
+
 # Scope: watched namespaces and resource policy
 
 Up: [AUTHORING.md](AUTHORING.md) · Across: [SOURCES.md](SOURCES.md) · Code: `pangea-operator/src/scope.rs`
@@ -24,7 +31,7 @@ Two controls bound it: which namespaces the operator reads, and which resource c
 | `scope.enforce_watch_namespaces: false` | ignores the list |
 
 When set, the template controller lists and watches only those namespaces: one controller lane per namespace, with its own watchdog, ConfigMap watch and sibling listing.
-Every controller of a namespaced kind runs one lane per watched namespace, and every list of a namespaced kind goes through `scope::list`, so the operator never reads a namespaced kind cluster-wide.
+Every controller of a namespaced kind runs one lane per watched namespace, and every list of a namespaced kind goes through `scope::list`, so the operator never reads a namespaced kind cluster-wide. A list reads every page; a sweep that deletes stops with nothing deleted when its list fails.
 
 ### RBAC follows the list
 

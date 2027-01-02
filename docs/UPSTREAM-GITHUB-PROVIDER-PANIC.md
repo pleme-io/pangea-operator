@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # terraform-provider-github 6.13.0 panics on a branch-protection plan
 
 **Status:** open upstream, worked around by omission. Measured 2026-09-06 on plo.

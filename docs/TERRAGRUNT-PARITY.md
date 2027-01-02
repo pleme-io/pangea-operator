@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-20
+---
+
 # Terragrunt Parity — the destination
 
 **Goal:** pangea + pangea-operator express, across all four layers (CRD/Helm →

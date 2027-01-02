@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-14
+---
+
 # Dashboard-as-Code — the full Helm → CRD → operator → Ruby → Grafana pipeline
 
 > **Destination (named first, per Operating Principle #0).** Every Grafana

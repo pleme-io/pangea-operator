@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: pangea-operator/src/source/mod.rs, pangea-operator/src/source/dialect.rs, pangea-operator/src/source/config.rs
+checked: 2027-01-02
+seal: 670c3a4ddba4
+---
+
 # Template sources and dialects
 
 Up: [AUTHORING.md](AUTHORING.md) · Across: [SCOPE.md](SCOPE.md) · Code: `pangea-operator/src/source/`

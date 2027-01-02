@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: pangea-operator/src/observability/metrics.rs
+checked: 2027-01-02
+seal: b8e162166b9c
+---
+
 # Pangea-operator alert runbooks
 
 One section per alert rule emitted by the chart's PrometheusRule (see
@@ -73,6 +80,53 @@ kubectl describe infra <name> -n <ns>
 * Manual intervention required (e.g., clean up an orphaned resource by hand)
 
 After fixing, clear the failure: `kubectl patch infra <name> -n <ns> --subresource=status --type=merge -p '{"status":{"phase":"Pending","autoSuspended":false}}'`.
+
+---
+
+## PangeaMagmaApplyFailing
+
+**What it means:** the last apply of a template left ≥1 resource failed, for 10 minutes
+(`pangea_magma_resources_failed > 0`, critical). The other resources of that template are applied.
+
+**Quick checks:** the alert names the `template` and the `target_namespace`.
+
+```bash
+kubectl describe infra <template> -n <ns>
+kubectl -n pangea-system logs deploy/pangea-operator --since 15m | grep <template>
+```
+
+**Resolution:** fix what the provider refused (a permission, a quota, a name already taken),
+then let the next pass apply the rest. Do not destroy and create again: what is applied is in
+the state.
+
+---
+
+## PangeaCompileQueueBacklog
+
+**What it means:** >10 compile requests have waited for 10 minutes
+(`pangea_compile_queue_depth > 10`, warning). Compiles run one after another in the embedded Ruby.
+
+**Resolution:** look for one template that compiles for very long, or for a change that made
+many templates compile at once; the second drains by itself. Templates in the dialect `json`
+do not use this queue.
+
+---
+
+## PangeaOperatorDown
+
+**What it means:** the metrics endpoint has not answered for 5 minutes
+(`up{job="pangea-operator"} == 0`, critical). Nothing reconciles while the process is gone.
+
+**Quick checks:**
+
+```bash
+kubectl -n pangea-system get pods,events
+kubectl -n pangea-system logs deploy/pangea-operator --previous | tail -50
+```
+
+**Resolution:** when the pod runs and answers, the scrape is at fault, not the operator: check
+the ServiceMonitor and the network policy. When it restarts, the last lines of the previous run
+name the cause.
 
 ---
 
@@ -207,7 +261,8 @@ Fires from `PangeaControllerReconcileRateHigh` (warning, >1/sec for
 1m) or `PangeaControllerReconcileRateCritical` (critical, >10/sec
 for 5m). Both are gated behind
 `prometheusRules.reconcileRateAnomaly.enabled` (chart 0.8.14+,
-default OFF — clusters opt in after baselining).
+default OFF — clusters opt in after baselining). `PangeaReconcileRateHigh`
+(warning, >1/sec for 5m) is the same finding without that gate.
 
 **Diagnosis:** the operator is reconciling at a rate that no
 legitimate workload can drive. Spec mutations and `Action::requeue`
@@ -295,7 +350,8 @@ diff-gate semantics.
 
 Fires from `PangeaOperatorErrorRateHigh` (warning, >0.5
 err/sec for 10m). Same chart 0.8.14 alert family as above, also
-gated by `prometheusRules.reconcileRateAnomaly.enabled`.
+gated by `prometheusRules.reconcileRateAnomaly.enabled`. `PangeaOperatorErrorRate`
+(warning, >0.5 err/sec for 5m) is the same finding without that gate.
 
 **Diagnosis:** a controller is failing-and-retrying at a sustained
 rate. Likely a stuck external dependency rather than a hot loop.
@@ -314,7 +370,7 @@ Sequence:
 
 | Controller | Common upstream failures |
 |---|---|
-| template | terraform state lock, postgres backend down, gem fetch (gem-auth Secret expired/invalid), tofu binary missing |
+| template | terraform state lock, postgres backend down, gem fetch (gem-auth Secret expired/invalid) |
 | compliance_schedule / compliance_binding | k8s Job submission, kensa/InSpec image pull |
 | ami_test / packer_build / image_pipeline | Packer manifest parse, AWS API throttling, AMI registration |
 | architecture_gem | compiler sidecar HTTP unreachable, magnus boot failure |

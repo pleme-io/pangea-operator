@@ -1,3 +1,7 @@
+---
+kind: decision
+---
+
 # pangea-operator: tatara-lisp Authoring Vocabulary + Unrepresentability Hardening
 
 > **Destination-first** (Operating Principle #0), per the org's own

@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # 2026-05-07 — status-write self-trigger reconcile loops on rio
 
 - **Alert:** none (the bug class is what motivated chart 0.8.14's

@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-19
+---
+
 # Pangea-Operator Lifecycle State Machines
 
 > **Destination-first** (Operating Principle #0). This document leads with the
