@@ -2,6 +2,8 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::executor::apply_width::ApplyWidth;
+
 fn default_dial_secs() -> u64 {
     120
 }
@@ -63,6 +65,8 @@ pub struct ProviderGuardConfig {
     pub save_each_create_up_to: usize,
     #[serde(default = "default_finish_half_made")]
     pub finish_half_made: bool,
+    #[serde(default)]
+    pub apply_width: ApplyWidth,
 }
 
 impl Default for ProviderGuardConfig {
@@ -79,6 +83,7 @@ impl Default for ProviderGuardConfig {
             record_creates: default_record_creates(),
             save_each_create_up_to: default_save_each_create_up_to(),
             finish_half_made: default_finish_half_made(),
+            apply_width: ApplyWidth::default(),
         }
     }
 }
@@ -147,6 +152,7 @@ mod tests {
             record_creates: default_record_creates(),
             save_each_create_up_to: default_save_each_create_up_to(),
             finish_half_made: default_finish_half_made(),
+            apply_width: ApplyWidth::default(),
         };
         assert_eq!(on(120, 120, 300).refusal(), None);
         assert!(on(0, 120, 300).refusal().is_some());
@@ -158,5 +164,17 @@ mod tests {
             ..on(0, 0, 0)
         };
         assert_eq!(off.refusal(), None);
+    }
+
+    #[test]
+    fn a_refused_width_leaves_the_guard_on() {
+        let cfg = ProviderGuardConfig {
+            enabled: true,
+            apply_width: ApplyWidth::parse("0"),
+            ..ProviderGuardConfig::default()
+        };
+        assert_eq!(cfg.refusal(), None);
+        assert!(cfg.apply_width.refusal().is_some());
+        assert_eq!(cfg.apply_width.get().get(), 1);
     }
 }

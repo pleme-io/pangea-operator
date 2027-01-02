@@ -88,9 +88,12 @@ impl<S: Saver> CheckpointSink for RecordingSink<'_, S> {
 
     async fn sending(&self, intent: &Intent) -> std::result::Result<(), CheckpointError> {
         let mut open = self.open.lock().await;
-        open.retain(|i| i.address != intent.address);
-        open.push(intent.clone());
-        self.write(&open).await
+        let mut next = open.clone();
+        next.retain(|i| i.address != intent.address);
+        next.push(intent.clone());
+        self.write(&next).await?;
+        *open = next;
+        Ok(())
     }
 
     async fn answered(
