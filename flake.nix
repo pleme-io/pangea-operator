@@ -1066,7 +1066,7 @@
               postgres = [ "PANGEA_TEST_DATABASE_URL" ];
               nats = [ "PANGEA_TEST_NATS_URL" ];
             };
-            nativeBuildInputs = [ "protobuf" ];
+            nativeBuildInputs = [ "protobuf" "gitMinimal" ];
             env = {
               PROTOC = "${pkgs.protobuf}/bin/protoc";
               SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
