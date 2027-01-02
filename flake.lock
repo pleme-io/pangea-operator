@@ -9320,11 +9320,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798838271,
-        "narHash": "sha256-xU6+55LwOi5PBL/Smn411ap/Be2Z63tHgi5XJ2eXQlU=",
+        "lastModified": 1798851971,
+        "narHash": "sha256-DaNT9r19emuM1QtLrIZIHhRFD3i3cMSFTdR7FzOBJ7o=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "72f90701d12db11f578d3d784ea17bb7d26c07d7",
+        "rev": "e7f7c902293ae5fb7dc7f7d442935f43e6c5fae1",
         "type": "github"
       },
       "original": {
