@@ -2,7 +2,7 @@
 kind: howto
 watches: pangea-operator/src/crd/infrastructure_template.rs, pangea-operator/src/crd/workspace_catalog.rs, pangea-operator/src/crd/architecture_gem.rs
 checked: 2027-01-02
-seal: 69e204360cfc
+seal: eff8fe0241bc
 ---
 
 # Authoring infrastructure with pangea-operator
@@ -408,6 +408,27 @@ The Secret is in the template's own namespace and is read on every pass, so a
 changed value counts from the next one. The value goes to the provider only: it is
 masked in provider errors, the bundle and the status, and no stored row holds it.
 Both fields together, or the reference without `roleArn`, are refused.
+
+## Google and Azure without a stored key
+
+```yaml
+providerCredentials:
+  google:
+    secretRef: {name: google-federation}   # its key `credentials` holds the JSON
+    keyless: true                  # default false: a stored service-account key keeps working
+  azurerm:                         # magma executor only
+    clientId: <uuid of the application or managed identity>
+    tenantId: <uuid of its directory>
+    subscriptionId: <uuid>
+    tokenFile: /var/run/secrets/azure/tokens/azure-identity-token
+```
+
+| | Accepts | Refuses by name |
+|---|---|---|
+| `google.keyless: true` | an `external_account` JSON that takes its token from a file, by its absolute path | a service-account key, a command that makes a token |
+| `azurerm` | the four fields above; there is no field for a client secret or a certificate | an id that is no UUID, a `tokenFile` that is not absolute or not there |
+
+The pod must mount the projected token at the file that is named. For Azure its audience is `api://AzureADTokenExchange`.
 
 ## Namespace tags: `PangeaNamespace.spec.defaultTags`
 
