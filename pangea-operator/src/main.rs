@@ -271,6 +271,9 @@ async fn main() -> Result<()> {
     {
         tracing::warn!(%refusal, "provider_guard refused");
     }
+    if let Some(refusal) = op_cfg.provider_guard.apply_width.refusal() {
+        tracing::warn!(%refusal, "provider_guard.apply_width refused");
+    }
     if let Some(refusal) = pangea_operator::github_app::configure(
         &op_cfg.github_app,
         pangea_operator::executor::provider_guard::settings().enabled,

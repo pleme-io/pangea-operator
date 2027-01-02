@@ -338,6 +338,7 @@ record; a listener and an endpoint group match below their own parent.
 | `provider_guard.stop_reply_secs`: how long a provider has to answer a stop | `PANGEA_STOP_REPLY_SECS` | `5` |
 | `provider_guard.record_creates` | `PANGEA_RECORD_CREATES` | `true` |
 | `provider_guard.save_each_create_up_to`: above this many resources the state is saved at most every 5 seconds, and records stay open in between | `PANGEA_SAVE_EACH_CREATE_UP_TO` | `500` |
+| `provider_guard.apply_width`: how many independent changes of one apply are in flight at the same time, 1 to 16, in one provider process; anything else is refused alone and means 1; a destroy stays at 1 | `PANGEA_MAGMA_APPLY_WIDTH` | `1` |
 
 ## The GraphQL API
 

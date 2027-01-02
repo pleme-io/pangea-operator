@@ -2689,6 +2689,7 @@ where
         let mut ctx = magma_apply::engine::ApplyContext::new(work_dir.to_path_buf())
             .with_provider_factory(self.provider_factory_for(None))
             .with_unplanned_replace(unplanned_replace_from(&self.cfg.provider_guard))
+            .with_concurrency(self.cfg.provider_guard.apply_width.get())
             .with_variables(variables);
         ctx = stoppable(ctx, self.cfg.stop.as_ref(), &self.cfg.provider_guard);
         let _sending = crate::executor::stopping::Sending::begin();
@@ -6261,13 +6262,14 @@ mod provider_guard_tests {
         }
     }
 
-    struct Halting(Arc<tokio::sync::Notify>);
+    struct Halting(Arc<tokio::sync::Notify>, Arc<AtomicUsize>);
 
     struct Halt(Arc<tokio::sync::Notify>);
 
     #[async_trait]
     impl magma_plugin::provider::ProviderStop for Halt {
         async fn stop(&self) -> std::result::Result<(), ProviderError> {
+            self.0.notify_waiters();
             self.0.notify_one();
             Ok(())
         }
@@ -6277,6 +6279,9 @@ mod provider_guard_tests {
     impl Provider for Halting {
         fn stopper(&self) -> Option<Arc<dyn magma_plugin::provider::ProviderStop>> {
             Some(Arc::new(Halt(Arc::clone(&self.0))))
+        }
+        fn lane(&self) -> Option<Box<dyn Provider>> {
+            Some(Box::new(Self(Arc::clone(&self.0), Arc::clone(&self.1))))
         }
         async fn get_schema(&mut self) -> std::result::Result<ProviderSchema, ProviderError> {
             Scripted(Behaviour::Answer).get_schema().await
@@ -6317,6 +6322,7 @@ mod provider_guard_tests {
             if name.contains("held") {
                 return Err(ProviderError::Transport("it still has a listener".into()));
             }
+            self.1.fetch_add(1, Ordering::SeqCst);
             if name.contains("slow") {
                 self.0.notified().await;
             }
@@ -6380,9 +6386,21 @@ mod provider_guard_tests {
         tempfile::TempDir,
         magma_apply::stop::Stopper,
     ) {
+        halting_and_counting(names, in_order, Arc::default()).await
+    }
+
+    async fn halting_and_counting(
+        names: &[&str],
+        in_order: bool,
+        sent: Arc<AtomicUsize>,
+    ) -> (
+        MagmaExecutor<InMemoryStateBackend>,
+        tempfile::TempDir,
+        magma_apply::stop::Stopper,
+    ) {
         let stops = Arc::new(tokio::sync::Notify::new());
         let factory = RoutingProviderFactory::new().with_native("github", move || {
-            Box::new(Halting(Arc::clone(&stops))) as Box<dyn Provider>
+            Box::new(Halting(Arc::clone(&stops), Arc::clone(&sent))) as Box<dyn Provider>
         });
         let cfg = ProviderGuardConfig {
             stop_in_order: in_order,
@@ -6641,6 +6659,92 @@ mod provider_guard_tests {
         let r = exec.apply(dir.path(), None, true).await.unwrap();
         assert!(r.success, "{}", r.stdout);
         assert_eq!(store.names(), ["free"]);
+    }
+
+    #[tokio::test]
+    async fn the_width_decides_how_many_parts_are_being_made_and_recorded_at_once() {
+        for width in [1, 4] {
+            let sent = Arc::new(AtomicUsize::new(0));
+            let names = ["a_slow", "b_slow", "c_slow", "d_slow"];
+            let (mut exec, dir, stopper) =
+                halting_and_counting(&names, true, Arc::clone(&sent)).await;
+            seed_state(&exec, &[]).await;
+            let store = Arc::new(Creates::default());
+            exec.cfg.creates = Some(Arc::clone(&store) as Arc<dyn CreateStore>);
+            exec.cfg.provider_guard.apply_width =
+                crate::executor::apply_width::ApplyWidth::parse(&width.to_string());
+            exec.plan(dir.path(), None, &[]).await.unwrap();
+            let halt = async {
+                while sent.load(Ordering::SeqCst) < width {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                tokio::time::sleep(Duration::from_millis(2500)).await;
+                assert_eq!(sent.load(Ordering::SeqCst), width);
+                assert_eq!(store.names().len(), width);
+                stopper.raise();
+            };
+            let (applied, ()) = tokio::time::timeout(Duration::from_secs(60), async {
+                tokio::join!(exec.apply(dir.path(), None, true), halt)
+            })
+            .await
+            .expect("a stop ends the apply");
+            assert!(matches!(applied, Err(Error::Stopped)), "{applied:?}");
+            assert_eq!(names_in_state(&exec).await.len(), width);
+            assert!(store.names().is_empty());
+        }
+    }
+
+    #[derive(Default)]
+    struct Leaves {
+        kept: Creates,
+        away: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait]
+    impl CreateStore for Leaves {
+        async fn put(
+            &self,
+            schema: &str,
+            template: &str,
+            open: &[magma_apply::intent::Intent],
+        ) -> Result<()> {
+            if self.away.load(Ordering::SeqCst) {
+                return Err(Error::MagmaExecution("the store is away".into()));
+            }
+            self.kept.put(schema, template, open).await
+        }
+        async fn get(
+            &self,
+            schema: &str,
+            template: &str,
+        ) -> Result<Vec<magma_apply::intent::Intent>> {
+            self.kept.get(schema, template).await
+        }
+    }
+
+    #[tokio::test]
+    async fn several_records_are_open_at_once_and_one_that_was_refused_is_not_among_them() {
+        use magma_apply::checkpoint::CheckpointSink;
+        use magma_apply::intent::{Answer, Intent};
+        let state = magma_state::empty_state();
+        let cursor = magma_apply::cursor::ApplyCursor::empty(magma_types::PlanId([1; 32]));
+        let of = |name: &str| Intent::of(&row(name).address, &state);
+        let (a, b, c) = (of("a"), of("b"), of("c"));
+        let saver = Slow(AtomicUsize::new(0));
+        let store = Arc::new(Leaves::default());
+        let sink = RecordingSink::load(&saver, store.clone(), "s", "t", 9)
+            .await
+            .unwrap();
+        sink.sending(&a).await.unwrap();
+        sink.sending(&b).await.unwrap();
+        assert_eq!(store.kept.names(), ["a", "b"]);
+        store.away.store(true, Ordering::SeqCst);
+        assert!(sink.sending(&c).await.is_err());
+        store.away.store(false, Ordering::SeqCst);
+        sink.answered(&a, Answer::NotMade, &state, &cursor)
+            .await
+            .unwrap();
+        assert_eq!(store.kept.names(), ["b"]);
     }
 
     struct Slow(std::sync::atomic::AtomicUsize);

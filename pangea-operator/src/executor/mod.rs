@@ -3,6 +3,7 @@
 //! Manages the execution of OpenTofu commands (init, plan, apply, destroy)
 //! in isolated workspaces with proper credential and state handling.
 
+pub mod apply_width;
 pub mod backend_select;
 pub mod destroy_posture;
 pub mod iac_executor;

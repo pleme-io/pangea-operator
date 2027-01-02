@@ -814,6 +814,8 @@ struct ProviderGuardOverlay {
     record_creates: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     save_each_create_up_to: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    apply_width: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -1217,6 +1219,7 @@ impl EnvOverlay {
                 stop_reply_secs: env_parse::<u64>("PANGEA_STOP_REPLY_SECS"),
                 record_creates: env_parse::<bool>("PANGEA_RECORD_CREATES"),
                 save_each_create_up_to: env_parse::<usize>("PANGEA_SAVE_EACH_CREATE_UP_TO"),
+                apply_width: env_nonempty(crate::executor::apply_width::ENV),
             },
             github_app: GitHubAppOverlay {
                 token_mint: env_present(crate::github_app::MINT_MODE_ENV)
@@ -2397,6 +2400,32 @@ mod tests {
     }
 
     #[test]
+    fn the_apply_width_is_read_from_the_env_and_a_bad_one_is_refused_alone() {
+        let _g = ENV_GUARD.lock().unwrap();
+        let env = crate::executor::apply_width::ENV;
+        let path = scratch_file("apply-width", "provider_guard:\n  apply_width: 0\n  read_secs: 60\n");
+        for (asked, width, refused) in [
+            (None, 1, true),
+            (Some("4"), 4, false),
+            (Some("0"), 1, true),
+            (Some("four"), 1, true),
+        ] {
+            match asked {
+                Some(v) => std::env::set_var(env, v),
+                None => std::env::remove_var(env),
+            }
+            let r = OperatorConfig::resolve_from(&path, to_dict(&EnvOverlay::from_process_env()));
+            assert_eq!(r.file, FileTier::Loaded { path: path.clone() });
+            let guard = r.resolution.into_value().provider_guard;
+            assert_eq!(guard.apply_width.get().get(), width, "{asked:?}");
+            assert_eq!(guard.apply_width.refusal().is_some(), refused, "{asked:?}");
+            assert_eq!(guard.read_secs, 60);
+        }
+        std::env::remove_var(env);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn provider_guard_and_token_mint_default_off_and_are_read_from_the_file_tier() {
         use crate::executor::provider_guard::ProviderGuardConfig;
         use crate::github_app::{GitHubAppConfig, MintMode};
@@ -2407,11 +2436,12 @@ mod tests {
         assert!(defaults.provider_guard.data_at_plan);
         assert!(defaults.provider_guard.stop_in_order);
         assert!(defaults.provider_guard.record_creates);
+        assert_eq!(defaults.provider_guard.apply_width.get().get(), 1);
         assert_eq!(defaults.github_app, GitHubAppConfig::default());
         assert_eq!(defaults.github_app.token_mint, MintMode::Provider);
         let path = scratch_file(
             "provider-guard",
-            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\n  refuse_unplanned_replace: true\n  data_at_plan: false\n  stop_in_order: false\n  stop_reply_secs: 9\n  record_creates: false\n  save_each_create_up_to: 7\ngithub_app:\n  token_mint: operator\n",
+            "provider_guard:\n  enabled: true\n  read_secs: 60\n  idle_secs: 180\n  refuse_unplanned_replace: true\n  data_at_plan: false\n  stop_in_order: false\n  stop_reply_secs: 9\n  record_creates: false\n  save_each_create_up_to: 7\n  apply_width: 4\ngithub_app:\n  token_mint: operator\n",
         );
         let v = OperatorConfig::resolve_from(&path, Dict::new())
             .resolution
@@ -2424,6 +2454,7 @@ mod tests {
         assert_eq!(v.provider_guard.stop_reply_secs, 9);
         assert!(!v.provider_guard.record_creates);
         assert_eq!(v.provider_guard.save_each_create_up_to, 7);
+        assert_eq!(v.provider_guard.apply_width.get().get(), 4);
         assert_eq!(v.provider_guard.idle_secs, 180);
         assert_eq!(
             v.provider_guard.dial_secs,
